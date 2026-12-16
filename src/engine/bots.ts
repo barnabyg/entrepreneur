@@ -37,7 +37,10 @@ export const careful: Strategy = (input) => {
   let s = answerAll(input, (kind) => {
     if (kind === 'defectFound') return 'fix';
     if (kind === 'competitorCut') return 'hold';
-    if (kind === 'angelOffer') return runway(input) < 6 ? 'accept' : 'decline';
+    // Raise while there is no revenue yet, or when cash is running short.
+    if (kind === 'angelOffer') {
+      return input.stats.launchMonth === null || runway(input) < 12 ? 'accept' : 'decline';
+    }
     if (kind === 'retailOffer') return 'accept';
     return 'decline';
   });

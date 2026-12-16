@@ -316,6 +316,18 @@ export function endMonth(state: GameState): { state: GameState; report: MonthRep
         'Customer returns',
       );
     }
+    // Selling teaches you about the market, a little each month. One fixed error per fact
+    // that shrinks, so estimates converge on the truth instead of wandering.
+    for (const fact of ['wtp', 'market', 'cac'] as const) {
+      const before = s.knowledge[fact];
+      s.knowledge[fact] = refine(
+        before,
+        s.world[fact],
+        Math.max(0.1, before.sigma * 0.8),
+        normal(stream(s.seed, 'research', fact, 'sales')),
+        'Your sales data',
+      );
+    }
     const target = s.ops.defectFixed ? 4.6 : 4.7 - s.world.defect * 9;
     s.ops.reputation += (target - s.ops.reputation) * 0.3;
     s.ops.reputation = Math.min(5, Math.max(1, s.ops.reputation));
@@ -412,6 +424,7 @@ export function endMonth(state: GameState): { state: GameState; report: MonthRep
     cash: s.ops.cash,
     revenue: core.revenueWeb + core.revenueRetail,
     operatingProfit: core.operatingProfit,
+    recurringCashFlow: core.cashFlow + core.balancePaid,
     unitsSold: sold,
     stock: s.ops.stock,
     luck,
@@ -439,13 +452,12 @@ export function endMonth(state: GameState): { state: GameState; report: MonthRep
   return { state: s, report };
 }
 
-/** Months of runway at the average net cash change of the last three months. */
+/** Months of runway at the average recurring cash burn of the last three months. */
 export function runway(state: GameState): number {
-  const cashes = [STARTING_CASH, ...state.history.map((h) => h.cash)];
-  const recent = cashes.slice(-4);
+  const recent = state.history.slice(-3);
   const burn =
-    recent.length > 1
-      ? ((recent[0] ?? 0) - (recent[recent.length - 1] ?? 0)) / (recent.length - 1)
+    recent.length > 0
+      ? -recent.reduce((sum, h) => sum + h.recurringCashFlow, 0) / recent.length
       : OVERHEAD_PRE_LAUNCH;
   if (burn <= 0) return Infinity;
   return state.ops.cash / burn;

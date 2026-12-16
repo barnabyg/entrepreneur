@@ -16,6 +16,8 @@ type Draft = Omit<GameEvent, 'id' | 'month' | 'kind'>;
 
 interface EventDef {
   kind: EventKind;
+  /** Happens at most once per run. */
+  once?: boolean;
   weight: (s: GameState) => number;
   create: (s: GameState, rng: Rng) => Draft;
   /** Immediate effect, for events with no choices. */
@@ -134,6 +136,7 @@ const DECK: EventDef[] = [
   },
   {
     kind: 'supplierRise',
+    once: true,
     weight: (s) => (s.prototype.status === 'done' ? 1.2 : 0),
     create: () => ({
       title: 'Factory raises prices 10%',
@@ -356,7 +359,10 @@ function materialise(s: GameState, def: EventDef, rng: Rng): GameEvent {
 /** Roll the month's dice: at most one random event. */
 export function drawEvent(s: GameState, rng: Rng): GameEvent | null {
   if (rng() > 0.42) return null;
-  const def = weightedPick(rng, DECK, (d) => d.weight(s));
+  const def = weightedPick(rng, DECK, (d) =>
+    d.once && s.offersMade.includes(d.kind) ? 0 : d.weight(s),
+  );
+  if (def?.once) s.offersMade.push(def.kind);
   return def ? materialise(s, def, rng) : null;
 }
 

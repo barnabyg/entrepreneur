@@ -87,6 +87,8 @@ export interface HistoryPoint {
   cash: number;
   revenue: number;
   operatingProfit: number;
+  /** Cash change from running the business, excluding one-offs like stock and research. */
+  recurringCashFlow: number;
   unitsSold: number;
   stock: number;
   luck: number | null;
@@ -133,6 +135,7 @@ export interface GameState {
     pledgedUnits: number;
     success: boolean;
   };
+  /** Offers already made and one-off events already drawn. */
   offersMade: EventKind[];
   stats: Stats;
   lastReport: MonthReport | null;
