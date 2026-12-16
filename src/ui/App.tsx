@@ -1,5 +1,6 @@
 import { MotionConfig } from 'motion/react';
 import { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
+import { chooseMaterial } from '../engine/design';
 import { forecastCash } from '../engine/forecast';
 import {
   blockingEvents,
@@ -22,6 +23,7 @@ import { FACT_LABELS, PRODUCTS, productById } from '../engine/products';
 import type { GameState, LaunchResult, MonthReport } from '../engine/state';
 import { CashChart, SalesChart } from './charts';
 import { eur, formatFact, months } from './format';
+import { DesignModal, SpecSheet } from './design';
 import { CrowdfundModal, EventModal, OrderModal, ResultReveal } from './modals';
 import { Playback, Toasts, type ToastItem } from './overlays';
 import {
@@ -96,7 +98,7 @@ function Game({
   onReplay: () => void;
   onNew: () => void;
 }) {
-  const [modal, setModal] = useState<'order' | 'crowdfund' | null>(null);
+  const [modal, setModal] = useState<'order' | 'crowdfund' | 'design' | null>(null);
   const [playback, setPlayback] = useState<{ report: MonthReport; next: GameState } | null>(null);
   const [reveal, setReveal] = useState<LaunchResult | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -217,6 +219,15 @@ function Game({
             onCrowdfund={() => {
               setModal('crowdfund');
             }}
+            onDesign={() => {
+              setModal('design');
+            }}
+          />
+          <SpecSheet
+            state={game}
+            onOpen={() => {
+              setModal('design');
+            }}
           />
           <MentorCard tip={mentorTip(game)} />
         </div>
@@ -281,6 +292,18 @@ function Game({
           }}
           onOrder={(qty) => {
             update((g) => placeOrder(g, qty));
+            setModal(null);
+          }}
+        />
+      )}
+      {modal === 'design' && (
+        <DesignModal
+          state={game}
+          onClose={() => {
+            setModal(null);
+          }}
+          onChoose={(material) => {
+            update((g) => chooseMaterial(g, material));
             setModal(null);
           }}
         />

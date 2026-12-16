@@ -1,5 +1,6 @@
 /** Game setup, player actions and the monthly turn. All functions return new state. */
 
+import { initialDesign } from './design';
 import { applyChoice, checkOffers, drawEvent } from './events';
 import {
   ORDER_LEAD_TIME,
@@ -110,6 +111,7 @@ export function newGame(productId: string, seed: number): GameState {
     ledger: emptyLedger(),
     monthStartCash: STARTING_CASH,
     pendingResearch: [],
+    design: initialDesign(),
     prototype: { status: 'none', readyMonth: 0, iterating: false },
     crowdfunding: { status: 'none', goalUnits: 0, pledgedUnits: 0, success: false },
     offersMade: [],
@@ -174,6 +176,7 @@ export function buyResearch(state: GameState, kind: ResearchKind): GameState {
 
 export function canBuildPrototype(state: GameState): string | null {
   if (state.prototype.status !== 'none') return 'Already started';
+  if (state.design.material === null) return 'Choose a material first';
   if (state.ops.cash < PROTOTYPE_COST) return 'Not enough cash';
   return null;
 }

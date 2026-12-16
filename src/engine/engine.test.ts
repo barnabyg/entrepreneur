@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { chooseMaterial } from './design';
 import { OVERHEAD_PRE_LAUNCH, priceMultiplier, unitCostFor } from './economics';
 import { forecastCash, forecastSellingMonth } from './forecast';
 import {
@@ -103,7 +104,7 @@ describe('game', () => {
   });
 
   it('takes a deposit, delivers after the lead time and collects the balance', () => {
-    let s = advance(buildPrototype(newGame('sprig', 9)), 2);
+    let s = advance(buildPrototype(chooseMaterial(newGame('sprig', 9), 'glass')), 2);
     expect(s.prototype.status).toBe('done');
     const { unitCost, deposit } = orderQuote(s, 1000);
     const before = s.ops.cash;

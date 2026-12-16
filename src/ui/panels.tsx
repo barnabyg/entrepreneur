@@ -11,6 +11,7 @@ import { confidence, range90, type Estimate } from '../engine/knowledge';
 import { currentStage, STAGES, stagesDone, type StageId } from '../engine/roadmap';
 import { FACT_LABELS, productById, type FactId } from '../engine/products';
 import type { FeedItem, GameState, ResearchKind } from '../engine/state';
+import { DesignStage } from './design';
 import { eur, formatFact, num } from './format';
 import { Avatar, ProductArt } from './widgets';
 
@@ -21,8 +22,10 @@ export function Pipeline({
   onPrototype,
   onOrder,
   onCrowdfund,
+  onDesign,
 }: {
   state: GameState;
+  onDesign: () => void;
   onPrototype: () => void;
   onOrder: () => void;
   onCrowdfund: () => void;
@@ -47,6 +50,7 @@ export function Pipeline({
         </span>
       ),
     },
+    design: { title: 'Design', body: () => <DesignStage state={state} onOpen={onDesign} /> },
     prototype: {
       title: 'Prototype',
       body: () => {

@@ -1,3 +1,4 @@
+import type { DesignState } from './design';
 import type { CoreResult, Facts, Ops } from './economics';
 import type { Estimate, Knowledge } from './knowledge';
 import type { FactId } from './products';
@@ -128,6 +129,8 @@ export interface GameState {
   ledger: Ledger;
   monthStartCash: number;
   pendingResearch: ResearchKind[];
+  /** Chosen design. `world` already holds the truth for it. */
+  design: DesignState;
   prototype: { status: 'none' | 'building' | 'done'; readyMonth: number; iterating: boolean };
   crowdfunding: {
     status: 'none' | 'running' | 'done';
