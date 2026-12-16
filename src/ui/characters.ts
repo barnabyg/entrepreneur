@@ -1,0 +1,31 @@
+import type { CharacterId } from '../engine/state';
+
+export interface Character {
+  name: string;
+  role: string;
+  initials: string;
+  bg: string;
+  fg: string;
+}
+
+export const CHARACTERS: Record<CharacterId, Character> = {
+  dev: { name: 'Dev', role: 'Your mentor', initials: 'DR', bg: '#1A1D21', fg: '#FDBA74' },
+  marta: {
+    name: 'Marta Voss',
+    role: 'Angel investor',
+    initials: 'MV',
+    bg: '#6D28D9',
+    fg: '#FFFFFF',
+  },
+  bank: { name: 'Priya Shah', role: 'Harbour Bank', initials: 'PS', bg: '#1D4ED8', fg: '#FFFFFF' },
+  retail: {
+    name: 'Jon Berg',
+    role: 'Greenhaus Home',
+    initials: 'JB',
+    bg: '#15803D',
+    fg: '#FFFFFF',
+  },
+  factory: { name: 'Mei Lin', role: 'Your factory', initials: 'ML', bg: '#A16207', fg: '#FFFFFF' },
+  press: { name: 'The press', role: 'News', initials: 'PR', bg: '#BE185D', fg: '#FFFFFF' },
+  rival: { name: 'A rival', role: 'Competition', initials: 'RV', bg: '#B91C1C', fg: '#FFFFFF' },
+};

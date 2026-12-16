@@ -1,0 +1,99 @@
+import { animate } from 'motion';
+import { useEffect, useRef } from 'react';
+import type { CharacterId } from '../engine/state';
+import { CHARACTERS } from './characters';
+import { prefersReducedMotion } from './format';
+
+/** A number that rolls to its new value. `format` must be a stable function. */
+export function AnimatedNumber({
+  value,
+  format,
+  duration = 0.9,
+}: {
+  value: number;
+  format: (n: number) => string;
+  duration?: number;
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const previous = useRef(value);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const from = previous.current;
+    previous.current = value;
+    if (prefersReducedMotion() || from === value) {
+      node.textContent = format(value);
+      return;
+    }
+    const controls = animate(from, value, {
+      duration,
+      ease: 'easeOut',
+      onUpdate: (v) => {
+        node.textContent = format(v);
+      },
+    });
+    return () => {
+      controls.stop();
+    };
+  }, [value, format, duration]);
+  return <span ref={ref}>{format(value)}</span>;
+}
+
+export function Avatar({ id, size = 44 }: { id: CharacterId; size?: number }) {
+  const c = CHARACTERS[id];
+  return (
+    <span
+      aria-hidden="true"
+      style={{
+        flex: 'none',
+        width: size,
+        height: size,
+        borderRadius: '50%',
+        background: c.bg,
+        color: c.fg,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontWeight: 700,
+        fontSize: size * 0.32,
+        fontFamily: 'var(--display)',
+      }}
+    >
+      {c.initials}
+    </span>
+  );
+}
+
+/** Simple product illustrations, drawn rather than photographed. */
+export function ProductArt({ id, size = 64 }: { id: string; size?: number }) {
+  const stroke = 'currentColor';
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      {id === 'sprig' && (
+        <g stroke={stroke} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="18" y="26" width="28" height="30" rx="6" />
+          <path d="M18 34h28" />
+          <path d="M32 26V10" />
+          <path d="M32 18c-6-6-12-4-12-4s0 8 12 8" />
+          <path d="M32 14c5-5 11-3 11-3s-1 7-11 7" />
+        </g>
+      )}
+      {id === 'lumo' && (
+        <g stroke={stroke} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="22" y="14" width="20" height="36" rx="10" />
+          <circle cx="32" cy="32" r="5" />
+          <path d="M8 32h6M50 32h6M12 18l5 4M52 18l-5 4M12 46l5-4M52 46l-5-4" />
+        </g>
+      )}
+      {id === 'snug' && (
+        <g stroke={stroke} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M8 40c0-8 10-12 24-12s24 4 24 12v6H8z" />
+          <circle cx="22" cy="18" r="3" />
+          <circle cx="32" cy="14" r="3" />
+          <circle cx="42" cy="18" r="3" />
+          <path d="M28 24c2-2 6-2 8 0" />
+        </g>
+      )}
+    </svg>
+  );
+}
