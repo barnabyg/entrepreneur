@@ -1,0 +1,257 @@
+# Runway: game design document
+
+Status: draft concept, pre-prototype. "Runway" is a working title.
+
+UI mockups: [Entrepreneur game UI mockup](https://claude.ai/artifact/3DjhrQgX2LoMvH7Acya6WY) (private design canvas: level select, monthly dashboard, launch decision, result reveal, financing offers, post-mortem).
+
+## 1. Pitch
+
+Start a company that makes something new, and try not to run out of money. Each month you decide what to build, what to find out, how to fund it and where to spend your own time. The market is uncertain and luck is real, but the game always shows you which parts of the outcome were your decisions and which were the dice.
+
+The game is meant to be fun first. It teaches what entrepreneurship is actually like through its mechanics, not through text.
+
+## 2. Design pillars
+
+1. **Realistic relationships, abstracted tedium.** Cause and effect follow the real world: cash flow, dilution, unit costs, payment terms and minimum orders behave as they do in real life. Paperwork, waiting and admin are reduced to single, meaningful decisions.
+2. **Reward good decisions, not good luck.** Good preparation raises both the expected outcome and the worst case. Bad luck hurts a well-prepared player a little and an unprepared one a lot. See [section 7](#7-uncertainty-model).
+3. **The fun is in the presentation.** Charts, diagrams, animated month playback, characters and pop-up events, not tables of text. See [section 9](#9-presentation-and-ui).
+4. **Products, not shops.** The player creates and launches new products. Running an existing shop is out of scope: it avoids the most interesting decisions.
+5. **Failure is informative.** Every failed run ends in a post-mortem that explains what happened, with numbers, and separates bad luck from bad decisions.
+
+## 3. Platform and format
+
+- Single-player, turn-based, one turn per in-game month.
+- Browser game, built in TypeScript with strict mode.
+- A run of Level 1 should take roughly 30–60 minutes; replaying is expected and encouraged.
+
+## 4. Core loop
+
+Each month:
+
+1. **Review.** The dashboard shows cash, runway, the cash forecast fan, what the player knows about the market, product stage and the inbox.
+2. **Decide.** Set prices and budgets, commission research, place factory orders, hire, respond to events, accept or reject funding, and allocate the founder's hours for the month.
+3. **Play out the month.** A short animated sequence (about 10 seconds, skippable): days tick by, the cash line moves, orders and events pop up.
+4. **Results.** Big outcomes (a launch, a funding round) get a result reveal that shows where the outcome landed in the forecast. Routine months update the dashboard and the inbox.
+
+Across a run, the product moves through a pipeline. For Level 1: **idea → research → prototype → test batch → launch → scale**. Each stage costs time and cash and reduces uncertainty. Skipping stages is always possible and always tempting, because runway keeps shrinking.
+
+## 5. Structure: levels
+
+Each level is a different kind of business, with its own economics and its own ways to fail. Levels unlock in order.
+
+| Level | Business type | Distinctive lessons |
+|---|---|---|
+| 1 | Consumer product (physical) | Stock ties up cash, minimum factory orders, unit costs, retailer margins and payment terms, quality defects |
+| 2 | Software | Subscriptions, cancellations, near-zero cost per extra customer |
+| 3 | Business to business | Long sales cycles, large contracts, dependence on a few customers |
+| 4 | Services | People are the product, utilisation, pricing time, burnout |
+
+Only Level 1 is designed in detail. The others are placeholders whose order and content may change.
+
+### 5.1 Designing for expansion
+
+The engine is split into **shared systems** used by every level, and a **level module** that each level supplies.
+
+Shared systems (section 6): cash and accounting, financing, founder time and energy, team, marketing, events and inbox, the uncertainty model, the forecast and result-reveal UI, and the post-mortem.
+
+A level module supplies:
+
+- **Pipeline stages** and what each one costs, takes and reveals.
+- **Hidden market facts** (section 7.1) and their starting ranges.
+- **Revenue and cost model**: how a sale turns into cash and when. For Level 1 this is unit cost, shipping, channel margins and payment terms. For Level 2 it would be subscription revenue and cancellation rate.
+- **Level-specific decisions** for the launch plan and the dashboard (for Level 1: factory order size, sales channels).
+- **Level-specific events** for the event deck.
+- **Research options** and which hidden facts each one narrows.
+- **Win condition** for the level.
+- **Post-mortem analysers** that recognise this level's typical failure patterns.
+
+Shared screens render whatever the level module provides. For example, the dashboard's "What you know about the market" panel lists the active level's hidden facts, and its "Where the price goes" bar shows the level's per-unit or per-customer breakdown.
+
+## 6. Shared systems
+
+### 6.1 Cash and accounting
+
+- Cash is the main tension meter. **Runway** (months until cash hits zero at current spending) is always visible.
+- Track profit and cash separately. The game must make it possible, and common, to be profitable on paper and still run out of cash.
+- Money moves on real timing: deposits paid up front, retailers paying 30–90 days after delivery, loan repayments monthly.
+- The cash chart shows history as a line and the future as a fan of likely outcomes under the current plan.
+
+### 6.2 Financing
+
+Each option has a different cost and changes how the rest of the game plays:
+
+- **Bank loan.** Fixed monthly repayments regardless of results. Early-stage companies need a personal guarantee, so a failure leaves personal debt.
+- **Angel or venture investment.** No repayments, but the player gives up ownership, shares control of big decisions, and takes on the investor's growth expectations. Investors have personalities and push the player in their preferred direction.
+- **Crowdfunded pre-orders.** Customers pay before the product exists. It's funding and research at once: hitting the target narrows the demand forecast. It also creates a delivery obligation and reputational risk.
+- **Bootstrapping and family loans.** Slow and limited, with non-financial costs.
+
+Ownership is shown as a pie or bar that shrinks with each investment round.
+
+### 6.3 Founder time and energy
+
+- The founder has a fixed number of hours per week to allocate: building, selling, marketing, admin, hiring, rest.
+- Energy drains with overwork. Low energy slows decisions, increases mistakes and can force a break.
+- Hiring frees founder time but costs cash and takes time to pay off.
+
+### 6.4 Team
+
+- Employees have a role, skill, cost and morale. They have names, portraits and personalities.
+- Hires take time to ramp up. Good hires multiply output; bad ones drain cash and morale. People can quit, often at the worst time.
+
+### 6.5 Marketing
+
+- Channels have a cost per customer acquired. That cost is uncertain until tested.
+- The key relationship is cost to acquire a customer versus what that customer is worth. Marketing that acquires customers at a loss is a trap the player can fall into.
+
+### 6.6 Events and inbox
+
+- Events come from a weighted deck, partly shared, partly level-specific: supplier price rises, defects, retailer interest, a competitor's move, press coverage, an employee's raise request.
+- Many events present a choice with a trade-off (time, cash or risk).
+- See section 9.2 for how events are presented.
+
+### 6.7 Mentor
+
+A recurring character (Dev in the mockups) comments on the player's situation, points out risks and reacts to outcomes. The mentor teaches by noticing what matters right now, never by lecturing. Mentor tips should be easy to turn off.
+
+## 7. Uncertainty model
+
+This is the heart of the game. The goal: good decisions should shift the range of outcomes up and make it narrower, so the game is fair without any explicit "punish the unprepared" rule.
+
+### 7.1 Two kinds of uncertainty
+
+1. **Hidden market facts** (unknown to the player, fixed for the run). At the start of a run, the world is generated with hidden values: how many potential customers there are, what they'd pay, what share of ad viewers would buy, what a competitor will do. Research doesn't change these facts. It gives the player estimates, and the estimates get more precise the more is spent on research.
+2. **Noise** (unknowable by anyone). Each outcome also has random variation that no research can remove: a viral post, a supplier going bust, a rival's price cut. Players protect themselves from it with cash reserves, backup suppliers and staged roll-outs.
+
+### 7.2 How decisions affect outcomes
+
+For any uncertain outcome (launch sales, campaign results, a hire's performance):
+
+- **The expected value** depends on how well the decision fits the hidden facts. A price close to what people will pay, an audience that matches the product, an order size that matches demand.
+- **The spread** comes from two parts: uncertainty about the hidden facts, which research reduces, and noise, which it doesn't.
+- A player who researched makes better-fitting decisions and faces a narrower spread, so the worst case improves. A player who guessed might get lucky, but their bad outcomes are far worse.
+
+Example from the mockups (launch sales in the first three months, break-even at 1,600 units):
+
+| Plan | Expected | 90% range | Chance to break even |
+|---|---|---|---|
+| After a €1,500 test ad campaign | 2,100 | 1,300–2,900 | 85% |
+| Launched on a guess | 1,900 | 100–3,700 | 61% |
+
+### 7.3 Show the range before, the luck after
+
+- **Before a big decision**, the forecast is drawn as a distribution or a fan chart. Research options show how much they would narrow it.
+- **After the outcome**, the result reveal marks where the result landed in the forecast the player saw and states its percentile: "Unlucky: 91 in 100 outcomes were better." It lists what the player did well, what the dice did, and what the same luck would have meant without the research.
+- The post-mortem does the same over a whole run, and says plainly when luck was average and the plan was the problem.
+
+### 7.4 Recovering from bad luck
+
+A bad outcome always comes with options: top up the budget, change the channel, cut losses, sell stock slowly. A bad roll becomes a new decision, not a dead end.
+
+### 7.5 Seeds and reproducibility
+
+- Each run has a **world seed** that fixes the hidden facts and all noise.
+- Use separate random number streams per system (sales, events, hiring and so on), so changing one decision doesn't reshuffle unrelated luck. Two players with the same seed can then compare decisions on equal terms.
+- Reloading a save and repeating a decision gives the same result, so reloading can't be used to fish for better luck.
+- The seed is shown on the level select screen and can be shared.
+
+## 8. Level 1: consumer product
+
+The example product in the mockups is the **Sprig herb keeper**, a container that keeps cut herbs fresh for three weeks, from the player company **Sprig Labs**. The level should offer several product ideas to choose from, with different hidden markets.
+
+### 8.1 Economics
+
+- **Unit cost** from the factory falls with order size, but every order has a **minimum quantity**, typically thousands of units, with part of the cost paid up front as a deposit.
+- **Per-unit breakdown** on the player's own web shop: factory cost, shipping and packing, payment fees and returns, marketing per unit, profit.
+- **Retailers** take a large margin (roughly half the retail price) and pay 30–90 days after delivery. They bring volume and credibility but strain cash flow.
+- **Stock** is cash in a warehouse. Unsold stock is the classic way Level 1 companies die.
+- **Quality**: defects found before launch cost time and money to fix; defects found after launch cost reviews, returns and reputation.
+
+### 8.2 Pipeline
+
+| Stage | Typical cost and time | Reduces uncertainty about |
+|---|---|---|
+| Idea | Founder time | Nothing yet: the player chooses a product and a target customer |
+| Research | Surveys, desk research | Market size, price customers would pay |
+| Prototype | Several thousand euros, multiple iterations | Product quality, unit cost |
+| Test batch | A small run of a few hundred units | Real demand, defects |
+| Launch | Factory order, ad spend | Revealed by the result |
+| Scale | Retail, new markets, a second product | Channel economics |
+
+### 8.3 Research options
+
+- Surveys narrow the price estimate.
+- Test ad campaigns narrow the share of ad viewers who buy.
+- Pre-order pages and crowdfunding give real demand data.
+- Desk research narrows market size cheaply but only roughly.
+
+### 8.4 Win and lose conditions
+
+- **Lose**: the company can't pay its bills (cash below zero with no funding available). Personal debt from guaranteed loans is shown in the post-mortem.
+- **Win**: to be decided (see section 12). Candidates: a run of profitable, cash-positive months; reaching a set annual revenue; or a successful sale of the company, scored by the founder's share of its value.
+
+## 9. Presentation and UI
+
+### 9.1 Visual language
+
+- Every key number has a visual form. Text explains the visual, not the reverse.
+- Signature chart: the **forecast fan or distribution**, used for every uncertain decision.
+- Other standard visuals:
+  - cash history and forecast;
+  - a stacked bar for where the price goes;
+  - the product pipeline;
+  - estimate ranges (wide and orange for guesses, narrow and teal for researched facts);
+  - ownership bar or pie;
+  - a sales funnel;
+  - a flow diagram of where the money went.
+- Characters (investors, staff, mentor, rivals, bank manager) have portraits and distinct voices. "Marta is unimpressed" beats "investor sentiment −10".
+
+### 9.2 Pop-up tiers
+
+Pop-ups lose impact if overused. Three tiers:
+
+1. **Full pop-up**: big moments only (launch results, funding offers, a key employee quitting, game over). At most one or two per month.
+2. **Brief notification**: noteworthy but not urgent (a press mention, a lucky break). Disappears by itself.
+3. **Inbox item**: everything else, including events that need a reply.
+
+### 9.3 Screens in the mockup
+
+1. Level select, with locked future levels and the world seed.
+2. Monthly dashboard.
+3. Launch decision, with research options and the forecast distribution.
+4. Result reveal.
+5. Financing offers.
+6. Game over post-mortem.
+
+## 10. Educational goals
+
+Each lesson is taught by a mechanic, not a message:
+
+| Lesson | Taught by |
+|---|---|
+| Cash flow beats profit | Separate cash and profit, real payment timing, runway always visible |
+| Every kind of money has a cost | Financing options that change how the game plays |
+| Research reduces risk before big commitments | The uncertainty model and the forecast fan |
+| Luck is real, but so is decision quality | The luck percentile in result reveals and post-mortems |
+| Stock is cash you can't spend | Minimum orders, warehouse stock on the dashboard |
+| Customer acquisition cost versus customer value | Marketing results and the price breakdown |
+| The founder's time is limited | Hours budget and energy |
+| Hiring is slow, expensive and risky | Ramp-up time, morale, quitting |
+
+Real-world figures (margins, interest rates, typical investment terms) should be plausible and broadly correct. Exact accuracy matters less than getting the relationships right.
+
+## 11. Out of scope
+
+- Running an existing shop or franchise.
+- Detailed tax, legal structures and accounting standards.
+- Real-time play and multiplayer.
+- Recreating any existing business game's content or look.
+
+## 12. Open questions
+
+- Level 1 win condition and scoring.
+- Run length: a fixed number of months, or until win or loss?
+- Difficulty: starting savings, how harsh the hidden markets are, or both?
+- How many product ideas Level 1 offers, and whether the player can define their own.
+- How much the mentor helps by default, and whether it can be turned off entirely.
+- Art direction for characters and the month playback animation.
+- Save format and versioning (it becomes a compatibility contract once released).
