@@ -12,14 +12,19 @@ import {
   type GameState,
 } from './state';
 
-type Draft = Omit<GameEvent, 'id' | 'month' | 'kind'>;
+/** An event as a definition creates it; `raiseEvent` fills in id, month and kind. */
+export type EventDraft = Omit<GameEvent, 'id' | 'month' | 'kind'>;
 
-interface EventDef {
+/**
+ * A dice event, offer or moment. Definitions outside this file register in `systems.ts`
+ * (`systemEvents`) so `respond` can resolve their choices.
+ */
+export interface EventDef {
   kind: EventKind;
   /** Happens at most once per run. */
   once?: boolean;
   weight: (s: GameState) => number;
-  create: (s: GameState, rng: Rng) => Draft;
+  create: (s: GameState, rng: Rng) => EventDraft;
   /** Immediate effect, for events with no choices. */
   onCreate?: (s: GameState, e: GameEvent) => void;
   apply?: (s: GameState, e: GameEvent, choiceId: string) => void;
@@ -343,7 +348,14 @@ const OFFERS: EventDef[] = [
   },
 ];
 
-function materialise(s: GameState, def: EventDef, rng: Rng): GameEvent {
+/** Choice id sent when the player acknowledges a moment (a modal event with no choices). */
+export const ACKNOWLEDGE = 'ok';
+
+/**
+ * Create an event from its definition, run its immediate effect and add it to the feed.
+ * Events with choices, and modal "moments" with none, wait in the inbox until answered.
+ */
+export function raiseEvent(s: GameState, def: EventDef, rng: Rng): GameEvent {
   const event: GameEvent = {
     ...def.create(s, rng),
     id: s.nextEventId++,
@@ -351,7 +363,7 @@ function materialise(s: GameState, def: EventDef, rng: Rng): GameEvent {
     kind: def.kind,
   };
   def.onCreate?.(s, event);
-  if (event.choices.length > 0) s.inbox.push(event);
+  if (event.choices.length > 0 || event.tier === 'modal') s.inbox.push(event);
   addFeed(s, event.title, event.tone);
   return event;
 }
@@ -363,7 +375,7 @@ export function drawEvent(s: GameState, rng: Rng): GameEvent | null {
     d.once && s.offersMade.includes(d.kind) ? 0 : d.weight(s),
   );
   if (def?.once) s.offersMade.push(def.kind);
-  return def ? materialise(s, def, rng) : null;
+  return def ? raiseEvent(s, def, rng) : null;
 }
 
 /** Offers earned by progress, each made once. */
@@ -372,16 +384,22 @@ export function checkOffers(s: GameState, rng: Rng): GameEvent[] {
   for (const def of OFFERS) {
     if (s.offersMade.includes(def.kind) || def.weight(s) <= 0) continue;
     s.offersMade.push(def.kind);
-    made.push(materialise(s, def, rng));
+    made.push(raiseEvent(s, def, rng));
     break; // At most one offer a month keeps the pop-ups special.
   }
   return made;
 }
 
-export function applyChoice(s: GameState, eventId: number, choiceId: string): void {
+/** Resolve an inbox event. `extraDefs` are definitions owned by other modules. */
+export function applyChoice(
+  s: GameState,
+  eventId: number,
+  choiceId: string,
+  extraDefs: readonly EventDef[] = [],
+): void {
   const event = s.inbox.find((e) => e.id === eventId);
   if (!event) return;
-  const def = [...DECK, ...OFFERS].find((d) => d.kind === event.kind);
+  const def = [...DECK, ...OFFERS, ...extraDefs].find((d) => d.kind === event.kind);
   def?.apply?.(s, event, choiceId);
   s.inbox = s.inbox.filter((e) => e.id !== eventId);
 }

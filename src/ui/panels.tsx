@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { expectedDemand } from '../engine/economics';
 import {
   canBuildPrototype,
@@ -7,6 +8,7 @@ import {
   RESEARCH,
 } from '../engine/game';
 import { confidence, range90, type Estimate } from '../engine/knowledge';
+import { currentStage, STAGES, stagesDone, type StageId } from '../engine/roadmap';
 import { FACT_LABELS, productById, type FactId } from '../engine/products';
 import type { FeedItem, GameState, ResearchKind } from '../engine/state';
 import { eur, formatFact, num } from './format';
@@ -26,35 +28,28 @@ export function Pipeline({
   onCrowdfund: () => void;
 }) {
   const product = productById(state.productId);
-  const researched = (['wtp', 'market', 'cac'] as const).some(
-    (f) => state.knowledge[f].source !== 'Gut feeling',
-  );
+  const done = stagesDone(state);
+  const current = currentStage(state);
   const proto = state.prototype;
-  const launched = state.stats.launchMonth !== null;
+  const launched = done.launch;
   const inTransit = state.ops.orders.length > 0;
-  const steps = [
-    { title: 'Idea', done: true },
-    { title: 'Research', done: researched },
-    { title: 'Prototype', done: proto.status === 'done' },
-    { title: 'First batch', done: state.stats.unitsOrdered > 0 },
-    { title: 'Launch', done: launched },
-    { title: 'Scale', done: state.ops.retailActive },
-  ];
-  const current = steps.findIndex((s) => !s.done);
   const protoBlock = canBuildPrototype(state);
   const crowdBlock = canCrowdfund(state);
 
-  const body = (i: number) => {
-    switch (i) {
-      case 0:
-        return <span className="hint">{product.tagline}</span>;
-      case 1:
-        return (
-          <span className="hint">
-            {researched ? 'Some estimates tested.' : 'Narrow your estimates in the market panel.'}
-          </span>
-        );
-      case 2:
+  // One entry per stage id: inserting a stage in `STAGES` makes TypeScript ask for it here.
+  const stages: Record<StageId, { title: string; body: () => ReactNode }> = {
+    idea: { title: 'Idea', body: () => <span className="hint">{product.tagline}</span> },
+    research: {
+      title: 'Research',
+      body: () => (
+        <span className="hint">
+          {done.research ? 'Some estimates tested.' : 'Narrow your estimates in the market panel.'}
+        </span>
+      ),
+    },
+    prototype: {
+      title: 'Prototype',
+      body: () => {
         if (proto.status === 'done') return <span className="hint">Ready. Factory quote in.</span>;
         if (proto.status === 'building')
           return <span className="hint">Ready at the end of month {proto.readyMonth}.</span>;
@@ -69,7 +64,11 @@ export function Pipeline({
             Build prototype · {eur(PROTOTYPE_COST)} · 2 months
           </button>
         );
-      case 3:
+      },
+    },
+    firstBatch: {
+      title: 'First batch',
+      body: () => {
         if (inTransit && !launched) {
           const o = state.ops.orders[0];
           return (
@@ -93,40 +92,44 @@ export function Pipeline({
             Plan a factory order…
           </button>
         );
-      case 4:
-        return launched ? (
+      },
+    },
+    launch: {
+      title: 'Launch',
+      body: () =>
+        launched ? (
           <span className="hint">On sale since month {state.stats.launchMonth}.</span>
         ) : (
           <span className="hint">Starts when stock arrives.</span>
-        );
-      default:
-        return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {launched && (
-              <button type="button" className="btn btn-small" onClick={onOrder}>
-                Reorder stock…
-              </button>
-            )}
-            {state.crowdfunding.status === 'none' && (
-              <button
-                type="button"
-                className="btn btn-small"
-                disabled={crowdBlock !== null}
-                title={crowdBlock ?? undefined}
-                onClick={onCrowdfund}
-              >
-                Run a crowdfunding campaign…
-              </button>
-            )}
-            {state.crowdfunding.status === 'running' && (
-              <span className="hint">Crowdfunding campaign running this month.</span>
-            )}
-            {state.ops.retailActive && (
-              <span className="hint">Selling through Greenhaus Home.</span>
-            )}
-          </div>
-        );
-    }
+        ),
+    },
+    scale: {
+      title: 'Scale',
+      body: () => (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {launched && (
+            <button type="button" className="btn btn-small" onClick={onOrder}>
+              Reorder stock…
+            </button>
+          )}
+          {state.crowdfunding.status === 'none' && (
+            <button
+              type="button"
+              className="btn btn-small"
+              disabled={crowdBlock !== null}
+              title={crowdBlock ?? undefined}
+              onClick={onCrowdfund}
+            >
+              Run a crowdfunding campaign…
+            </button>
+          )}
+          {state.crowdfunding.status === 'running' && (
+            <span className="hint">Crowdfunding campaign running this month.</span>
+          )}
+          {state.ops.retailActive && <span className="hint">Selling through Greenhaus Home.</span>}
+        </div>
+      ),
+    },
   };
 
   return (
@@ -141,15 +144,15 @@ export function Pipeline({
         </div>
       </div>
       <ol className="pipeline">
-        {steps.map((s, i) => (
+        {STAGES.map((id, i) => (
           <li
-            key={s.title}
-            className={`step ${s.done ? 'done' : ''} ${i === current ? 'current' : ''}`}
+            key={id}
+            className={`step ${done[id] ? 'done' : ''} ${id === current ? 'current' : ''}`}
           >
-            <span className="dot">{s.done ? '✓' : i + 1}</span>
+            <span className="dot">{done[id] ? '✓' : i + 1}</span>
             <div className="step-body">
-              <span className="step-title">{s.title}</span>
-              {body(i)}
+              <span className="step-title">{stages[id].title}</span>
+              {stages[id].body()}
             </div>
           </li>
         ))}
