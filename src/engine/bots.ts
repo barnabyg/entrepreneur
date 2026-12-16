@@ -1,0 +1,115 @@
+/** Scripted players used to test game balance: good process should beat bad process
+ * most of the time, without guaranteeing it. */
+
+import { ORDER_SIZES } from './economics';
+import { forecastSellingMonth } from './forecast';
+import {
+  blockingEvents,
+  buildPrototype,
+  buyResearch,
+  endMonth,
+  estimatedUnitCost,
+  newGame,
+  placeOrder,
+  respond,
+  runway,
+  setAdBudget,
+  setPrice,
+} from './game';
+import { percentile } from './rng';
+import type { GameState } from './state';
+
+export type Strategy = (s: GameState) => GameState;
+
+function nearestSize(units: number): number {
+  let best: number = ORDER_SIZES[0];
+  for (const size of ORDER_SIZES) if (size <= Math.max(units, ORDER_SIZES[0])) best = size;
+  return best;
+}
+
+function answerAll(s: GameState, pick: (kind: string) => string): GameState {
+  let state = s;
+  for (const e of blockingEvents(state)) state = respond(state, e.id, pick(e.kind));
+  return state;
+}
+
+export const careful: Strategy = (input) => {
+  let s = answerAll(input, (kind) => {
+    if (kind === 'defectFound') return 'fix';
+    if (kind === 'competitorCut') return 'hold';
+    // Raise while there is no revenue yet, or when cash is running short.
+    if (kind === 'angelOffer') {
+      return input.stats.launchMonth === null || runway(input) < 12 ? 'accept' : 'decline';
+    }
+    if (kind === 'retailOffer') return 'accept';
+    return 'decline';
+  });
+  if (s.ops.month === 1) {
+    s = buyResearch(s, 'desk');
+    s = buyResearch(s, 'survey');
+    s = buildPrototype(s);
+  }
+  if (s.prototype.status === 'done') s = buyResearch(s, 'testAds');
+  const k = s.knowledge;
+  s = setPrice(s, Math.round(k.wtp.median * 0.92));
+  const margin = s.ops.price - k.unitCost.median - s.ops.shippingPerUnit;
+  s = setAdBudget(s, k.cac.median < margin * 0.8 ? 2000 : 0);
+
+  const researched = k.cac.sigma < 0.3 && k.wtp.sigma < 0.3;
+  const pipeline = s.ops.stock + s.ops.orders.reduce((n, o) => n + o.qty, 0);
+  if (
+    s.prototype.status === 'done' &&
+    researched &&
+    pipeline === 0 &&
+    s.stats.launchMonth === null
+  ) {
+    const fc = forecastSellingMonth(s.ops, k, s.seed, 100_000, estimatedUnitCost(s, 1000));
+    s = placeOrder(s, nearestSize(percentile(fc.samples, 0.5) * 2.5));
+  } else if (s.stats.launchMonth !== null && s.ops.orders.length === 0) {
+    const lastSold = s.history[s.history.length - 1]?.unitsSold ?? 0;
+    if (s.ops.stock < lastSold * 2.5) s = placeOrder(s, nearestSize(lastSold * 3));
+  }
+  return s;
+};
+
+export const reckless: Strategy = (input) => {
+  let s = answerAll(input, (kind) => {
+    if (kind === 'defectFound') return 'ignore';
+    if (kind === 'competitorCut') return 'hold';
+    return 'accept';
+  });
+  if (s.ops.month === 1) s = buildPrototype(s);
+  s = setAdBudget(s, 3000);
+  if (s.prototype.status === 'done' && s.stats.unitsOrdered === 0) s = placeOrder(s, 10_000);
+  return s;
+};
+
+export interface RunResult {
+  status: GameState['status'];
+  months: number;
+  finalCash: number;
+  luck: number | null;
+}
+
+export function play(strategy: Strategy, productId: string, seed: number): RunResult {
+  let s = newGame(productId, seed);
+  while (s.status === 'playing') {
+    s = strategy(s);
+    s = endMonth(s).state;
+  }
+  const lucks = s.stats.lucks;
+  return {
+    status: s.status,
+    months: s.history.length,
+    finalCash: s.ops.cash,
+    luck: lucks.length ? lucks.reduce((a, b) => a + b, 0) / lucks.length : null,
+  };
+}
+
+export function winRate(strategy: Strategy, productId: string, seeds: number): number {
+  let wins = 0;
+  for (let seed = 1; seed <= seeds; seed++) {
+    if (play(strategy, productId, seed).status === 'won') wins++;
+  }
+  return wins / seeds;
+}

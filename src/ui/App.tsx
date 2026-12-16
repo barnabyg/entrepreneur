@@ -1,0 +1,324 @@
+import { MotionConfig } from 'motion/react';
+import { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
+import { forecastCash } from '../engine/forecast';
+import {
+  blockingEvents,
+  buildPrototype,
+  buyResearch,
+  endMonth,
+  newGame,
+  placeOrder,
+  respond,
+  runway,
+  setAdBudget,
+  setPrice,
+  startCrowdfunding,
+  STARTING_CASH,
+  WIN_STREAK,
+} from '../engine/game';
+import { range90 } from '../engine/knowledge';
+import { mentorTip } from '../engine/mentor';
+import { FACT_LABELS, PRODUCTS, productById } from '../engine/products';
+import type { GameState, LaunchResult, MonthReport } from '../engine/state';
+import { CashChart, SalesChart } from './charts';
+import { eur, formatFact, months } from './format';
+import { CrowdfundModal, EventModal, OrderModal, ResultReveal } from './modals';
+import { Playback, Toasts, type ToastItem } from './overlays';
+import {
+  EconomicsPanel,
+  FeedPanel,
+  KnowledgePanel,
+  MentorCard,
+  Pipeline,
+  WarehousePanel,
+} from './panels';
+import { EndScreen, StartScreen } from './screens';
+import { AnimatedNumber } from './widgets';
+
+function readSetup(): { seed: number; productId: string } {
+  const params = new URLSearchParams(window.location.search);
+  const seed = Number(params.get('seed'));
+  const product = params.get('product');
+  return {
+    seed:
+      Number.isFinite(seed) && seed > 0 ? Math.floor(seed) : Math.floor(Math.random() * 99999) + 1,
+    productId: PRODUCTS.some((p) => p.id === product) ? (product ?? 'sprig') : 'sprig',
+  };
+}
+
+export function App() {
+  const [setup, setSetup] = useState(readSetup);
+  const [game, setGame] = useState<GameState | null>(null);
+  const start = (productId: string, seed: number) => {
+    setSetup({ productId, seed });
+    const url = new URL(window.location.href);
+    url.searchParams.set('seed', String(seed));
+    url.searchParams.set('product', productId);
+    window.history.replaceState(null, '', url);
+    setGame(newGame(productId, seed));
+  };
+  return (
+    <MotionConfig reducedMotion="user">
+      {game ? (
+        <Game
+          key={`${game.seed}-${game.productId}-${game.history.length === 0 ? 'new' : 'run'}`}
+          game={game}
+          update={(fn) => {
+            setGame((g) => (g ? fn(g) : g));
+          }}
+          replace={setGame}
+          onReplay={() => {
+            start(game.productId, game.seed);
+          }}
+          onNew={() => {
+            setGame(null);
+          }}
+        />
+      ) : (
+        <StartScreen initialSeed={setup.seed} initialProduct={setup.productId} onStart={start} />
+      )}
+    </MotionConfig>
+  );
+}
+
+const eurFormat = (n: number) => eur(n);
+
+function Game({
+  game,
+  update,
+  replace,
+  onReplay,
+  onNew,
+}: {
+  game: GameState;
+  update: (fn: (g: GameState) => GameState) => void;
+  replace: (g: GameState) => void;
+  onReplay: () => void;
+  onNew: () => void;
+}) {
+  const [modal, setModal] = useState<'order' | 'crowdfund' | null>(null);
+  const [playback, setPlayback] = useState<{ report: MonthReport; next: GameState } | null>(null);
+  const [reveal, setReveal] = useState<LaunchResult | null>(null);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const toastId = useRef(1);
+  const product = productById(game.productId);
+
+  const deferredOps = useDeferredValue(game.ops);
+  const fan = useMemo(
+    () => forecastCash(deferredOps, game.knowledge, game.seed, 6, 140),
+    [deferredOps, game.knowledge, game.seed],
+  );
+
+  const blocking = blockingEvents(game);
+  const busy = playback !== null || reveal !== null;
+  const activeEvent = !busy && modal === null ? blocking[0] : undefined;
+  const runwayMonths = runway(game);
+  const streak = game.stats.profitableStreak;
+
+  const dismissToast = useCallback((id: number) => {
+    setToasts((t) => t.filter((x) => x.id !== id));
+  }, []);
+
+  const finishPlayback = useCallback(() => {
+    if (!playback) return;
+    const { report, next } = playback;
+    const items: ToastItem[] = [];
+    for (const e of report.events) {
+      if (e.tier !== 'modal') {
+        items.push({
+          id: toastId.current++,
+          title: e.title,
+          body: e.body,
+          tone: e.tone,
+          character: e.character,
+        });
+      }
+    }
+    for (const r of report.research) {
+      if (r.after === r.before) continue;
+      const [lo, hi] = range90(r.after);
+      items.push({
+        id: toastId.current++,
+        title: `${r.after.source}: results`,
+        body: `${FACT_LABELS[r.fact]}: ${formatFact(r.fact, lo)}–${formatFact(r.fact, hi)}.`,
+        tone: 'good',
+        character: 'dev',
+      });
+    }
+    setToasts((t) => [...items, ...t].slice(0, 6));
+    if (report.launch) setReveal(report.launch);
+    replace(next);
+    setPlayback(null);
+  }, [playback, replace]);
+
+  if (game.status !== 'playing' && !busy) {
+    return <EndScreen state={game} onReplay={onReplay} onNew={onNew} />;
+  }
+
+  return (
+    <>
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand-name">
+            RUNWAY <small>· Level 1</small>
+          </span>
+          <span className="brand-sub">
+            {product.name} · Month {game.ops.month} · Seed {game.seed}
+          </span>
+        </div>
+        <div className="stat">
+          <span className="stat-label">Cash</span>
+          <span className={`stat-value ${game.ops.cash < 10_000 ? 'warn' : ''}`}>
+            <AnimatedNumber value={game.ops.cash} format={eurFormat} />
+          </span>
+        </div>
+        <div className="stat">
+          <span className="stat-label">Runway</span>
+          <span className={`stat-value ${runwayMonths < 4 ? 'warn' : ''}`}>
+            {months(runwayMonths)}
+          </span>
+        </div>
+        <div className="stat">
+          <span className="stat-label">You own</span>
+          <span className="stat-value">{Math.round(game.ownership * 100)}%</span>
+        </div>
+        <div className="stat" title={`Win: an operating profit ${WIN_STREAK} months in a row`}>
+          <span className="stat-label">Profitable months in a row</span>
+          <div className="pips" aria-label={`${streak} of ${WIN_STREAK}`}>
+            {Array.from({ length: WIN_STREAK }, (_, i) => (
+              <span key={i} className={`pip ${i < streak ? 'on' : ''}`} />
+            ))}
+          </div>
+        </div>
+        <button
+          type="button"
+          className="btn btn-primary btn-big"
+          disabled={busy || blocking.length > 0}
+          title={blocking.length > 0 ? 'Answer the open decision first' : undefined}
+          onClick={() => {
+            const result = endMonth(game);
+            setPlayback({ report: result.report, next: result.state });
+          }}
+        >
+          End month →
+        </button>
+      </header>
+
+      <div className="layout">
+        <div className="sidebar">
+          <Pipeline
+            state={game}
+            onPrototype={() => {
+              update((g) => buildPrototype(g));
+            }}
+            onOrder={() => {
+              setModal('order');
+            }}
+            onCrowdfund={() => {
+              setModal('crowdfund');
+            }}
+          />
+          <MentorCard tip={mentorTip(game)} />
+        </div>
+        <main className="main">
+          <div className="row">
+            <section className="card grow-2" aria-label="Cash forecast">
+              <div className="card-head">
+                <h2>Cash: where it's been, where it might go</h2>
+                <span className="hint">Shaded: likely futures with your current plan</span>
+              </div>
+              <CashChart
+                history={game.history}
+                startCash={STARTING_CASH}
+                currentMonth={game.ops.month}
+                currentCash={game.ops.cash}
+                fan={fan}
+              />
+            </section>
+            <KnowledgePanel
+              state={game}
+              onResearch={(kind) => {
+                update((g) => buyResearch(g, kind));
+              }}
+            />
+          </div>
+          <div className="row">
+            <EconomicsPanel
+              state={game}
+              onPrice={(p) => {
+                update((g) => setPrice(g, p));
+              }}
+              onAds={(b) => {
+                update((g) => setAdBudget(g, b));
+              }}
+            />
+            <WarehousePanel state={game} />
+          </div>
+          <div className="row">
+            <section className="card grow-1" aria-label="Sales">
+              <div className="card-head">
+                <h2>Sales</h2>
+                <span className="hint">
+                  Green bars: profitable months. Dots: luck (orange bad, green good)
+                </span>
+              </div>
+              {game.history.some((h) => h.unitsSold > 0) ? (
+                <SalesChart history={game.history} />
+              ) : (
+                <span className="hint">Nothing sold yet.</span>
+              )}
+            </section>
+            <FeedPanel feed={game.feed} />
+          </div>
+        </main>
+      </div>
+
+      {modal === 'order' && (
+        <OrderModal
+          state={game}
+          onClose={() => {
+            setModal(null);
+          }}
+          onOrder={(qty) => {
+            update((g) => placeOrder(g, qty));
+            setModal(null);
+          }}
+        />
+      )}
+      {modal === 'crowdfund' && (
+        <CrowdfundModal
+          state={game}
+          onClose={() => {
+            setModal(null);
+          }}
+          onStart={(goal) => {
+            update((g) => startCrowdfunding(g, goal));
+            setModal(null);
+          }}
+        />
+      )}
+      {activeEvent && (
+        <EventModal
+          key={activeEvent.id}
+          event={activeEvent}
+          onChoose={(choice) => {
+            update((g) => respond(g, activeEvent.id, choice));
+          }}
+        />
+      )}
+      {reveal && (
+        <ResultReveal
+          result={reveal}
+          state={game}
+          onClose={() => {
+            setReveal(null);
+          }}
+        />
+      )}
+      {playback && (
+        <Playback report={playback.report} price={game.ops.price} onDone={finishPlayback} />
+      )}
+      <Toasts items={toasts} onDismiss={dismissToast} />
+    </>
+  );
+}

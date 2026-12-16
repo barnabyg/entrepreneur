@@ -1,0 +1,452 @@
+import { motion } from 'motion/react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { ORDER_SIZES } from '../engine/economics';
+import { forecastSellingMonth } from '../engine/forecast';
+import { canOrder, estimatedUnitCost, RESEARCH } from '../engine/game';
+import type { Knowledge } from '../engine/knowledge';
+import { percentile } from '../engine/rng';
+import type { GameEvent, GameState, LaunchResult } from '../engine/state';
+import { shareAtLeast } from './chartMath';
+import { CHARACTERS } from './characters';
+import { Distribution } from './charts';
+import { eur, luckPhrase, luckWord, num, ordinal, pct } from './format';
+import { Avatar } from './widgets';
+
+function Modal({
+  label,
+  narrow,
+  children,
+}: {
+  label: string;
+  narrow?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className="overlay">
+      <motion.div
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        className={`modal ${narrow ? 'narrow' : ''}`}
+        initial={{ opacity: 0, y: 40, scale: 0.96 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ type: 'spring', stiffness: 260, damping: 24 }}
+      >
+        {children}
+      </motion.div>
+    </div>
+  );
+}
+
+// ---------- Launch decision: factory order ----------
+
+export function OrderModal({
+  state,
+  onOrder,
+  onClose,
+}: {
+  state: GameState;
+  onOrder: (qty: number) => void;
+  onClose: () => void;
+}) {
+  const [qty, setQty] = useState<number>(ORDER_SIZES[1]);
+  const unitCost = estimatedUnitCost(state, qty);
+  const deposit = (qty * unitCost) / 2;
+  const block = canOrder(state, qty);
+  const fc = useMemo(
+    () => forecastSellingMonth(state.ops, state.knowledge, state.seed, qty, unitCost, 400),
+    [state.ops, state.knowledge, state.seed, qty, unitCost],
+  );
+  // Preview: what the forecast would look like if every untested estimate were researched.
+  const untested = useMemo(
+    () => (['wtp', 'market', 'cac'] as const).filter((f) => state.knowledge[f].sigma > 0.3),
+    [state.knowledge],
+  );
+  const preview = useMemo(() => {
+    if (untested.length === 0) return null;
+    const k: Knowledge = structuredClone(state.knowledge);
+    for (const f of untested) k[f] = { ...k[f], sigma: 0.12 };
+    return forecastSellingMonth(state.ops, k, state.seed, qty, unitCost, 400);
+  }, [state.ops, state.knowledge, state.seed, qty, unitCost, untested]);
+  const p5 = percentile(fc.samples, 0.05);
+  const p50 = percentile(fc.samples, 0.5);
+  const p95 = percentile(fc.samples, 0.95);
+  const chance = shareAtLeast(fc.samples, fc.breakEven);
+  const monthsOfStock = p50 > 0 ? qty / p50 : Infinity;
+  const firstOrder = state.stats.unitsOrdered === 0;
+
+  return (
+    <Modal label="Plan a factory order">
+      <div className="modal-head">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <span className="kicker">{firstOrder ? 'LAUNCH DECISION' : 'REORDER'}</span>
+          <h1>How many do you make?</h1>
+          <span style={{ color: 'var(--night-text)', maxWidth: 560 }}>
+            Bigger orders are cheaper per unit, but every unsold unit is cash stuck in a warehouse.
+            Stock arrives in 2 months; you pay half now and half on delivery.
+          </span>
+        </div>
+      </div>
+      <div className="modal-body">
+        <div className="pill-row" role="group" aria-label="Order size">
+          {ORDER_SIZES.map((size) => (
+            <button
+              key={size}
+              type="button"
+              className={`btn ${size === qty ? 'btn-dark' : ''}`}
+              aria-pressed={size === qty}
+              onClick={() => {
+                setQty(size);
+              }}
+            >
+              {num(size)} at €{estimatedUnitCost(state, size).toFixed(2)}
+            </button>
+          ))}
+        </div>
+        <div className="row">
+          <section
+            style={{
+              flex: '3 1 420px',
+              minWidth: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <h2 style={{ fontSize: 18 }}>Units you might sell in your first month on sale</h2>
+            <Distribution
+              series={[
+                { samples: fc.samples, colour: '#C2410C', label: 'With what you know now' },
+                ...(preview
+                  ? [
+                      {
+                        samples: preview.samples,
+                        colour: '#0F766E',
+                        label: 'If you researched first (preview)',
+                        dashed: true,
+                      },
+                    ]
+                  : []),
+              ]}
+              breakEven={fc.breakEven}
+            />
+            <div className="legend">
+              <span style={{ ['--c' as string]: '#C2410C' }}>With what you know now</span>
+              {preview && (
+                <span style={{ ['--c' as string]: '#0F766E' }}>
+                  If you researched first (shape only: research also moves the middle)
+                </span>
+              )}
+            </div>
+          </section>
+          <section style={{ flex: '2 1 280px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className={`panel-soft ${chance >= 0.7 ? 'good' : 'bad'}`}>
+              <span className="label">9 in 10 outcomes</span>
+              <span style={{ fontFamily: 'var(--display)', fontSize: 22, fontWeight: 700 }}>
+                {num(p5)}–{num(p95)} units
+              </span>
+              <span>
+                {pct(chance)} chance the month covers its running costs. Middle estimate {num(p50)}{' '}
+                a month, so this order lasts about{' '}
+                {Number.isFinite(monthsOfStock) ? `${monthsOfStock.toFixed(1)} months` : 'forever'}.
+              </span>
+            </div>
+            <div className="panel-soft dark">
+              <span className="label" style={{ color: 'var(--night-text)' }}>
+                Cost
+              </span>
+              <span>
+                {num(qty)} × €{unitCost.toFixed(2)} = <strong>{eur(qty * unitCost)}</strong>
+              </span>
+              <span style={{ color: 'var(--night-text)' }}>
+                {eur(deposit)} now, {eur(qty * unitCost - deposit)} on delivery. You have{' '}
+                {eur(state.ops.cash)}.
+              </span>
+            </div>
+            {untested.length > 0 && (
+              <div className="panel-soft bad">
+                <span className="label">Still guessing</span>
+                <span>
+                  {untested
+                    .map(
+                      (f) =>
+                        ({
+                          wtp: 'what people will pay',
+                          market: 'market size',
+                          cac: 'what an ad customer costs',
+                        })[f],
+                    )
+                    .join(', ')}
+                  . Cheap research could narrow this a lot:{' '}
+                  {untested
+                    .map(
+                      (f) =>
+                        ({ wtp: RESEARCH.survey, market: RESEARCH.desk, cac: RESEARCH.testAds })[f],
+                    )
+                    .map((d) => `${d.label} ${eur(d.cost)}`)
+                    .join(', ')}
+                  .
+                </span>
+              </div>
+            )}
+          </section>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'flex-end' }}>
+          <button type="button" className="btn btn-big" onClick={onClose}>
+            Not yet
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary btn-big"
+            disabled={block !== null}
+            title={block ?? undefined}
+            onClick={() => {
+              onOrder(qty);
+            }}
+          >
+            Order {num(qty)} units · pay {eur(deposit)} now
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+// ---------- Crowdfunding ----------
+
+export function CrowdfundModal({
+  state,
+  onStart,
+  onClose,
+}: {
+  state: GameState;
+  onStart: (goal: number) => void;
+  onClose: () => void;
+}) {
+  const goals = [150, 300, 600];
+  const [goal, setGoal] = useState(300);
+  return (
+    <Modal label="Crowdfunding campaign" narrow>
+      <div className="modal-head">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <span className="kicker">CROWDFUNDING</span>
+          <h1>Sell it before you make it</h1>
+          <span style={{ color: 'var(--night-text)' }}>
+            Backers pay {eur(state.ops.price)} now and get theirs from your first batch. Hit the
+            goal and you keep the money (minus 8%). Miss it and you get nothing, but you still learn
+            a lot about demand.
+          </span>
+        </div>
+      </div>
+      <div className="modal-body">
+        <div className="choices">
+          {goals.map((g) => (
+            <button
+              key={g}
+              type="button"
+              className={`choice ${g === goal ? 'selected' : ''}`}
+              aria-pressed={g === goal}
+              onClick={() => {
+                setGoal(g);
+              }}
+            >
+              <strong>Goal: {g} backers</strong>
+              <span>Raises {eur(g * state.ops.price * 0.92)} if it works.</span>
+            </button>
+          ))}
+        </div>
+        <span className="hint">Costs €1,000 to set up. Results at the end of the month.</span>
+        <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end' }}>
+          <button type="button" className="btn btn-big" onClick={onClose}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary btn-big"
+            onClick={() => {
+              onStart(goal);
+            }}
+          >
+            Launch campaign
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+// ---------- Events that need an answer ----------
+
+export function EventModal({
+  event,
+  onChoose,
+}: {
+  event: GameEvent;
+  onChoose: (choiceId: string) => void;
+}) {
+  const who = CHARACTERS[event.character];
+  const kicker =
+    event.tone === 'offer' ? 'AN OFFER' : event.luck === 'unlucky' ? 'BAD LUCK' : 'DECISION';
+  return (
+    <Modal label={event.title} narrow>
+      <div className="modal-head" style={{ alignItems: 'center', justifyContent: 'flex-start' }}>
+        <Avatar id={event.character} size={64} />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <span className="kicker">{kicker}</span>
+          <h1 style={{ fontSize: 30 }}>{event.title}</h1>
+          <span style={{ color: 'var(--night-text)', fontSize: 14 }}>
+            {who.name} · {who.role}
+          </span>
+        </div>
+      </div>
+      <div className="modal-body">
+        <p style={{ margin: 0, fontSize: 16, lineHeight: 1.6 }}>{event.body}</p>
+        <div className="choices">
+          {event.choices.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              className="choice"
+              onClick={() => {
+                onChoose(c.id);
+              }}
+            >
+              <strong>{c.label}</strong>
+              <span>{c.detail}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+// ---------- Launch result reveal ----------
+
+export function ResultReveal({
+  result,
+  state,
+  onClose,
+}: {
+  result: LaunchResult;
+  state: GameState;
+  onClose: () => void;
+}) {
+  const sigmas = state.stats.firstOrder?.sigmas;
+  const checks = sigmas
+    ? [
+        { ok: sigmas.wtp <= 0.3, text: 'Price tested before launch' },
+        { ok: sigmas.cac <= 0.3, text: 'Ad costs tested before launch' },
+        { ok: sigmas.market <= 0.3, text: 'Market size checked' },
+      ]
+    : [];
+  const brokeEven = result.actual >= result.breakEven;
+  const luck = result.luck;
+  const badgeColour = luck < 0.35 ? '#FDBA74' : luck > 0.65 ? '#6EE7B7' : '#E9E5DA';
+  return (
+    <Modal label="Launch results">
+      <div className="modal-head">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <span className="kicker">LAUNCH RESULTS · MONTH {state.stats.launchMonth}</span>
+          <motion.h1
+            initial={{ scale: 0.6, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ delay: 0.3, type: 'spring', stiffness: 200 }}
+          >
+            {num(result.actual)} units sold
+          </motion.h1>
+          <span style={{ color: 'var(--night-text)' }}>
+            {brokeEven
+              ? 'Your first month on sale covered its running costs.'
+              : `Short of the ${num(result.breakEven)} needed to cover the month's running costs.`}
+          </span>
+        </div>
+        <motion.div
+          className="luck-badge"
+          style={{ background: badgeColour }}
+          initial={{ rotate: -8, scale: 0 }}
+          animate={{ rotate: 0, scale: 1 }}
+          transition={{ delay: 0.8, type: 'spring', stiffness: 260, damping: 14 }}
+        >
+          <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: 0.6 }}>YOUR LUCK</span>
+          <span style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 700 }}>
+            {luckWord(luck)}
+          </span>
+          <span style={{ fontSize: 13 }}>{luckPhrase(luck)}</span>
+        </motion.div>
+      </div>
+      <div className="modal-body">
+        <div className="row">
+          <section
+            style={{
+              flex: '3 1 420px',
+              minWidth: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <h2 style={{ fontSize: 18 }}>Where you landed in your forecast</h2>
+            <Distribution
+              series={[{ samples: result.samples, colour: '#0F766E', label: 'Your forecast' }]}
+              breakEven={result.breakEven}
+              shadeBelow={result.actual}
+              markers={[
+                { value: result.actual, label: `You: ${num(result.actual)}`, colour: '#C2410C' },
+              ]}
+            />
+            <span className="hint">
+              Shaded: outcomes that would have been worse than yours. With the true market and
+              average luck you would have sold about <strong>{num(result.expectedTrue)}</strong>.
+            </span>
+          </section>
+          <section style={{ flex: '2 1 280px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="panel-soft good">
+              <span className="label">Your decisions</span>
+              {checks.map((c) => (
+                <span key={c.text}>
+                  {c.ok ? '✓' : '✗'} {c.text}
+                </span>
+              ))}
+            </div>
+            <div className="panel-soft bad">
+              <span className="label">The dice</span>
+              <span>
+                Sales luck: {luckWord(luck).toLowerCase()} ({ordinal(luck * 100)} percentile).
+              </span>
+              <span>
+                Knowledge gap: your forecast's middle was {num(percentile(result.samples, 0.5))};
+                the real market's was {num(result.expectedTrue)}.
+              </span>
+            </div>
+          </section>
+        </div>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 14,
+            padding: '14px 16px',
+            borderRadius: 12,
+            background: 'var(--sand)',
+          }}
+        >
+          <Avatar id="dev" size={44} />
+          <span style={{ fontSize: 15, lineHeight: 1.5 }}>
+            <strong>Dev:</strong>{' '}
+            {luck < 0.35
+              ? '"Bad roll. Judge the plan, not the result: what would you do differently with the same information?"'
+              : luck > 0.65
+                ? '"Lucky month. Enjoy it, but don\'t plan as if it will happen again."'
+                : '"A fair roll. This is roughly what your plan deserved."'}
+          </span>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <button type="button" className="btn btn-primary btn-big" onClick={onClose}>
+            Back to work
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}

@@ -1,0 +1,464 @@
+/** Game setup, player actions and the monthly turn. All functions return new state. */
+
+import { applyChoice, checkOffers, drawEvent } from './events';
+import {
+  ORDER_LEAD_TIME,
+  ORDER_SIZES,
+  OVERHEAD_PRE_LAUNCH,
+  simulateMonth,
+  unitCostFor,
+  type Facts,
+} from './economics';
+import { forecastSellingMonth } from './forecast';
+import { FACT_IDS, initialKnowledge, refine } from './knowledge';
+import { productById, type FactId } from './products';
+import { normal, normalCdf, stream } from './rng';
+import {
+  addFeed,
+  emptyLedger,
+  isLaunched,
+  type GameState,
+  type LaunchResult,
+  type MonthReport,
+  type ResearchKind,
+  type ResearchResult,
+} from './state';
+
+export const STARTING_CASH = 60_000;
+export const PROTOTYPE_COST = 8_000;
+export const PROTOTYPE_MONTHS = 2;
+export const CROWDFUNDING_FEE = 1_000;
+export const MAX_MONTHS = 36;
+export const WIN_STREAK = 3;
+
+export interface ResearchDef {
+  label: string;
+  detail: string;
+  cost: number;
+  fact: FactId;
+  sigma: number;
+  needsPrototype: boolean;
+}
+
+export const RESEARCH: Record<ResearchKind, ResearchDef> = {
+  desk: {
+    label: 'Desk research',
+    detail: 'Reports and competitor data. Roughly sizes the market.',
+    cost: 500,
+    fact: 'market',
+    sigma: 0.25,
+    needsPrototype: false,
+  },
+  survey: {
+    label: 'Customer survey',
+    detail: 'Ask 300 target customers what they would pay.',
+    cost: 2_500,
+    fact: 'wtp',
+    sigma: 0.08,
+    needsPrototype: false,
+  },
+  testAds: {
+    label: 'Test ad campaign',
+    detail: 'Two weeks of small ads to a pre-order page. Shows what a customer costs.',
+    cost: 1_500,
+    fact: 'cac',
+    sigma: 0.15,
+    needsPrototype: true,
+  },
+};
+
+export function newGame(productId: string, seed: number): GameState {
+  const product = productById(productId);
+  const world = {} as Facts;
+  for (const id of FACT_IDS) {
+    const prior = product.priors[id];
+    world[id] = prior.median * Math.exp(prior.sigma * normal(stream(seed, 'world', productId, id)));
+  }
+  world.defect = Math.min(0.35, Math.max(0.005, world.defect));
+  return {
+    seed,
+    productId,
+    world,
+    knowledge: initialKnowledge(product),
+    ops: {
+      month: 1,
+      cash: STARTING_CASH,
+      price: product.startingPrice,
+      adBudget: 1_000,
+      stock: 0,
+      stockValue: 0,
+      orders: [],
+      receivables: [],
+      loans: [],
+      reputation: 4,
+      wordOfMouth: 0,
+      cumulativeSold: 0,
+      modifiers: [],
+      retailActive: false,
+      defectFixed: false,
+      owedUnits: 0,
+      shippingPerUnit: product.shippingPerUnit,
+      storagePerUnit: product.storagePerUnit,
+    },
+    ownership: 1,
+    status: 'playing',
+    history: [],
+    inbox: [],
+    feed: [{ month: 1, text: `You quit your job to build the ${product.name}.`, tone: 'neutral' }],
+    ledger: emptyLedger(),
+    monthStartCash: STARTING_CASH,
+    pendingResearch: [],
+    prototype: { status: 'none', readyMonth: 0, iterating: false },
+    crowdfunding: { status: 'none', goalUnits: 0, pledgedUnits: 0, success: false },
+    offersMade: [],
+    stats: {
+      firstOrder: null,
+      unitsOrdered: 0,
+      adSpend: 0,
+      adBuyers: 0,
+      unitsSold: 0,
+      revenue: 0,
+      priceUnits: 0,
+      defectIgnored: false,
+      loanTaken: false,
+      investorTaken: false,
+      profitableStreak: 0,
+      launchMonth: null,
+      lucks: [],
+      researchSpend: 0,
+    },
+    lastReport: null,
+    nextEventId: 1,
+  };
+}
+
+// ---------- Actions ----------
+
+function draft(state: GameState): GameState {
+  return structuredClone(state);
+}
+
+export function setPrice(state: GameState, price: number): GameState {
+  const s = draft(state);
+  s.ops.price = Math.max(1, Math.round(price));
+  return s;
+}
+
+export function setAdBudget(state: GameState, budget: number): GameState {
+  const s = draft(state);
+  s.ops.adBudget = Math.max(0, Math.round(budget / 250) * 250);
+  return s;
+}
+
+export function canResearch(state: GameState, kind: ResearchKind): string | null {
+  const def = RESEARCH[kind];
+  if (state.pendingResearch.includes(kind)) return 'Already under way';
+  if (def.needsPrototype && state.prototype.status !== 'done') return 'Needs a prototype';
+  if (state.knowledge[def.fact].sigma <= def.sigma) return 'Already done';
+  if (state.ops.cash < def.cost) return 'Not enough cash';
+  return null;
+}
+
+export function buyResearch(state: GameState, kind: ResearchKind): GameState {
+  if (canResearch(state, kind)) return state;
+  const s = draft(state);
+  const cost = RESEARCH[kind].cost;
+  s.ops.cash -= cost;
+  s.ledger.research += cost;
+  s.stats.researchSpend += cost;
+  s.pendingResearch.push(kind);
+  return s;
+}
+
+export function canBuildPrototype(state: GameState): string | null {
+  if (state.prototype.status !== 'none') return 'Already started';
+  if (state.ops.cash < PROTOTYPE_COST) return 'Not enough cash';
+  return null;
+}
+
+export function buildPrototype(state: GameState): GameState {
+  if (canBuildPrototype(state)) return state;
+  const s = draft(state);
+  s.ops.cash -= PROTOTYPE_COST;
+  s.ledger.prototype += PROTOTYPE_COST;
+  s.prototype = {
+    status: 'building',
+    readyMonth: s.ops.month + PROTOTYPE_MONTHS - 1,
+    iterating: false,
+  };
+  return s;
+}
+
+export function orderQuote(state: GameState, qty: number): { unitCost: number; deposit: number } {
+  const unitCost = unitCostFor(qty, state.world.unitCost);
+  return { unitCost, deposit: (qty * unitCost) / 2 };
+}
+
+/** The player's own estimate of the unit cost, for display before ordering. */
+export function estimatedUnitCost(state: GameState, qty: number): number {
+  return unitCostFor(qty, state.knowledge.unitCost.median);
+}
+
+export function canOrder(state: GameState, qty: number): string | null {
+  if (state.prototype.status !== 'done') return 'Needs a finished prototype';
+  if (!ORDER_SIZES.includes(qty as (typeof ORDER_SIZES)[number])) return 'Invalid size';
+  if (state.ops.cash < orderQuote(state, qty).deposit) return 'Not enough cash for the deposit';
+  return null;
+}
+
+export function placeOrder(state: GameState, qty: number): GameState {
+  if (canOrder(state, qty)) return state;
+  const s = draft(state);
+  const { unitCost, deposit } = orderQuote(s, qty);
+  s.ops.cash -= deposit;
+  s.ledger.deposits += deposit;
+  s.ops.orders.push({
+    qty,
+    unitCost,
+    arrivesMonth: s.ops.month + ORDER_LEAD_TIME,
+    balanceDue: qty * unitCost - deposit,
+  });
+  s.stats.unitsOrdered += qty;
+  if (!s.stats.firstOrder) {
+    const sigmas = {} as Record<FactId, number>;
+    for (const id of FACT_IDS) sigmas[id] = s.knowledge[id].sigma;
+    s.stats.firstOrder = { month: s.ops.month, qty, sigmas };
+  }
+  addFeed(
+    s,
+    `Ordered ${qty.toLocaleString('en-GB')} units. Arriving in month ${s.ops.month + ORDER_LEAD_TIME}.`,
+  );
+  return s;
+}
+
+export function canCrowdfund(state: GameState): string | null {
+  if (state.prototype.status !== 'done') return 'Needs a finished prototype';
+  if (state.crowdfunding.status !== 'none') return 'You can only run one campaign';
+  if (state.ops.cash < CROWDFUNDING_FEE) return 'Not enough cash';
+  return null;
+}
+
+export function startCrowdfunding(state: GameState, goalUnits: number): GameState {
+  if (canCrowdfund(state)) return state;
+  const s = draft(state);
+  s.ops.cash -= CROWDFUNDING_FEE;
+  s.ledger.fees += CROWDFUNDING_FEE;
+  s.crowdfunding = { status: 'running', goalUnits, pledgedUnits: 0, success: false };
+  return s;
+}
+
+export function respond(state: GameState, eventId: number, choiceId: string): GameState {
+  const s = draft(state);
+  applyChoice(s, eventId, choiceId);
+  return s;
+}
+
+/** Events that must be answered before the month can end. */
+export function blockingEvents(state: GameState) {
+  return state.inbox.filter((e) => e.tier === 'modal' && e.choices.length > 0);
+}
+
+// ---------- The monthly turn ----------
+
+export function endMonth(state: GameState): { state: GameState; report: MonthReport } {
+  const s = draft(state);
+  const month = s.ops.month;
+  const product = productById(s.productId);
+  const startCash = s.monthStartCash;
+  const spent = { ...s.ledger };
+  const feedMarker = s.feed[0];
+
+  const zWeb = normal(stream(s.seed, 'sales', month));
+  const zRetail = normal(stream(s.seed, 'retail', month));
+
+  // Launch month: snapshot the forecast the player is betting on, before the dice roll.
+  const arriving = s.ops.orders.filter((o) => o.arrivesMonth <= month);
+  const stockThisMonth = s.ops.stock + arriving.reduce((n, o) => n + o.qty, 0);
+  let launchSnapshot: Omit<LaunchResult, 'actual' | 'luck'> | null = null;
+  if (!isLaunched(s) && stockThisMonth > 0) {
+    const value = s.ops.stockValue + arriving.reduce((n, o) => n + o.qty * o.unitCost, 0);
+    const unitCost = value / stockThisMonth;
+    const fc = forecastSellingMonth(s.ops, s.knowledge, s.seed, stockThisMonth, unitCost);
+    const truth = structuredClone(s.ops);
+    const expected = simulateMonth(truth, s.world, 0, 0);
+    launchSnapshot = {
+      samples: fc.samples,
+      breakEven: fc.breakEven,
+      expectedTrue: expected.unitsWeb + expected.unitsRetail,
+    };
+  }
+
+  const core = simulateMonth(s.ops, s.world, zWeb, zRetail);
+  const sold = core.unitsWeb + core.unitsRetail;
+  const sellingMonth = sold > 0 || core.unitsBackers > 0;
+  if (core.arrivedUnits > 0) {
+    addFeed(s, `${core.arrivedUnits.toLocaleString('en-GB')} units arrived from the factory.`);
+  }
+
+  let luck: number | null = null;
+  let launch: LaunchResult | null = null;
+  if (sellingMonth) {
+    luck = normalCdf(zWeb);
+    s.stats.lucks.push(luck);
+    s.stats.unitsSold += sold;
+    s.stats.revenue += core.revenueWeb + core.revenueRetail;
+    s.stats.priceUnits += s.ops.price * sold;
+    s.stats.adSpend += core.ads;
+    s.stats.adBuyers += core.adBuyers;
+    if (!isLaunched(s)) {
+      s.stats.launchMonth = month;
+      if (launchSnapshot) launch = { ...launchSnapshot, actual: sold, luck };
+      s.knowledge.defect = refine(
+        s.knowledge.defect,
+        s.world.defect,
+        0.15,
+        normal(stream(s.seed, 'research', 'defect', 'launch')),
+        'Customer returns',
+      );
+    }
+    // Selling teaches you about the market, a little each month. One fixed error per fact
+    // that shrinks, so estimates converge on the truth instead of wandering.
+    for (const fact of ['wtp', 'market', 'cac'] as const) {
+      const before = s.knowledge[fact];
+      s.knowledge[fact] = refine(
+        before,
+        s.world[fact],
+        Math.max(0.1, before.sigma * 0.8),
+        normal(stream(s.seed, 'research', fact, 'sales')),
+        'Your sales data',
+      );
+    }
+    const target = s.ops.defectFixed ? 4.6 : 4.7 - s.world.defect * 9;
+    s.ops.reputation += (target - s.ops.reputation) * 0.3;
+    s.ops.reputation = Math.min(5, Math.max(1, s.ops.reputation));
+  }
+
+  // Research lands at the end of the month.
+  const research: ResearchResult[] = [];
+  for (const kind of s.pendingResearch) {
+    const def = RESEARCH[kind];
+    const before = s.knowledge[def.fact];
+    const after = refine(
+      before,
+      s.world[def.fact],
+      def.sigma,
+      normal(stream(s.seed, 'research', def.fact, kind)),
+      def.label,
+    );
+    s.knowledge[def.fact] = after;
+    research.push({ fact: def.fact, before, after });
+    addFeed(s, `${def.label} results are in.`, 'good');
+  }
+  s.pendingResearch = [];
+
+  if (s.prototype.status === 'building' && month >= s.prototype.readyMonth) {
+    s.prototype.status = 'done';
+    const before = s.knowledge.unitCost;
+    s.knowledge.unitCost = refine(
+      before,
+      s.world.unitCost,
+      0.04,
+      normal(stream(s.seed, 'research', 'unitCost', 'prototype')),
+      'Factory quote',
+    );
+    research.push({ fact: 'unitCost', before, after: s.knowledge.unitCost });
+    const beforeDefect = s.knowledge.defect;
+    s.knowledge.defect = refine(
+      beforeDefect,
+      s.world.defect,
+      0.45,
+      normal(stream(s.seed, 'research', 'defect', 'prototype')),
+      'Prototype testing',
+    );
+    research.push({ fact: 'defect', before: beforeDefect, after: s.knowledge.defect });
+    addFeed(s, `Your ${product.name} prototype is ready. You can order from the factory.`, 'good');
+  }
+
+  if (s.crowdfunding.status === 'running') {
+    const z = normal(stream(s.seed, 'crowdfunding'));
+    const pm = 2 / (1 + Math.exp((s.ops.price - s.world.wtp) / (0.12 * s.world.wtp)));
+    const pledged = Math.round(s.world.market * 0.0018 * pm * Math.exp(0.35 * z));
+    const success = pledged >= s.crowdfunding.goalUnits;
+    s.crowdfunding = { ...s.crowdfunding, status: 'done', pledgedUnits: pledged, success };
+    if (success) {
+      const raised = pledged * s.ops.price * 0.92;
+      s.ops.cash += raised;
+      s.ledger.funding += raised;
+      s.ops.owedUnits += pledged;
+      addFeed(
+        s,
+        `Crowdfunding hit its goal: ${pledged} backers paid €${Math.round(raised).toLocaleString('en-GB')}.`,
+        'good',
+      );
+    } else {
+      addFeed(
+        s,
+        `Crowdfunding missed its goal: ${pledged} of ${s.crowdfunding.goalUnits} pledged. No money raised.`,
+        'bad',
+      );
+    }
+    for (const fact of ['market', 'wtp'] as const) {
+      const before = s.knowledge[fact];
+      const after = refine(
+        before,
+        s.world[fact],
+        Math.max(0.12, before.sigma * 0.5),
+        normal(stream(s.seed, 'research', fact, 'crowdfunding')),
+        'Crowdfunding',
+      );
+      s.knowledge[fact] = after;
+      research.push({ fact, before, after });
+    }
+  }
+
+  const events = [];
+  const dice = drawEvent(s, stream(s.seed, 'events', month));
+  if (dice) events.push(dice);
+  events.push(...checkOffers(s, stream(s.seed, 'offers', month)));
+
+  if (sellingMonth) {
+    s.stats.profitableStreak = core.operatingProfit > 0 ? s.stats.profitableStreak + 1 : 0;
+  }
+  s.history.push({
+    month,
+    cash: s.ops.cash,
+    revenue: core.revenueWeb + core.revenueRetail,
+    operatingProfit: core.operatingProfit,
+    recurringCashFlow: core.cashFlow + core.balancePaid,
+    unitsSold: sold,
+    stock: s.ops.stock,
+    luck,
+  });
+
+  if (s.ops.cash < 0) s.status = 'lost';
+  else if (s.stats.profitableStreak >= WIN_STREAK) s.status = 'won';
+  else if (s.ops.month > MAX_MONTHS) s.status = 'timeout';
+
+  const report: MonthReport = {
+    month,
+    startCash,
+    endCash: s.ops.cash,
+    core,
+    spent,
+    luck,
+    launch,
+    research,
+    events,
+    notes: feedMarker ? s.feed.slice(0, Math.max(0, s.feed.indexOf(feedMarker))) : [...s.feed],
+  };
+  s.ledger = emptyLedger();
+  s.monthStartCash = s.ops.cash;
+  s.lastReport = report;
+  return { state: s, report };
+}
+
+/** Months of runway at the average recurring cash burn of the last three months. */
+export function runway(state: GameState): number {
+  const recent = state.history.slice(-3);
+  const burn =
+    recent.length > 0
+      ? -recent.reduce((sum, h) => sum + h.recurringCashFlow, 0) / recent.length
+      : OVERHEAD_PRE_LAUNCH;
+  if (burn <= 0) return Infinity;
+  return state.ops.cash / burn;
+}

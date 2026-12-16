@@ -1,0 +1,483 @@
+import { expectedDemand } from '../engine/economics';
+import {
+  canBuildPrototype,
+  canCrowdfund,
+  canResearch,
+  PROTOTYPE_COST,
+  RESEARCH,
+} from '../engine/game';
+import { confidence, range90, type Estimate } from '../engine/knowledge';
+import { FACT_LABELS, productById, type FactId } from '../engine/products';
+import type { FeedItem, GameState, ResearchKind } from '../engine/state';
+import { eur, formatFact, num } from './format';
+import { Avatar, ProductArt } from './widgets';
+
+// ---------- Pipeline ----------
+
+export function Pipeline({
+  state,
+  onPrototype,
+  onOrder,
+  onCrowdfund,
+}: {
+  state: GameState;
+  onPrototype: () => void;
+  onOrder: () => void;
+  onCrowdfund: () => void;
+}) {
+  const product = productById(state.productId);
+  const researched = (['wtp', 'market', 'cac'] as const).some(
+    (f) => state.knowledge[f].source !== 'Gut feeling',
+  );
+  const proto = state.prototype;
+  const launched = state.stats.launchMonth !== null;
+  const inTransit = state.ops.orders.length > 0;
+  const steps = [
+    { title: 'Idea', done: true },
+    { title: 'Research', done: researched },
+    { title: 'Prototype', done: proto.status === 'done' },
+    { title: 'First batch', done: state.stats.unitsOrdered > 0 },
+    { title: 'Launch', done: launched },
+    { title: 'Scale', done: state.ops.retailActive },
+  ];
+  const current = steps.findIndex((s) => !s.done);
+  const protoBlock = canBuildPrototype(state);
+  const crowdBlock = canCrowdfund(state);
+
+  const body = (i: number) => {
+    switch (i) {
+      case 0:
+        return <span className="hint">{product.tagline}</span>;
+      case 1:
+        return (
+          <span className="hint">
+            {researched ? 'Some estimates tested.' : 'Narrow your estimates in the market panel.'}
+          </span>
+        );
+      case 2:
+        if (proto.status === 'done') return <span className="hint">Ready. Factory quote in.</span>;
+        if (proto.status === 'building')
+          return <span className="hint">Ready at the end of month {proto.readyMonth}.</span>;
+        return (
+          <button
+            type="button"
+            className="btn btn-dark btn-small"
+            disabled={protoBlock !== null}
+            title={protoBlock ?? undefined}
+            onClick={onPrototype}
+          >
+            Build prototype · {eur(PROTOTYPE_COST)} · 2 months
+          </button>
+        );
+      case 3:
+        if (inTransit && !launched) {
+          const o = state.ops.orders[0];
+          return (
+            <span className="hint">
+              {num(o?.qty ?? 0)} units arriving in month {o?.arrivesMonth}.
+            </span>
+          );
+        }
+        if (state.stats.unitsOrdered > 0)
+          return (
+            <span className="hint">{num(state.stats.unitsOrdered)} units ordered so far.</span>
+          );
+        return (
+          <button
+            type="button"
+            className="btn btn-primary btn-small"
+            disabled={proto.status !== 'done'}
+            title={proto.status !== 'done' ? 'Needs a finished prototype' : undefined}
+            onClick={onOrder}
+          >
+            Plan a factory order…
+          </button>
+        );
+      case 4:
+        return launched ? (
+          <span className="hint">On sale since month {state.stats.launchMonth}.</span>
+        ) : (
+          <span className="hint">Starts when stock arrives.</span>
+        );
+      default:
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {launched && (
+              <button type="button" className="btn btn-small" onClick={onOrder}>
+                Reorder stock…
+              </button>
+            )}
+            {state.crowdfunding.status === 'none' && (
+              <button
+                type="button"
+                className="btn btn-small"
+                disabled={crowdBlock !== null}
+                title={crowdBlock ?? undefined}
+                onClick={onCrowdfund}
+              >
+                Run a crowdfunding campaign…
+              </button>
+            )}
+            {state.crowdfunding.status === 'running' && (
+              <span className="hint">Crowdfunding campaign running this month.</span>
+            )}
+            {state.ops.retailActive && (
+              <span className="hint">Selling through Greenhaus Home.</span>
+            )}
+          </div>
+        );
+    }
+  };
+
+  return (
+    <section className="card" aria-label="Product pipeline">
+      <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
+        <span style={{ color: product.colour }}>
+          <ProductArt id={product.id} size={52} />
+        </span>
+        <div>
+          <h2>{product.name}</h2>
+          <span className="hint">Reputation {state.ops.reputation.toFixed(1)} ★</span>
+        </div>
+      </div>
+      <ol className="pipeline">
+        {steps.map((s, i) => (
+          <li
+            key={s.title}
+            className={`step ${s.done ? 'done' : ''} ${i === current ? 'current' : ''}`}
+          >
+            <span className="dot">{s.done ? '✓' : i + 1}</span>
+            <div className="step-body">
+              <span className="step-title">{s.title}</span>
+              {body(i)}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+// ---------- What you know ----------
+
+const RESEARCH_FOR: Partial<Record<FactId, ResearchKind>> = {
+  market: 'desk',
+  wtp: 'survey',
+  cac: 'testAds',
+};
+
+function FactBar({
+  fact,
+  estimate,
+  prior,
+  pending,
+  research,
+  onResearch,
+}: {
+  fact: FactId;
+  estimate: Estimate;
+  prior: { median: number; sigma: number };
+  pending: boolean;
+  research: { kind: ResearchKind; block: string | null } | null;
+  onResearch: (kind: ResearchKind) => void;
+}) {
+  const [lo, hi] = range90(estimate);
+  const axisLo = Math.log(prior.median) - 2.6 * prior.sigma;
+  const axisHi = Math.log(prior.median) + 2.6 * prior.sigma;
+  const pos = (v: number) =>
+    Math.min(100, Math.max(0, ((Math.log(v) - axisLo) / (axisHi - axisLo)) * 100));
+  const level = confidence(estimate);
+  const levelText = { guess: 'Guess', rough: 'Rough idea', solid: 'Fairly sure' }[level];
+  const def = research ? RESEARCH[research.kind] : null;
+  return (
+    <div className="fact">
+      <div className="fact-top">
+        <span>{FACT_LABELS[fact]}</span>
+        <span className="fact-range">
+          {formatFact(fact, lo)}–{formatFact(fact, hi)}
+        </span>
+      </div>
+      <div className="track" aria-hidden="true">
+        <div
+          className={`band ${level}`}
+          style={{ left: `${pos(lo)}%`, width: `${Math.max(2, pos(hi) - pos(lo))}%` }}
+        />
+      </div>
+      <div className="fact-foot">
+        <span className={`tag-${level}`}>
+          {levelText} · {estimate.source}
+        </span>
+        {pending ? (
+          <span className="hint">Results at month end</span>
+        ) : (
+          def &&
+          research &&
+          research.block !== 'Already done' && (
+            <button
+              type="button"
+              className="btn btn-small"
+              disabled={research.block !== null}
+              title={research.block ?? def.detail}
+              onClick={() => {
+                onResearch(research.kind);
+              }}
+            >
+              {def.label} · {eur(def.cost)}
+            </button>
+          )
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function KnowledgePanel({
+  state,
+  onResearch,
+}: {
+  state: GameState;
+  onResearch: (kind: ResearchKind) => void;
+}) {
+  const product = productById(state.productId);
+  return (
+    <section className="card grow-1" aria-label="What you know about the market">
+      <div className="card-head">
+        <h2>What you know</h2>
+        <span className="hint">Bars show where the truth is, 9 times in 10</span>
+      </div>
+      {(['wtp', 'market', 'cac', 'unitCost', 'defect'] as const).map((fact) => {
+        const kind = RESEARCH_FOR[fact];
+        return (
+          <FactBar
+            key={fact}
+            fact={fact}
+            estimate={state.knowledge[fact]}
+            prior={product.priors[fact]}
+            pending={kind !== undefined && state.pendingResearch.includes(kind)}
+            research={kind ? { kind, block: canResearch(state, kind) } : null}
+            onResearch={onResearch}
+          />
+        );
+      })}
+    </section>
+  );
+}
+
+// ---------- Price, ads and unit economics ----------
+
+export function EconomicsPanel({
+  state,
+  onPrice,
+  onAds,
+}: {
+  state: GameState;
+  onPrice: (price: number) => void;
+  onAds: (budget: number) => void;
+}) {
+  const { ops, knowledge } = state;
+  const medians = {
+    wtp: knowledge.wtp.median,
+    market: knowledge.market.median,
+    cac: knowledge.cac.median,
+    unitCost: knowledge.unitCost.median,
+    defect: knowledge.defect.median,
+  };
+  const demand = expectedDemand(ops, medians);
+  const units = Math.max(1, demand.web);
+  const unitCost = ops.stock > 0 ? ops.stockValue / ops.stock : medians.unitCost;
+  const adPerSale = ops.adBudget / units;
+  const parts = [
+    { label: 'Factory', value: unitCost, colour: '#3A3F45' },
+    { label: 'Shipping & fees', value: ops.shippingPerUnit, colour: '#6B7280' },
+    { label: 'Ads per sale (est.)', value: adPerSale, colour: '#C2410C' },
+  ];
+  const costs = parts.reduce((a, p) => a + p.value, 0);
+  const profit = ops.price - costs;
+  const total = Math.max(ops.price, costs);
+  return (
+    <section className="card grow-1" aria-label="Price and marketing">
+      <div className="card-head">
+        <h2>Price and ads</h2>
+        <span className="hint">Changes apply to this month</span>
+      </div>
+      <div className="row" style={{ gap: 24 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <span className="hint">Price</span>
+          <div className="stepper">
+            <button
+              type="button"
+              className="btn"
+              aria-label="Lower price by €1"
+              onClick={() => {
+                onPrice(ops.price - 1);
+              }}
+            >
+              −
+            </button>
+            <span className="big-number">€{ops.price}</span>
+            <button
+              type="button"
+              className="btn"
+              aria-label="Raise price by €1"
+              onClick={() => {
+                onPrice(ops.price + 1);
+              }}
+            >
+              +
+            </button>
+          </div>
+        </div>
+        <div style={{ flex: '1 1 200px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <label className="hint" htmlFor="ad-budget">
+            Ad budget per month
+          </label>
+          <span className="big-number" style={{ textAlign: 'left' }}>
+            {eur(ops.adBudget)}
+          </span>
+          <input
+            id="ad-budget"
+            type="range"
+            min={0}
+            max={10000}
+            step={250}
+            value={ops.adBudget}
+            onChange={(e) => {
+              onAds(Number(e.target.value));
+            }}
+          />
+        </div>
+      </div>
+      <span className="hint">
+        Where {eur(ops.price)} goes, per unit sold online (your estimates)
+      </span>
+      <div className="split-bar" aria-hidden="true">
+        {parts.map((p) => (
+          <div key={p.label} style={{ width: `${(p.value / total) * 100}%`, background: p.colour }}>
+            {p.value / total > 0.09 ? eur(p.value) : ''}
+          </div>
+        ))}
+        {profit > 0 && (
+          <div style={{ width: `${(profit / total) * 100}%`, background: '#0F766E' }}>
+            {profit / total > 0.09 ? eur(profit) : ''}
+          </div>
+        )}
+      </div>
+      <div className="legend">
+        {parts.map((p) => (
+          <span key={p.label} style={{ ['--c' as string]: p.colour }}>
+            {p.label} {eur(p.value)}
+          </span>
+        ))}
+        <span style={{ ['--c' as string]: profit > 0 ? '#0F766E' : '#B91C1C' }}>
+          {profit > 0 ? `Profit ${eur(profit)}` : `Loss ${eur(-profit)}`}
+        </span>
+      </div>
+      <span className="hint">
+        At this price you expect roughly <strong>{num(demand.web)}</strong> online sales a month
+        {ops.retailActive ? ` plus ${num(demand.retail)} in shops` : ''}, if your estimates are
+        right.
+      </span>
+    </section>
+  );
+}
+
+// ---------- Warehouse and money owed ----------
+
+export function WarehousePanel({ state }: { state: GameState }) {
+  const { ops } = state;
+  const incoming = ops.orders.reduce((n, o) => n + o.qty, 0);
+  const scale =
+    [10, 25, 50, 100, 250, 500].find((s) => s * 100 >= ops.stock + ops.owedUnits) ?? 500;
+  const full = Math.ceil(ops.stock / scale);
+  const owed = Math.ceil(Math.min(ops.owedUnits, ops.stock) / scale);
+  const owedTotal = ops.receivables.reduce((n, r) => n + r.amount, 0);
+  const avg = ops.stock > 0 ? ops.stockValue / ops.stock : 0;
+  return (
+    <section className="card grow-1" aria-label="Warehouse">
+      <div className="card-head">
+        <h2>Warehouse</h2>
+        <span className="hint">Each square is {scale} units</span>
+      </div>
+      <div className="boxes" role="img" aria-label={`${num(ops.stock)} units in stock`}>
+        {Array.from({ length: 100 }, (_, i) => (
+          <div key={i} className={`box ${i < owed ? 'owed' : i < full ? 'full' : ''}`} />
+        ))}
+      </div>
+      <div className="row" style={{ gap: 18, fontSize: 14 }}>
+        <span>
+          <strong>{num(ops.stock)}</strong> in stock
+          {ops.stock > 0 ? ` (${eur(ops.stock * avg)} of cash)` : ''}
+        </span>
+        {ops.owedUnits > 0 && (
+          <span style={{ color: '#6D28D9' }}>
+            <strong>{num(ops.owedUnits)}</strong> owed to backers
+          </span>
+        )}
+      </div>
+      {ops.orders.map((o, i) => (
+        <div key={i} className="truck">
+          <svg
+            width="28"
+            height="28"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="#1A1D21"
+            strokeWidth="2"
+            aria-hidden="true"
+          >
+            <path d="M1 6h13v10H1zM14 10h4l3 3v3h-7" />
+            <circle cx="5" cy="18" r="2" />
+            <circle cx="17" cy="18" r="2" />
+          </svg>
+          <span>
+            {num(o.qty)} units arriving month {o.arrivesMonth}. Balance due then:{' '}
+            <strong>{eur(o.balanceDue)}</strong>
+          </span>
+        </div>
+      ))}
+      {incoming === 0 && ops.stock === 0 && (
+        <span className="hint">Nothing in stock or on order.</span>
+      )}
+      {owedTotal > 0 && (
+        <span className="hint">
+          Retailers owe you <strong>{eur(owedTotal)}</strong>, paid 60 days after delivery.
+        </span>
+      )}
+      {ops.loans.map((l) => (
+        <span key={l.name} className="hint">
+          {l.name} loan: {eur(l.monthlyPayment)} a month, {l.monthsLeft} months left.
+        </span>
+      ))}
+    </section>
+  );
+}
+
+// ---------- Feed and mentor ----------
+
+export function FeedPanel({ feed }: { feed: readonly FeedItem[] }) {
+  return (
+    <section className="card grow-1" aria-label="News">
+      <h2>News</h2>
+      <ul className="feed">
+        {feed.map((f, i) => (
+          <li key={`${f.month}-${i}-${f.text}`} className={f.tone}>
+            <span className="m">M{f.month}</span>
+            <span>{f.text}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function MentorCard({ tip }: { tip: string }) {
+  return (
+    <aside className="mentor" aria-label="Mentor">
+      <Avatar id="dev" size={40} />
+      <div>
+        <strong style={{ fontSize: 14 }}>Dev, your mentor</strong>
+        <p>{tip}</p>
+      </div>
+    </aside>
+  );
+}
