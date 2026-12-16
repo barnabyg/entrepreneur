@@ -1,8 +1,10 @@
 /** Scripted players used to test game balance: good process should beat bad process
  * most of the time, without guaranteeing it. */
 
+import { chooseMaterial, materialOutlook } from './design';
 import { ORDER_SIZES } from './economics';
 import { forecastSellingMonth } from './forecast';
+import { askFamily, quitDayJob } from './funding';
 import {
   blockingEvents,
   buildPrototype,
@@ -16,6 +18,7 @@ import {
   setAdBudget,
   setPrice,
 } from './game';
+import { productById } from './products';
 import { percentile } from './rng';
 import type { GameState } from './state';
 
@@ -33,6 +36,19 @@ function answerAll(s: GameState, pick: (kind: string) => string): GameState {
   return state;
 }
 
+/** The material with the best expected margin per unit, judged on estimates only. */
+function bestMaterial(s: GameState): string {
+  let best = '';
+  let bestMargin = -Infinity;
+  for (const m of productById(s.productId).materials) {
+    const o = materialOutlook(s, m.id);
+    const margin =
+      o.wtp.median * 0.92 * (1 - o.defect.median) - o.unitCost.median - o.shipping.median;
+    if (margin > bestMargin) [best, bestMargin] = [m.id, margin];
+  }
+  return best;
+}
+
 export const careful: Strategy = (input) => {
   let s = answerAll(input, (kind) => {
     if (kind === 'defectFound') return 'fix';
@@ -47,8 +63,12 @@ export const careful: Strategy = (input) => {
   if (s.ops.month === 1) {
     s = buyResearch(s, 'desk');
     s = buyResearch(s, 'survey');
+    s = chooseMaterial(s, bestMaterial(s));
     s = buildPrototype(s);
   }
+  // Bootstrap on the day job; family money as a cushion; go full time once funded.
+  if (s.ops.cash < 5_000) s = askFamily(s);
+  if (s.ops.cash > 40_000) s = quitDayJob(s);
   if (s.prototype.status === 'done') s = buyResearch(s, 'testAds');
   const k = s.knowledge;
   s = setPrice(s, Math.round(k.wtp.median * 0.92));
@@ -78,9 +98,15 @@ export const reckless: Strategy = (input) => {
     if (kind === 'competitorCut') return 'hold';
     return 'accept';
   });
-  if (s.ops.month === 1) s = buildPrototype(s);
+  if (s.ops.month === 1) {
+    s = chooseMaterial(quitDayJob(askFamily(s)), productById(s.productId).materials[0]?.id ?? '');
+    s = buildPrototype(s);
+  }
   s = setAdBudget(s, 3000);
-  if (s.prototype.status === 'done' && s.stats.unitsOrdered === 0) s = placeOrder(s, 10_000);
+  // Go big: the largest order the deposit allows.
+  for (const qty of [...ORDER_SIZES].reverse()) {
+    if (s.prototype.status === 'done' && s.stats.unitsOrdered === 0) s = placeOrder(s, qty);
+  }
   return s;
 };
 

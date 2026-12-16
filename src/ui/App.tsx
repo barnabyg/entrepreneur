@@ -1,6 +1,8 @@
 import { MotionConfig } from 'motion/react';
 import { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
-import { forecastCash } from '../engine/forecast';
+import { scheduledBills } from '../engine/bills';
+import { chooseMaterial } from '../engine/design';
+import { forecastCash, outOfCashMonth } from '../engine/forecast';
 import {
   blockingEvents,
   buildPrototype,
@@ -21,6 +23,7 @@ import { FACT_LABELS, PRODUCTS, productById } from '../engine/products';
 import type { GameState, LaunchResult, MonthReport } from '../engine/state';
 import { CashChart, SalesChart } from './charts';
 import { eur, formatFact, months } from './format';
+import { DesignModal, SpecSheet } from './design';
 import { CrowdfundModal, EventModal, OrderModal, ResultReveal } from './modals';
 import { Playback, Toasts, type ToastItem } from './overlays';
 import {
@@ -96,23 +99,29 @@ function Game({
   onReplay: () => void;
   onNew: () => void;
 }) {
-  const [modal, setModal] = useState<'order' | 'crowdfund' | null>(null);
+  const [modal, setModal] = useState<'order' | 'crowdfund' | 'design' | null>(null);
   const [playback, setPlayback] = useState<{ report: MonthReport; next: GameState } | null>(null);
   const [reveal, setReveal] = useState<LaunchResult | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const toastId = useRef(1);
   const product = productById(game.productId);
 
-  const deferredOps = useDeferredValue(game.ops);
+  const deferredGame = useDeferredValue(game);
+  const bills = useMemo(() => scheduledBills(deferredGame), [deferredGame]);
   const fan = useMemo(
-    () => forecastCash(deferredOps, game.knowledge, game.seed, 6, 140),
-    [deferredOps, game.knowledge, game.seed],
+    () => forecastCash(deferredGame.ops, deferredGame.knowledge, deferredGame.seed, 12, 140, bills),
+    [deferredGame, bills],
   );
 
   const blocking = blockingEvents(game);
   const busy = playback !== null || reveal !== null;
   const activeEvent = !busy && modal === null ? blocking[0] : undefined;
-  const runwayMonths = runway(game);
+  const outMonth = outOfCashMonth(fan);
+  // Known bills can empty the account sooner than the average burn suggests.
+  const runwayMonths = Math.min(
+    runway(game),
+    outMonth === null ? Infinity : Math.max(0, outMonth - game.ops.month),
+  );
 
   const dismissToast = useCallback((id: number) => {
     setToasts((t) => t.filter((x) => x.id !== id));
@@ -173,7 +182,9 @@ function Game({
         </div>
         <div className="stat">
           <span className="stat-label">Runway</span>
-          <span className={`stat-value ${runwayMonths < 4 ? 'warn' : ''}`}>
+          <span
+            className={`stat-value ${runwayMonths < 3 ? 'warn pulse' : runwayMonths < 4 ? 'warn' : ''}`}
+          >
             {months(runwayMonths)}
           </span>
         </div>
@@ -200,6 +211,7 @@ function Game({
         <div className="sidebar">
           <Pipeline
             state={game}
+            update={update}
             onPrototype={() => {
               update((g) => buildPrototype(g));
             }}
@@ -209,6 +221,15 @@ function Game({
             onCrowdfund={() => {
               setModal('crowdfund');
             }}
+            onDesign={() => {
+              setModal('design');
+            }}
+          />
+          <SpecSheet
+            state={game}
+            onOpen={() => {
+              setModal('design');
+            }}
           />
           <MentorCard tip={mentorTip(game)} />
         </div>
@@ -217,7 +238,10 @@ function Game({
             <section className="card grow-2" aria-label="Cash forecast">
               <div className="card-head">
                 <h2>Cash: where it's been, where it might go</h2>
-                <span className="hint">Shaded: likely futures with your current plan</span>
+                <span className="hint">
+                  Shaded: likely futures with your current plan. Red arrows: bills you know are
+                  coming
+                </span>
               </div>
               <CashChart
                 history={game.history}
@@ -225,6 +249,9 @@ function Game({
                 currentMonth={game.ops.month}
                 currentCash={game.ops.cash}
                 fan={fan}
+                bills={bills}
+                outOfCashMonth={outMonth}
+                maxMonths={24}
               />
             </section>
             <KnowledgePanel
@@ -273,6 +300,18 @@ function Game({
           }}
           onOrder={(qty) => {
             update((g) => placeOrder(g, qty));
+            setModal(null);
+          }}
+        />
+      )}
+      {modal === 'design' && (
+        <DesignModal
+          state={game}
+          onClose={() => {
+            setModal(null);
+          }}
+          onChoose={(material) => {
+            update((g) => chooseMaterial(g, material));
             setModal(null);
           }}
         />

@@ -5,13 +5,17 @@ import {
   canCrowdfund,
   canResearch,
   PROTOTYPE_COST,
+  PROTOTYPE_MONTHS,
   RESEARCH,
 } from '../engine/game';
+import { stageMonths } from '../engine/funding';
 import { confidence, range90, type Estimate } from '../engine/knowledge';
 import { currentStage, STAGES, stagesDone, type StageId } from '../engine/roadmap';
 import { FACT_LABELS, productById, type FactId } from '../engine/products';
 import type { FeedItem, GameState, ResearchKind } from '../engine/state';
+import { DesignStage } from './design';
 import { eur, formatFact, num } from './format';
+import { FundingStage } from './funding';
 import { Avatar, ProductArt } from './widgets';
 
 // ---------- Pipeline ----------
@@ -21,8 +25,12 @@ export function Pipeline({
   onPrototype,
   onOrder,
   onCrowdfund,
+  update,
+  onDesign,
 }: {
   state: GameState;
+  update: (fn: (g: GameState) => GameState) => void;
+  onDesign: () => void;
   onPrototype: () => void;
   onOrder: () => void;
   onCrowdfund: () => void;
@@ -47,6 +55,7 @@ export function Pipeline({
         </span>
       ),
     },
+    design: { title: 'Design', body: () => <DesignStage state={state} onOpen={onDesign} /> },
     prototype: {
       title: 'Prototype',
       body: () => {
@@ -61,10 +70,14 @@ export function Pipeline({
             title={protoBlock ?? undefined}
             onClick={onPrototype}
           >
-            Build prototype · {eur(PROTOTYPE_COST)} · 2 months
+            Build prototype · {eur(PROTOTYPE_COST)} · {stageMonths(state, PROTOTYPE_MONTHS)} months
           </button>
         );
       },
+    },
+    funding: {
+      title: 'Funding',
+      body: () => <FundingStage state={state} update={update} />,
     },
     firstBatch: {
       title: 'First batch',

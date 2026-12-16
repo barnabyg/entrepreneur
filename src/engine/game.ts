@@ -1,5 +1,6 @@
 /** Game setup, player actions and the monthly turn. All functions return new state. */
 
+import { initialDesign } from './design';
 import { applyChoice, checkOffers, drawEvent } from './events';
 import {
   ORDER_LEAD_TIME,
@@ -10,6 +11,7 @@ import {
   type Facts,
 } from './economics';
 import { forecastSellingMonth } from './forecast';
+import { DAY_JOB_INCOME, initialFunding, stageMonths } from './funding';
 import { FACT_IDS, initialKnowledge, refine } from './knowledge';
 import { productById, type FactId } from './products';
 import { normal, normalCdf, stream } from './rng';
@@ -27,7 +29,7 @@ import {
   type ResearchResult,
 } from './state';
 
-export const STARTING_CASH = 60_000;
+export const STARTING_CASH = 15_000;
 export const PROTOTYPE_COST = 8_000;
 export const PROTOTYPE_MONTHS = 2;
 export const CROWDFUNDING_FEE = 1_000;
@@ -101,18 +103,27 @@ export function newGame(productId: string, seed: number): GameState {
       owedUnits: 0,
       shippingPerUnit: product.shippingPerUnit,
       storagePerUnit: product.storagePerUnit,
+      salary: DAY_JOB_INCOME,
     },
     ownership: 1,
     status: 'playing',
     history: [],
     inbox: [],
-    feed: [{ month: 1, text: `You quit your job to build the ${product.name}.`, tone: 'neutral' }],
+    feed: [
+      {
+        month: 1,
+        text: `You start building the ${product.name} in the evenings, around your day job.`,
+        tone: 'neutral',
+      },
+    ],
     ledger: emptyLedger(),
     monthStartCash: STARTING_CASH,
     pendingResearch: [],
+    design: initialDesign(),
     prototype: { status: 'none', readyMonth: 0, iterating: false },
     crowdfunding: { status: 'none', goalUnits: 0, pledgedUnits: 0, success: false },
     offersMade: [],
+    funding: initialFunding(),
     stats: {
       firstOrder: null,
       unitsOrdered: 0,
@@ -173,6 +184,7 @@ export function buyResearch(state: GameState, kind: ResearchKind): GameState {
 
 export function canBuildPrototype(state: GameState): string | null {
   if (state.prototype.status !== 'none') return 'Already started';
+  if (state.design.material === null) return 'Choose a material first';
   if (state.ops.cash < PROTOTYPE_COST) return 'Not enough cash';
   return null;
 }
@@ -184,7 +196,7 @@ export function buildPrototype(state: GameState): GameState {
   s.ledger.prototype += PROTOTYPE_COST;
   s.prototype = {
     status: 'building',
-    readyMonth: s.ops.month + PROTOTYPE_MONTHS - 1,
+    readyMonth: s.ops.month + stageMonths(s, PROTOTYPE_MONTHS) - 1,
     iterating: false,
   };
   return s;
@@ -462,7 +474,7 @@ export function runway(state: GameState): number {
   const burn =
     recent.length > 0
       ? -recent.reduce((sum, h) => sum + h.recurringCashFlow, 0) / recent.length
-      : OVERHEAD_PRE_LAUNCH;
+      : OVERHEAD_PRE_LAUNCH - state.ops.salary;
   if (burn <= 0) return Infinity;
   return state.ops.cash / burn;
 }

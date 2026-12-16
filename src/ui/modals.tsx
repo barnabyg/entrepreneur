@@ -14,7 +14,7 @@ import { eur, luckPhrase, luckWord, num, ordinal, pct } from './format';
 import { MomentDetail } from './moments';
 import { Avatar } from './widgets';
 
-function Modal({
+export function Modal({
   label,
   narrow,
   children,
