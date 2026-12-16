@@ -1,0 +1,83 @@
+/** Monte Carlo forecasts drawn from the player's beliefs, never from the hidden truth. */
+
+import { OVERHEAD_SELLING, simulateMonth, type Ops } from './economics';
+import { sampleFacts, type Knowledge } from './knowledge';
+import { normal, percentile, stream } from './rng';
+
+export interface FanPoint {
+  month: number;
+  p5: number;
+  p25: number;
+  p50: number;
+  p75: number;
+  p95: number;
+}
+
+/** Cash over the next months under the current plan, as percentile bands. */
+export function forecastCash(
+  ops: Ops,
+  knowledge: Knowledge,
+  seed: number,
+  months = 6,
+  samples = 160,
+): FanPoint[] {
+  const paths: number[][] = Array.from({ length: months }, () => []);
+  for (let i = 0; i < samples; i++) {
+    const rng = stream(seed, 'forecast', ops.month, i);
+    const facts = sampleFacts(knowledge, rng);
+    const sim = structuredClone(ops);
+    for (let m = 0; m < months; m++) {
+      simulateMonth(sim, facts, normal(rng), normal(rng));
+      paths[m]?.push(sim.cash);
+    }
+  }
+  return paths.map((values, m) => {
+    const sorted = [...values].sort((a, b) => a - b);
+    return {
+      month: ops.month + m,
+      p5: percentile(sorted, 0.05),
+      p25: percentile(sorted, 0.25),
+      p50: percentile(sorted, 0.5),
+      p75: percentile(sorted, 0.75),
+      p95: percentile(sorted, 0.95),
+    };
+  });
+}
+
+export interface SalesForecast {
+  /** Units sold in the month, ascending. */
+  samples: number[];
+  /** Units needed for the month's sales to cover its running costs. */
+  breakEven: number;
+}
+
+/** Units sold in one selling month if `qty` units at `unitCost` were in stock. */
+export function forecastSellingMonth(
+  ops: Ops,
+  knowledge: Knowledge,
+  seed: number,
+  qty: number,
+  unitCost: number,
+  samples = 400,
+): SalesForecast {
+  const results: number[] = [];
+  for (let i = 0; i < samples; i++) {
+    const rng = stream(seed, 'launchForecast', ops.month, qty, i);
+    const facts = sampleFacts(knowledge, rng);
+    const sim = structuredClone(ops);
+    sim.orders = [];
+    sim.stock = qty;
+    sim.stockValue = qty * unitCost;
+    sim.owedUnits = 0;
+    const r = simulateMonth(sim, facts, normal(rng), normal(rng));
+    results.push(r.unitsWeb + r.unitsRetail);
+  }
+  results.sort((a, b) => a - b);
+  return { samples: results, breakEven: breakEvenUnits(ops, unitCost) };
+}
+
+export function breakEvenUnits(ops: Ops, unitCost: number): number {
+  const margin = ops.price - unitCost - ops.shippingPerUnit;
+  if (margin <= 0) return Infinity;
+  return Math.ceil((OVERHEAD_SELLING + ops.adBudget) / margin);
+}
