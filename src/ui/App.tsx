@@ -1,6 +1,7 @@
 import { MotionConfig } from 'motion/react';
 import { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
-import { forecastCash } from '../engine/forecast';
+import { scheduledBills } from '../engine/bills';
+import { forecastCash, outOfCashMonth } from '../engine/forecast';
 import {
   blockingEvents,
   buildPrototype,
@@ -103,16 +104,22 @@ function Game({
   const toastId = useRef(1);
   const product = productById(game.productId);
 
-  const deferredOps = useDeferredValue(game.ops);
+  const deferredGame = useDeferredValue(game);
+  const bills = useMemo(() => scheduledBills(deferredGame), [deferredGame]);
   const fan = useMemo(
-    () => forecastCash(deferredOps, game.knowledge, game.seed, 6, 140),
-    [deferredOps, game.knowledge, game.seed],
+    () => forecastCash(deferredGame.ops, deferredGame.knowledge, deferredGame.seed, 12, 140, bills),
+    [deferredGame, bills],
   );
 
   const blocking = blockingEvents(game);
   const busy = playback !== null || reveal !== null;
   const activeEvent = !busy && modal === null ? blocking[0] : undefined;
-  const runwayMonths = runway(game);
+  const outMonth = outOfCashMonth(fan);
+  // Known bills can empty the account sooner than the average burn suggests.
+  const runwayMonths = Math.min(
+    runway(game),
+    outMonth === null ? Infinity : Math.max(0, outMonth - game.ops.month),
+  );
   const streak = game.stats.profitableStreak;
 
   const dismissToast = useCallback((id: number) => {
@@ -174,7 +181,9 @@ function Game({
         </div>
         <div className="stat">
           <span className="stat-label">Runway</span>
-          <span className={`stat-value ${runwayMonths < 4 ? 'warn' : ''}`}>
+          <span
+            className={`stat-value ${runwayMonths < 3 ? 'warn pulse' : runwayMonths < 4 ? 'warn' : ''}`}
+          >
             {months(runwayMonths)}
           </span>
         </div>
@@ -226,7 +235,10 @@ function Game({
             <section className="card grow-2" aria-label="Cash forecast">
               <div className="card-head">
                 <h2>Cash: where it's been, where it might go</h2>
-                <span className="hint">Shaded: likely futures with your current plan</span>
+                <span className="hint">
+                  Shaded: likely futures with your current plan. Red arrows: bills you know are
+                  coming
+                </span>
               </div>
               <CashChart
                 history={game.history}
@@ -234,6 +246,9 @@ function Game({
                 currentMonth={game.ops.month}
                 currentCash={game.ops.cash}
                 fan={fan}
+                bills={bills}
+                outOfCashMonth={outMonth}
+                maxMonths={24}
               />
             </section>
             <KnowledgePanel

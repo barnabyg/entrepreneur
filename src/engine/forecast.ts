@@ -1,5 +1,6 @@
 /** Monte Carlo forecasts drawn from the player's beliefs, never from the hidden truth. */
 
+import type { ScheduledBill } from './bills';
 import { OVERHEAD_SELLING, simulateMonth, type Ops } from './economics';
 import { sampleFacts, type Knowledge } from './knowledge';
 import { normal, percentile, stream } from './rng';
@@ -13,14 +14,24 @@ export interface FanPoint {
   p95: number;
 }
 
-/** Cash over the next months under the current plan, as percentile bands. */
+/**
+ * Cash over the next months under the current plan, as percentile bands.
+ * `bills` that `simulateMonth` does not already pay (`simulated: false`) are taken off every path
+ * from their month on.
+ */
 export function forecastCash(
   ops: Ops,
   knowledge: Knowledge,
   seed: number,
   months = 6,
   samples = 160,
+  bills: readonly ScheduledBill[] = [],
 ): FanPoint[] {
+  const extra = Array.from({ length: months }, (_, m) =>
+    bills
+      .filter((b) => !b.simulated && b.month <= ops.month + m)
+      .reduce((sum, b) => sum + b.amount, 0),
+  );
   const paths: number[][] = Array.from({ length: months }, () => []);
   for (let i = 0; i < samples; i++) {
     const rng = stream(seed, 'forecast', ops.month, i);
@@ -28,7 +39,7 @@ export function forecastCash(
     const sim = structuredClone(ops);
     for (let m = 0; m < months; m++) {
       simulateMonth(sim, facts, normal(rng), normal(rng));
-      paths[m]?.push(sim.cash);
+      paths[m]?.push(sim.cash - (extra[m] ?? 0));
     }
   }
   return paths.map((values, m) => {
@@ -42,6 +53,11 @@ export function forecastCash(
       p95: percentile(sorted, 0.95),
     };
   });
+}
+
+/** First forecast month whose middle estimate is below zero, or null if none is. */
+export function outOfCashMonth(fan: readonly FanPoint[]): number | null {
+  return fan.find((f) => f.p50 < 0)?.month ?? null;
 }
 
 export interface SalesForecast {
