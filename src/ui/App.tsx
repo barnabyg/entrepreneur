@@ -14,7 +14,6 @@ import {
   setPrice,
   startCrowdfunding,
   STARTING_CASH,
-  WIN_STREAK,
 } from '../engine/game';
 import { range90 } from '../engine/knowledge';
 import { mentorTip } from '../engine/mentor';
@@ -32,6 +31,7 @@ import {
   Pipeline,
   WarehousePanel,
 } from './panels';
+import { MonthProgress } from './score';
 import { EndScreen, StartScreen } from './screens';
 import { AnimatedNumber } from './widgets';
 
@@ -113,7 +113,6 @@ function Game({
   const busy = playback !== null || reveal !== null;
   const activeEvent = !busy && modal === null ? blocking[0] : undefined;
   const runwayMonths = runway(game);
-  const streak = game.stats.profitableStreak;
 
   const dismissToast = useCallback((id: number) => {
     setToasts((t) => t.filter((x) => x.id !== id));
@@ -182,14 +181,7 @@ function Game({
           <span className="stat-label">You own</span>
           <span className="stat-value">{Math.round(game.ownership * 100)}%</span>
         </div>
-        <div className="stat" title={`Win: an operating profit ${WIN_STREAK} months in a row`}>
-          <span className="stat-label">Profitable months in a row</span>
-          <div className="pips" aria-label={`${streak} of ${WIN_STREAK}`}>
-            {Array.from({ length: WIN_STREAK }, (_, i) => (
-              <span key={i} className={`pip ${i < streak ? 'on' : ''}`} />
-            ))}
-          </div>
-        </div>
+        <MonthProgress month={game.ops.month} />
         <button
           type="button"
           className="btn btn-primary btn-big"

@@ -2,8 +2,8 @@
 
 import type { GameState, Status } from './state';
 
+/** The run is won by reaching the end of this month without running out of cash. */
 export const MAX_MONTHS = 36;
-export const WIN_STREAK = 3;
 
 /**
  * The status after this month's turn. Called by `endMonth` once every system has run;
@@ -11,7 +11,6 @@ export const WIN_STREAK = 3;
  */
 export function resolveStatus(s: GameState): Status {
   if (s.ops.cash < 0) return 'lost';
-  if (s.stats.profitableStreak >= WIN_STREAK) return 'won';
-  if (s.ops.month > MAX_MONTHS) return 'timeout';
+  if (s.ops.month > MAX_MONTHS) return 'won';
   return s.status;
 }

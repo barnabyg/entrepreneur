@@ -1,6 +1,7 @@
 /** End-of-run analysis: separates bad luck from bad decisions. */
 
 import { range90 } from './knowledge';
+import { founderScore, trailingProfit } from './score';
 import { FACT_LABELS, productById, type FactId } from './products';
 import type { GameState } from './state';
 
@@ -169,9 +170,10 @@ export function analyse(s: GameState): PostMortem {
 
   let headline: string;
   if (s.status === 'won') {
-    headline = `The ${product.name} is profitable. You built a real business.`;
-  } else if (s.status === 'timeout') {
-    headline = 'Three years in and still not profitable. You call it a day.';
+    headline =
+      trailingProfit(s) > 0
+        ? `Three years on, the ${product.name} is a real business. Your share is worth ${eur(founderScore(s))}.`
+        : `Three years on and still standing, but the ${product.name} is not yet making a profit.`;
   } else if (stockValue > 10_000) {
     headline = `You ran out of cash with ${eur(stockValue)} of stock in the warehouse.`;
   } else if (owed > 2_000) {

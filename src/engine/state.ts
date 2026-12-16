@@ -2,7 +2,7 @@ import type { CoreResult, Facts, Ops } from './economics';
 import type { Estimate, Knowledge } from './knowledge';
 import type { FactId } from './products';
 
-export type Status = 'playing' | 'won' | 'lost' | 'timeout';
+export type Status = 'playing' | 'won' | 'lost';
 export type Tone = 'good' | 'bad' | 'neutral' | 'offer';
 export type CharacterId = 'dev' | 'marta' | 'bank' | 'retail' | 'factory' | 'press' | 'rival';
 
@@ -107,7 +107,6 @@ export interface Stats {
   defectIgnored: boolean;
   loanTaken: boolean;
   investorTaken: boolean;
-  profitableStreak: number;
   launchMonth: number | null;
   lucks: number[];
   researchSpend: number;

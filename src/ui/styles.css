@@ -175,22 +175,33 @@ h3 {
   color: var(--amber);
 }
 
-.pips {
-  display: flex;
-  gap: 6px;
-  margin-top: 6px;
+.month-progress {
+  min-width: 190px;
 }
 
-.pip {
-  width: 22px;
+.month-track {
+  position: relative;
   height: 8px;
+  margin-top: 8px;
   border-radius: 4px;
   background: #4a4f56;
-  transition: background 0.4s ease;
+  overflow: hidden;
 }
 
-.pip.on {
+.month-fill {
+  height: 100%;
+  border-radius: 4px;
   background: #34d399;
+  transition: width 0.6s ease;
+}
+
+.month-mark {
+  position: absolute;
+  top: 0;
+  width: 2px;
+  height: 100%;
+  margin-left: -1px;
+  background: var(--ink);
 }
 
 .layout {
@@ -983,6 +994,80 @@ input[type='range'] {
   gap: 14px;
   align-items: center;
   font-size: 14px;
+}
+
+.score-reveal {
+  background: var(--night-2);
+  border-radius: 12px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.score-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 40px;
+}
+
+.score-figures > div {
+  flex: 1 1 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.score-label {
+  font-size: 13px;
+  color: #b5b0a5;
+}
+
+.score-value {
+  font-family: var(--display);
+  font-size: clamp(36px, 6vw, 56px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.score-mine {
+  color: #34d399;
+}
+
+.score-note {
+  font-size: 14px;
+  color: #b5b0a5;
+}
+
+.ownership-bar {
+  display: flex;
+  height: 34px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #4a4f56;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ownership-you,
+.ownership-others {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.ownership-you {
+  background: var(--teal);
+  color: #fff;
+}
+
+.ownership-others {
+  flex: 1;
+  justify-content: flex-end;
+  color: var(--night-text);
 }
 
 .gauge {

@@ -31,7 +31,7 @@ export const STARTING_CASH = 60_000;
 export const PROTOTYPE_COST = 8_000;
 export const PROTOTYPE_MONTHS = 2;
 export const CROWDFUNDING_FEE = 1_000;
-export { MAX_MONTHS, WIN_STREAK } from './status';
+export { MAX_MONTHS } from './status';
 
 export interface ResearchDef {
   label: string;
@@ -124,7 +124,6 @@ export function newGame(productId: string, seed: number): GameState {
       defectIgnored: false,
       loanTaken: false,
       investorTaken: false,
-      profitableStreak: 0,
       launchMonth: null,
       lucks: [],
       researchSpend: 0,
@@ -426,9 +425,6 @@ export function endMonth(state: GameState): { state: GameState; report: MonthRep
 
   for (const step of steps.afterEvents) step(s, ctx);
 
-  if (sellingMonth) {
-    s.stats.profitableStreak = core.operatingProfit > 0 ? s.stats.profitableStreak + 1 : 0;
-  }
   s.history.push({
     month,
     cash: s.ops.cash,
