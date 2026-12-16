@@ -1,0 +1,141 @@
+import { describe, expect, it } from 'vitest';
+import { OVERHEAD_PRE_LAUNCH } from './economics';
+import { buildPrototype, endMonth, newGame } from './game';
+import { askFamily, canAskFamily, DAY_JOB_INCOME, familyOffer, quitDayJob } from './funding';
+import { mentorTip } from './mentor';
+import { analyse } from './postmortem';
+import { currentStage, STAGES, stagesDone } from './roadmap';
+import type { GameState } from './state';
+
+function advance(s: GameState, months: number): GameState {
+  let state = s;
+  for (let i = 0; i < months; i++) state = endMonth(state).state;
+  return state;
+}
+
+describe('starting cash and the day job', () => {
+  it('starts with €15,000 of savings', () => {
+    expect(newGame('sprig', 1).ops.cash).toBe(15_000);
+  });
+
+  it('pays the day job salary each month while kept', () => {
+    const { state } = endMonth(newGame('sprig', 1));
+    expect(state.ops.cash).toBe(15_000 - OVERHEAD_PRE_LAUNCH + DAY_JOB_INCOME);
+  });
+
+  it('stops the salary after quitting', () => {
+    const { state } = endMonth(quitDayJob(newGame('sprig', 1)));
+    expect(state.ops.cash).toBe(15_000 - OVERHEAD_PRE_LAUNCH);
+  });
+});
+
+describe('stage pace', () => {
+  it('doubles the prototype time while keeping the day job', () => {
+    const s = advance(buildPrototype(newGame('sprig', 2)), 2);
+    expect(s.prototype.status).toBe('building');
+    expect(advance(s, 2).prototype.status).toBe('done');
+  });
+
+  it('restores the normal pace after quitting', () => {
+    const s = advance(buildPrototype(quitDayJob(newGame('sprig', 2))), 2);
+    expect(s.prototype.status).toBe('done');
+  });
+
+  it('speeds up work in progress when you quit halfway', () => {
+    // Four months at half pace; after one, the remaining three take two at full pace.
+    let s = advance(buildPrototype(newGame('sprig', 2)), 1);
+    s = advance(quitDayJob(s), 2);
+    expect(s.prototype.status).toBe('done');
+  });
+});
+
+describe('rival launch', () => {
+  const rivals = (prepare: (s: GameState) => GameState) => {
+    let count = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const s = advance(prepare(newGame('lumo', seed)), 10);
+      if (s.feed.some((f) => f.text === 'A rival got there first')) count++;
+    }
+    return count;
+  };
+
+  it('can beat a part-time founder to market', () => {
+    expect(rivals((s) => s)).toBeGreaterThan(0);
+  });
+
+  it('never fires for a full-time founder', () => {
+    expect(rivals(quitDayJob)).toBe(0);
+  });
+
+  it('is a full pop-up that waits to be acknowledged', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      let s = newGame('lumo', seed);
+      for (let m = 0; m < 10; m++) {
+        const { state, report } = endMonth(s);
+        const rival = report.events.find((e) => e.kind === 'rivalLaunch');
+        if (rival) {
+          expect(rival.tier).toBe('modal');
+          expect(state.inbox.map((e) => e.id)).toContain(rival.id);
+          return;
+        }
+        s = state;
+      }
+    }
+    throw new Error('no rival launched in 40 seeds');
+  });
+});
+
+describe('friends and family', () => {
+  it('adds €10,000–20,000 of cash for a small stake', () => {
+    const s = newGame('snug', 11);
+    const after = askFamily(s);
+    const added = after.ops.cash - s.ops.cash;
+    expect(added).toBeGreaterThanOrEqual(10_000);
+    expect(added).toBeLessThanOrEqual(20_000);
+    expect(added % 1_000).toBe(0);
+    expect(after.ownership).toBeLessThan(1);
+    expect(after.ownership).toBeGreaterThan(0.85);
+    expect(added).toBe(familyOffer(s).amount);
+  });
+
+  it('can only be asked once', () => {
+    const once = askFamily(newGame('snug', 11));
+    expect(canAskFamily(once)).not.toBeNull();
+    expect(askFamily(once)).toBe(once);
+  });
+
+  it('is deterministic per seed', () => {
+    expect(familyOffer(newGame('snug', 5))).toEqual(familyOffer(newGame('snug', 5)));
+  });
+
+  it('names whose savings were lost when the company fails', () => {
+    let s = askFamily(newGame('sprig', 3));
+    s = { ...s, ops: { ...s.ops, cash: -50_000 } };
+    const { state } = endMonth(s);
+    expect(state.status).toBe('lost');
+    const lesson = analyse(state).lessons.find((l) => l.title.includes('savings'));
+    expect(lesson?.title).toContain(familyOffer(s).whose);
+  });
+
+  it('is not mentioned when the company survives', () => {
+    const s = advance(askFamily(newGame('sprig', 3)), 1);
+    expect(analyse(s).lessons.some((l) => l.title.includes('savings'))).toBe(false);
+  });
+});
+
+describe('roadmap and mentor', () => {
+  it('has a Funding stage after the prototype, done once outside money comes in', () => {
+    expect(STAGES.indexOf('funding')).toBe(STAGES.indexOf('prototype') + 1);
+    const s = newGame('sprig', 1);
+    expect(stagesDone(s).funding).toBe(false);
+    expect(stagesDone(askFamily(s)).funding).toBe(true);
+    expect(currentStage(s)).toBe('research');
+  });
+
+  it('warns early that savings will not cover a factory order', () => {
+    expect(mentorTip(newGame('sprig', 1))).toMatch(/won't get you to a factory order/);
+    expect(mentorTip(advance(newGame('sprig', 1), 3))).not.toMatch(
+      /won't get you to a factory order/,
+    );
+  });
+});

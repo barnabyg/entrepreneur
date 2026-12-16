@@ -208,6 +208,7 @@ function Game({
         <div className="sidebar">
           <Pipeline
             state={game}
+            update={update}
             onPrototype={() => {
               update((g) => buildPrototype(g));
             }}

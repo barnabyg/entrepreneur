@@ -1,5 +1,6 @@
 /** End-of-run analysis: separates bad luck from bad decisions. */
 
+import { fundingLessons } from './funding';
 import { range90 } from './knowledge';
 import { FACT_LABELS, productById, type FactId } from './products';
 import type { GameState } from './state';
@@ -164,6 +165,8 @@ export function analyse(s: GameState): PostMortem {
       severity: 20000,
     });
   }
+
+  lessons.push(...fundingLessons(s));
 
   lessons.sort((a, b) => b.severity - a.severity);
 

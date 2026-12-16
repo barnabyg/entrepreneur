@@ -62,6 +62,8 @@ export interface Ops {
   owedUnits: number;
   shippingPerUnit: number;
   storagePerUnit: number;
+  /** Founder's outside income paid into the company each month (day job). Not profit. */
+  salary: number;
 }
 
 export interface CoreResult {
@@ -84,6 +86,7 @@ export interface CoreResult {
   overhead: number;
   storage: number;
   loanPayments: number;
+  salary: number;
   operatingProfit: number;
   cashFlow: number;
 }
@@ -195,7 +198,15 @@ export function simulateMonth(ops: Ops, facts: Facts, zWeb: number, zRetail: num
   ops.loans = ops.loans.filter((loan) => loan.monthsLeft > 0);
 
   ops.cash +=
-    revenueWeb - refunds + retailCollected - ads - shipping - overhead - storage - loanPayments;
+    revenueWeb -
+    refunds +
+    retailCollected -
+    ads -
+    shipping -
+    overhead -
+    storage -
+    loanPayments +
+    ops.salary;
 
   ops.wordOfMouth = unitsWeb + unitsRetail;
   ops.cumulativeSold += unitsWeb + unitsRetail + unitsBackers;
@@ -227,6 +238,7 @@ export function simulateMonth(ops: Ops, facts: Facts, zWeb: number, zRetail: num
     overhead,
     storage,
     loanPayments,
+    salary: ops.salary,
     operatingProfit,
     cashFlow: ops.cash - startCash,
   };
