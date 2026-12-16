@@ -2,6 +2,7 @@ import { motion } from 'motion/react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ORDER_SIZES } from '../engine/economics';
 import { forecastSellingMonth } from '../engine/forecast';
+import { ACKNOWLEDGE } from '../engine/events';
 import { canOrder, estimatedUnitCost, RESEARCH } from '../engine/game';
 import type { Knowledge } from '../engine/knowledge';
 import { percentile } from '../engine/rng';
@@ -10,6 +11,7 @@ import { shareAtLeast } from './chartMath';
 import { CHARACTERS } from './characters';
 import { Distribution } from './charts';
 import { eur, luckPhrase, luckWord, num, ordinal, pct } from './format';
+import { MomentDetail } from './moments';
 import { Avatar } from './widgets';
 
 function Modal({
@@ -285,8 +287,18 @@ export function EventModal({
   onChoose: (choiceId: string) => void;
 }) {
   const who = CHARACTERS[event.character];
+  // A moment has no choices: the player just acknowledges it.
+  const moment = event.choices.length === 0;
   const kicker =
-    event.tone === 'offer' ? 'AN OFFER' : event.luck === 'unlucky' ? 'BAD LUCK' : 'DECISION';
+    event.tone === 'offer'
+      ? 'AN OFFER'
+      : event.luck === 'unlucky'
+        ? 'BAD LUCK'
+        : moment
+          ? event.tone === 'good'
+            ? 'GOOD NEWS'
+            : 'NEWS'
+          : 'DECISION';
   return (
     <Modal label={event.title} narrow>
       <div className="modal-head" style={{ alignItems: 'center', justifyContent: 'flex-start' }}>
@@ -301,7 +313,19 @@ export function EventModal({
       </div>
       <div className="modal-body">
         <p style={{ margin: 0, fontSize: 16, lineHeight: 1.6 }}>{event.body}</p>
+        <MomentDetail event={event} />
         <div className="choices">
+          {moment && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                onChoose(ACKNOWLEDGE);
+              }}
+            >
+              Continue
+            </button>
+          )}
           {event.choices.map((c) => (
             <button
               key={c.id}

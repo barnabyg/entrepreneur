@@ -13,10 +13,13 @@ import { forecastSellingMonth } from './forecast';
 import { FACT_IDS, initialKnowledge, refine } from './knowledge';
 import { productById, type FactId } from './products';
 import { normal, normalCdf, stream } from './rng';
+import { resolveStatus } from './status';
+import { monthSteps, systemEvents, type MonthContext } from './systems';
 import {
   addFeed,
   emptyLedger,
   isLaunched,
+  type GameEvent,
   type GameState,
   type LaunchResult,
   type MonthReport,
@@ -28,8 +31,7 @@ export const STARTING_CASH = 60_000;
 export const PROTOTYPE_COST = 8_000;
 export const PROTOTYPE_MONTHS = 2;
 export const CROWDFUNDING_FEE = 1_000;
-export const MAX_MONTHS = 36;
-export const WIN_STREAK = 3;
+export { MAX_MONTHS, WIN_STREAK } from './status';
 
 export interface ResearchDef {
   label: string;
@@ -249,13 +251,13 @@ export function startCrowdfunding(state: GameState, goalUnits: number): GameStat
 
 export function respond(state: GameState, eventId: number, choiceId: string): GameState {
   const s = draft(state);
-  applyChoice(s, eventId, choiceId);
+  applyChoice(s, eventId, choiceId, systemEvents());
   return s;
 }
 
-/** Events that must be answered before the month can end. */
+/** Events that must be answered (or, for moments, acknowledged) before the month can end. */
 export function blockingEvents(state: GameState) {
-  return state.inbox.filter((e) => e.tier === 'modal' && e.choices.length > 0);
+  return state.inbox.filter((e) => e.tier === 'modal');
 }
 
 // ---------- The monthly turn ----------
@@ -291,6 +293,10 @@ export function endMonth(state: GameState): { state: GameState; report: MonthRep
   const core = simulateMonth(s.ops, s.world, zWeb, zRetail);
   const sold = core.unitsWeb + core.unitsRetail;
   const sellingMonth = sold > 0 || core.unitsBackers > 0;
+  const research: ResearchResult[] = [];
+  const events: GameEvent[] = [];
+  const ctx: MonthContext = { month, core, sellingMonth, research, events };
+  const steps = monthSteps();
   if (core.arrivedUnits > 0) {
     addFeed(s, `${core.arrivedUnits.toLocaleString('en-GB')} units arrived from the factory.`);
   }
@@ -333,8 +339,9 @@ export function endMonth(state: GameState): { state: GameState; report: MonthRep
     s.ops.reputation = Math.min(5, Math.max(1, s.ops.reputation));
   }
 
+  for (const step of steps.afterSales) step(s, ctx);
+
   // Research lands at the end of the month.
-  const research: ResearchResult[] = [];
   for (const kind of s.pendingResearch) {
     const def = RESEARCH[kind];
     const before = s.knowledge[def.fact];
@@ -411,10 +418,13 @@ export function endMonth(state: GameState): { state: GameState; report: MonthRep
     }
   }
 
-  const events = [];
+  for (const step of steps.afterBuilds) step(s, ctx);
+
   const dice = drawEvent(s, stream(s.seed, 'events', month));
   if (dice) events.push(dice);
   events.push(...checkOffers(s, stream(s.seed, 'offers', month)));
+
+  for (const step of steps.afterEvents) step(s, ctx);
 
   if (sellingMonth) {
     s.stats.profitableStreak = core.operatingProfit > 0 ? s.stats.profitableStreak + 1 : 0;
@@ -430,9 +440,7 @@ export function endMonth(state: GameState): { state: GameState; report: MonthRep
     luck,
   });
 
-  if (s.ops.cash < 0) s.status = 'lost';
-  else if (s.stats.profitableStreak >= WIN_STREAK) s.status = 'won';
-  else if (s.ops.month > MAX_MONTHS) s.status = 'timeout';
+  s.status = resolveStatus(s);
 
   const report: MonthReport = {
     month,

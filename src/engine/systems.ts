@@ -1,0 +1,45 @@
+/**
+ * Registry of per-system hooks for the monthly turn and for event definitions that live
+ * outside `events.ts`. Systems (tax, funding, design...) add one line each here.
+ *
+ * Both lists are functions, not constants, so import cycles between a system module and
+ * `game.ts` can never hit an uninitialised binding.
+ */
+
+import type { CoreResult } from './economics';
+import type { EventDef } from './events';
+import type { GameEvent, GameState, ResearchResult } from './state';
+
+/** What a monthly step can see and add to. Push to `events`/`research` to report them. */
+export interface MonthContext {
+  /** The month being played (before `ops.month` was incremented). */
+  month: number;
+  core: CoreResult;
+  sellingMonth: boolean;
+  research: ResearchResult[];
+  events: GameEvent[];
+}
+
+export type MonthStep = (s: GameState, ctx: MonthContext) => void;
+
+/**
+ * Where a step runs inside `endMonth`:
+ * - `afterSales`: after the sales simulation and learning from sales, before research lands.
+ * - `afterBuilds`: after research, prototype and crowdfunding resolve, before the dice.
+ * - `afterEvents`: after dice events and offers, before history, status and the ledger reset.
+ */
+export type MonthPhase = 'afterSales' | 'afterBuilds' | 'afterEvents';
+
+/** Steps per phase, run in list order. Mutate `s` in place. */
+export function monthSteps(): Record<MonthPhase, MonthStep[]> {
+  return {
+    afterSales: [],
+    afterBuilds: [],
+    afterEvents: [],
+  };
+}
+
+/** Event definitions owned by other modules, so `respond` can resolve their choices. */
+export function systemEvents(): EventDef[] {
+  return [];
+}
