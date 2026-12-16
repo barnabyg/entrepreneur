@@ -75,15 +75,34 @@ Shared screens render whatever the level module provides. For example, the dashb
 - Track profit and cash separately. The game must make it possible, and common, to be profitable on paper and still run out of cash.
 - Money moves on real timing: deposits paid up front, retailers paying 30–90 days after delivery, loan repayments monthly.
 - The cash chart shows history as a line and the future as a fan of likely outcomes under the current plan.
+- The cash chart should feel threatening when it should. It marks the projected **out-of-cash month** with a red line, shades the part of the fan below zero in red, and shows known future bills (tax, loan repayments, stock balances) as cliffs on the chart. The runway figure in the top bar pulses under three months.
+
+#### 6.1.1 Tax
+
+Tax is a deliberate cash trap: many real start-ups die when their first big tax bill arrives. The game uses one simplified tax system, not any real country's rules, with two taxes:
+
+- **Sales tax (VAT), 20%.** Prices are shown including VAT, so on a €34 sale, €5.67 belongs to the tax office. Below a registration threshold (annual sales of about €85,000) there is no VAT. Crossing it forces registration, and from then on the player either raises prices or loses a sixth of their revenue. VAT collected is paid quarterly, a month after each quarter ends.
+- **Profit tax, 25%** of the year's taxable profit. The financial year ends at month 12. The bill is due nine months later, so year 1's tax is due in month 21.
+  - **Profit isn't cash.** Stock only counts as a cost when it's sold, so a player who reinvests everything in stock owes tax on profit they no longer have as cash.
+  - **Payments on account.** Once a company owes profit tax, it also pays half of next year's expected tax in advance, alongside the first bill. A first bill is therefore about one and a half years' tax at once.
+  - **Losses carry forward** and reduce later profit tax. Early losses aren't wasted, and the post-mortem points this out.
+- A **tax calendar** strip under the cash chart shows the next bills as markers, with estimated amounts that firm up as the year goes on. A notification arrives three months before a bill and a full pop-up one month before.
+- The game never collects tax silently. If a bill can't be paid, the tax office offers a short payment plan with interest once. Missing that plan ends the run.
 
 ### 6.2 Financing
+
+Funding is an early decision, not a late bonus. Starting savings are deliberately too small to reach a first factory order (see section 8.1), so every player must choose how to fund the company before launch. This also stops the "buy every research option" habit: with little cash, each piece of research must earn its place.
 
 Each option has a different cost and changes how the rest of the game plays:
 
 - **Bank loan.** Fixed monthly repayments regardless of results. Early-stage companies need a personal guarantee, so a failure leaves personal debt.
 - **Angel or venture investment.** No repayments, but the player gives up ownership, shares control of big decisions, and takes on the investor's growth expectations. Investors have personalities and push the player in their preferred direction.
 - **Crowdfunded pre-orders.** Customers pay before the product exists. It's funding and research at once: hitting the target narrows the demand forecast. It also creates a delivery obligation and reputational risk.
-- **Bootstrapping and family loans.** Slow and limited, with non-financial costs.
+- **Bootstrapping.** Keeping a day job brings in about €2,500 a month but halves founder time, so every stage takes roughly twice as long and a rival may get to market first.
+- **Friends and family.** €10,000–20,000 for a small stake or as a loan. Cheap money with non-financial costs: if the company fails, the post-mortem notes whose savings were lost.
+- **Grants.** An innovation grant of around €25,000 with no equity or repayment, but it takes three months to decide and needs a business case. Only some applications succeed.
+
+**Business cases.** Grants and bank loans need a one-page business case, generated from the player's current estimates: market size, price, unit cost, cash forecast. Approval odds depend on how precise those estimates are, so a plan built on gut feeling is usually rejected. Research therefore pays twice: it improves decisions and it unlocks money. The applicant sees their business case as the lender sees it, with weak assumptions highlighted.
 
 Ownership is shown as a pie or bar that shrinks with each investment round.
 
@@ -160,6 +179,7 @@ The example product in the mockups is the **Sprig herb keeper**, a container tha
 
 ### 8.1 Economics
 
+- **Starting savings** are €15,000: enough for some research and a first prototype, not enough for a factory order. See section 6.2.
 - **Unit cost** from the factory falls with order size, but every order has a **minimum quantity**, typically thousands of units, with part of the cost paid up front as a deposit.
 - **Per-unit breakdown** on the player's own web shop: factory cost, shipping and packing, payment fees and returns, marketing per unit, profit.
 - **Retailers** take a large margin (roughly half the retail price) and pay 30–90 days after delivery. They bring volume and credibility but strain cash flow.
@@ -168,14 +188,32 @@ The example product in the mockups is the **Sprig herb keeper**, a container tha
 
 ### 8.2 Pipeline
 
-| Stage      | Typical cost and time                       | Reduces uncertainty about                                       |
-| ---------- | ------------------------------------------- | --------------------------------------------------------------- |
-| Idea       | Founder time                                | Nothing yet: the player chooses a product and a target customer |
-| Research   | Surveys, desk research                      | Market size, price customers would pay                          |
-| Prototype  | Several thousand euros, multiple iterations | Product quality, unit cost                                      |
-| Test batch | A small run of a few hundred units          | Real demand, defects                                            |
-| Launch     | Factory order, ad spend                     | Revealed by the result                                          |
-| Scale      | Retail, new markets, a second product       | Channel economics                                               |
+The pipeline is shown as a roadmap down the left of the dashboard, with the current stage highlighted and pending applications (grants, loans) shown as small icons beside it.
+
+| Stage         | Typical cost and time                       | Reduces uncertainty about                                       |
+| ------------- | ------------------------------------------- | --------------------------------------------------------------- |
+| Idea          | Founder time                                | Nothing yet: the player chooses a product and a target customer |
+| Research      | Surveys, desk research                      | Market size, price customers would pay                          |
+| Design        | Founder time; choices, not money            | Nothing directly: sets which hidden facts apply (8.2.1)         |
+| Prototype     | Several thousand euros, multiple iterations | Product quality, unit cost for the chosen design                |
+| Funding       | Applications take weeks to months           | Nothing: decides how much cash the plan has                     |
+| Manufacturing | Tooling, factory order, lead time           | Defects at volume                                               |
+| Launch        | Ad spend                                    | Revealed by the result                                          |
+| Scale         | Retail, new markets, a second product       | Channel economics                                               |
+
+#### 8.2.1 Design and manufacturing decisions
+
+The product isn't free. Before prototyping, the player makes two choices, each defined per product by the level module:
+
+- **Material.** For Sprig, for example: glass (premium feel, higher price tolerance, fragile), recycled plastic (cheapest, a sustainability angle, lower price tolerance) or ceramic (premium, heavy to ship). Each material shifts the hidden unit cost, defect rate, price customers will pay and shipping cost.
+- **Manufacturing method.**
+  - **Small-batch or 3D printing:** no tooling, high unit cost, short lead time. Good for test batches.
+  - **Injection moulding:** a mould costing around €15,000 up front, then cheap units. Changing the design later means a new mould.
+  - **Overseas contract factory:** the lowest unit cost, a three-month lead time, and more risk of quality problems and customs delays.
+
+The true cost and quality of each combination are hidden facts. A prototype narrows them; a second prototype round costs more time and money but can lower the defect rate before the player commits to tooling. The chosen design appears on the dashboard as a spec sheet: material, method, estimated unit cost, defect risk and lead time.
+
+The fixed-versus-variable cost trade-off is the point. The cheapest unit cost needs the most money up front, which collides with the tight starting cash.
 
 ### 8.3 Research options
 
@@ -186,8 +224,8 @@ The example product in the mockups is the **Sprig herb keeper**, a container tha
 
 ### 8.4 Win and lose conditions
 
-- **Lose**: the company can't pay its bills (cash below zero with no funding available). Personal debt from guaranteed loans is shown in the post-mortem.
-- **Win**: to be decided (see section 12). Candidates: a run of profitable, cash-positive months; reaching a set annual revenue; or a successful sale of the company, scored by the founder's share of its value.
+- **Lose**: the company can't pay its bills (cash below zero with no funding available), including a missed tax payment plan. Personal debt from guaranteed loans is shown in the post-mortem.
+- **Win**: the company reaches the end of month 36 solvent, having paid its year 2 profit tax (due in month 33). Any profitable run therefore has to survive at least one big tax bill. The score is the founder's share of the company's value at the end, so dilution matters. A short streak of profitable months is not enough on its own.
 
 ## 9. Presentation and UI
 
@@ -226,31 +264,34 @@ Pop-ups lose impact if overused. Three tiers:
 
 Each lesson is taught by a mechanic, not a message:
 
-| Lesson                                          | Taught by                                                            |
-| ----------------------------------------------- | -------------------------------------------------------------------- |
-| Cash flow beats profit                          | Separate cash and profit, real payment timing, runway always visible |
-| Every kind of money has a cost                  | Financing options that change how the game plays                     |
-| Research reduces risk before big commitments    | The uncertainty model and the forecast fan                           |
-| Luck is real, but so is decision quality        | The luck percentile in result reveals and post-mortems               |
-| Stock is cash you can't spend                   | Minimum orders, warehouse stock on the dashboard                     |
-| Customer acquisition cost versus customer value | Marketing results and the price breakdown                            |
-| The founder's time is limited                   | Hours budget and energy                                              |
-| Hiring is slow, expensive and risky             | Ramp-up time, morale, quitting                                       |
+| Lesson                                          | Taught by                                                                                   |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Cash flow beats profit                          | Separate cash and profit, real payment timing, runway always visible                        |
+| Every kind of money has a cost                  | Financing options that change how the game plays                                            |
+| Research reduces risk before big commitments    | The uncertainty model and the forecast fan                                                  |
+| Luck is real, but so is decision quality        | The luck percentile in result reveals and post-mortems                                      |
+| Stock is cash you can't spend                   | Minimum orders, warehouse stock on the dashboard                                            |
+| Tax bills arrive late and big                   | VAT threshold, profit tax nine months after year end, payments on account, the tax calendar |
+| Cheap units need expensive tooling              | Material and manufacturing method choices                                                   |
+| Funders want a credible plan                    | Business cases scored on how precise the estimates are                                      |
+| Customer acquisition cost versus customer value | Marketing results and the price breakdown                                                   |
+| The founder's time is limited                   | Hours budget and energy                                                                     |
+| Hiring is slow, expensive and risky             | Ramp-up time, morale, quitting                                                              |
 
 Real-world figures (margins, interest rates, typical investment terms) should be plausible and broadly correct. Exact accuracy matters less than getting the relationships right.
 
 ## 11. Out of scope
 
 - Running an existing shop or franchise.
-- Detailed tax, legal structures and accounting standards.
+- Real tax law, legal structures and accounting standards. The game has one simplified tax system (section 6.1.1).
 - Real-time play and multiplayer.
 - Recreating any existing business game's content or look.
 
 ## 12. Open questions
 
-- Level 1 win condition and scoring.
-- Run length: a fixed number of months, or until win or loss?
-- Difficulty: starting savings, how harsh the hidden markets are, or both?
+- Score thresholds for the Level 1 win (for example bronze, silver and gold by the founder's share value).
+- Difficulty: how harsh the hidden markets are, and whether easier modes raise starting savings.
+- Whether other levels keep the 36-month run.
 - How many product ideas Level 1 offers, and whether the player can define their own.
 - How much the mentor helps by default, and whether it can be turned off entirely.
 - Art direction for characters and the month playback animation.
