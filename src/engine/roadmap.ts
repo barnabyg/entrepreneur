@@ -1,5 +1,6 @@
 /** The roadmap stages, addressed by id. Insert a stage by adding its id and its done rule. */
 
+import { fundingDone } from './funding';
 import type { GameState } from './state';
 
 export const STAGES = [
@@ -7,6 +8,7 @@ export const STAGES = [
   'research',
   'design',
   'prototype',
+  'funding',
   'firstBatch',
   'launch',
   'scale',
@@ -23,6 +25,7 @@ export function stagesDone(s: GameState): Record<StageId, boolean> {
     ),
     design: s.design.material !== null,
     prototype: s.prototype.status === 'done',
+    funding: fundingDone(s),
     firstBatch: s.stats.unitsOrdered > 0,
     launch: s.stats.launchMonth !== null,
     scale: s.ops.retailActive,

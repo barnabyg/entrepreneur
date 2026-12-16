@@ -33,9 +33,9 @@ export function StartScreen({
           </span>
           <h1>Start a company. Try not to run out of money.</h1>
           <p>
-            You have {eur(STARTING_CASH)} of savings and an idea. Research, build, order, launch.
-            The market is real but hidden, and luck matters. Win by making a profit three months in
-            a row.
+            You have {eur(STARTING_CASH)} of savings, a day job and an idea. The savings won't cover
+            a factory order, so you'll need to fund it. Research, build, order, launch. The market
+            is real but hidden, and luck matters. Win by making a profit three months in a row.
           </p>
         </motion.div>
 

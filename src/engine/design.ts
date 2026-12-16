@@ -11,6 +11,7 @@
  */
 
 import type { Facts } from './economics';
+import { stageMonths } from './funding';
 import { PROTOTYPE_MONTHS } from './game';
 import type { Estimate } from './knowledge';
 import { productById, type DesignFact, type MaterialDef, type ProductDef } from './products';
@@ -24,7 +25,7 @@ export interface DesignState {
   changes: number;
 }
 
-/** Rebuilding the prototype in a new material. Takes `PROTOTYPE_MONTHS`. */
+/** Rebuilding the prototype in a new material. Takes as long as a prototype. */
 export const MATERIAL_CHANGE_COST = 5_000;
 
 export const DESIGN_FACTS: readonly DesignFact[] = ['unitCost', 'defect', 'wtp', 'shipping'];
@@ -131,7 +132,7 @@ export function canChangeMaterial(s: GameState, materialId: string): string | nu
 /** The price of choosing this material now: free before the prototype, a rebuild after. */
 export function materialChoiceCost(s: GameState): { cost: number; months: number } {
   return isChange(s)
-    ? { cost: MATERIAL_CHANGE_COST, months: PROTOTYPE_MONTHS }
+    ? { cost: MATERIAL_CHANGE_COST, months: stageMonths(s, PROTOTYPE_MONTHS) }
     : { cost: 0, months: 0 };
 }
 

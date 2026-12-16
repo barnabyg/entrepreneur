@@ -1,5 +1,6 @@
 import type { DesignState } from './design';
 import type { CoreResult, Facts, Ops } from './economics';
+import type { FundingState } from './funding';
 import type { Estimate, Knowledge } from './knowledge';
 import type { FactId } from './products';
 
@@ -24,7 +25,8 @@ export type EventKind =
   | 'pressFeature'
   | 'angelOffer'
   | 'bankOffer'
-  | 'retailOffer';
+  | 'retailOffer'
+  | 'rivalLaunch';
 
 export interface GameEvent {
   id: number;
@@ -140,6 +142,7 @@ export interface GameState {
   };
   /** Offers already made and one-off events already drawn. */
   offersMade: EventKind[];
+  funding: FundingState;
   stats: Stats;
   lastReport: MonthReport | null;
   nextEventId: number;

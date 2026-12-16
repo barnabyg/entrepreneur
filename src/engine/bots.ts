@@ -4,6 +4,7 @@
 import { chooseMaterial, materialOutlook } from './design';
 import { ORDER_SIZES } from './economics';
 import { forecastSellingMonth } from './forecast';
+import { askFamily, quitDayJob } from './funding';
 import {
   blockingEvents,
   buildPrototype,
@@ -65,6 +66,9 @@ export const careful: Strategy = (input) => {
     s = chooseMaterial(s, bestMaterial(s));
     s = buildPrototype(s);
   }
+  // Bootstrap on the day job; family money as a cushion; go full time once funded.
+  if (s.ops.cash < 5_000) s = askFamily(s);
+  if (s.ops.cash > 40_000) s = quitDayJob(s);
   if (s.prototype.status === 'done') s = buyResearch(s, 'testAds');
   const k = s.knowledge;
   s = setPrice(s, Math.round(k.wtp.median * 0.92));
@@ -95,11 +99,14 @@ export const reckless: Strategy = (input) => {
     return 'accept';
   });
   if (s.ops.month === 1) {
-    s = chooseMaterial(s, productById(s.productId).materials[0]?.id ?? '');
+    s = chooseMaterial(quitDayJob(askFamily(s)), productById(s.productId).materials[0]?.id ?? '');
     s = buildPrototype(s);
   }
   s = setAdBudget(s, 3000);
-  if (s.prototype.status === 'done' && s.stats.unitsOrdered === 0) s = placeOrder(s, 10_000);
+  // Go big: the largest order the deposit allows.
+  for (const qty of [...ORDER_SIZES].reverse()) {
+    if (s.prototype.status === 'done' && s.stats.unitsOrdered === 0) s = placeOrder(s, qty);
+  }
   return s;
 };
 

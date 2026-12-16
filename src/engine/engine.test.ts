@@ -12,6 +12,7 @@ import {
   setAdBudget,
   STARTING_CASH,
 } from './game';
+import { askFamily, quitDayJob } from './funding';
 import { range90, refine } from './knowledge';
 import { analyse } from './postmortem';
 import { normal, normalCdf, percentile, stream } from './rng';
@@ -90,7 +91,7 @@ describe('game', () => {
   });
 
   it('charges only overhead in an idle pre-launch month', () => {
-    const { state } = endMonth(newGame('sprig', 1));
+    const { state } = endMonth(quitDayJob(newGame('sprig', 1)));
     expect(state.ops.cash).toBe(STARTING_CASH - OVERHEAD_PRE_LAUNCH);
     expect(state.ops.month).toBe(2);
   });
@@ -104,7 +105,10 @@ describe('game', () => {
   });
 
   it('takes a deposit, delivers after the lead time and collects the balance', () => {
-    let s = advance(buildPrototype(chooseMaterial(newGame('sprig', 9), 'glass')), 2);
+    let s = advance(
+      buildPrototype(chooseMaterial(askFamily(quitDayJob(newGame('sprig', 9))), 'glass')),
+      2,
+    );
     expect(s.prototype.status).toBe('done');
     const { unitCost, deposit } = orderQuote(s, 1000);
     const before = s.ops.cash;

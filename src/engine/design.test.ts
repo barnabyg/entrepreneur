@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { askFamily, quitDayJob } from './funding';
 import {
   canChangeMaterial,
   canChooseMaterial,
@@ -18,7 +19,7 @@ function advance(s: GameState, n: number): GameState {
 }
 
 function prototyped(productId: string, seed: number, material: string): GameState {
-  let s = chooseMaterial(newGame(productId, seed), material);
+  let s = chooseMaterial(askFamily(quitDayJob(newGame(productId, seed))), material);
   s = buildPrototype(s);
   return advance(s, 2);
 }
