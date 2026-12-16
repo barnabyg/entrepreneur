@@ -39,12 +39,12 @@ Across a run, the product moves through a pipeline. For Level 1: **idea → rese
 
 Each level is a different kind of business, with its own economics and its own ways to fail. Levels unlock in order.
 
-| Level | Business type | Distinctive lessons |
-|---|---|---|
-| 1 | Consumer product (physical) | Stock ties up cash, minimum factory orders, unit costs, retailer margins and payment terms, quality defects |
-| 2 | Software | Subscriptions, cancellations, near-zero cost per extra customer |
-| 3 | Business to business | Long sales cycles, large contracts, dependence on a few customers |
-| 4 | Services | People are the product, utilisation, pricing time, burnout |
+| Level | Business type               | Distinctive lessons                                                                                         |
+| ----- | --------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| 1     | Consumer product (physical) | Stock ties up cash, minimum factory orders, unit costs, retailer margins and payment terms, quality defects |
+| 2     | Software                    | Subscriptions, cancellations, near-zero cost per extra customer                                             |
+| 3     | Business to business        | Long sales cycles, large contracts, dependence on a few customers                                           |
+| 4     | Services                    | People are the product, utilisation, pricing time, burnout                                                  |
 
 Only Level 1 is designed in detail. The others are placeholders whose order and content may change.
 
@@ -132,10 +132,10 @@ For any uncertain outcome (launch sales, campaign results, a hire's performance)
 
 Example from the mockups (launch sales in the first three months, break-even at 1,600 units):
 
-| Plan | Expected | 90% range | Chance to break even |
-|---|---|---|---|
-| After a €1,500 test ad campaign | 2,100 | 1,300–2,900 | 85% |
-| Launched on a guess | 1,900 | 100–3,700 | 61% |
+| Plan                            | Expected | 90% range   | Chance to break even |
+| ------------------------------- | -------- | ----------- | -------------------- |
+| After a €1,500 test ad campaign | 2,100    | 1,300–2,900 | 85%                  |
+| Launched on a guess             | 1,900    | 100–3,700   | 61%                  |
 
 ### 7.3 Show the range before, the luck after
 
@@ -168,14 +168,14 @@ The example product in the mockups is the **Sprig herb keeper**, a container tha
 
 ### 8.2 Pipeline
 
-| Stage | Typical cost and time | Reduces uncertainty about |
-|---|---|---|
-| Idea | Founder time | Nothing yet: the player chooses a product and a target customer |
-| Research | Surveys, desk research | Market size, price customers would pay |
-| Prototype | Several thousand euros, multiple iterations | Product quality, unit cost |
-| Test batch | A small run of a few hundred units | Real demand, defects |
-| Launch | Factory order, ad spend | Revealed by the result |
-| Scale | Retail, new markets, a second product | Channel economics |
+| Stage      | Typical cost and time                       | Reduces uncertainty about                                       |
+| ---------- | ------------------------------------------- | --------------------------------------------------------------- |
+| Idea       | Founder time                                | Nothing yet: the player chooses a product and a target customer |
+| Research   | Surveys, desk research                      | Market size, price customers would pay                          |
+| Prototype  | Several thousand euros, multiple iterations | Product quality, unit cost                                      |
+| Test batch | A small run of a few hundred units          | Real demand, defects                                            |
+| Launch     | Factory order, ad spend                     | Revealed by the result                                          |
+| Scale      | Retail, new markets, a second product       | Channel economics                                               |
 
 ### 8.3 Research options
 
@@ -226,16 +226,16 @@ Pop-ups lose impact if overused. Three tiers:
 
 Each lesson is taught by a mechanic, not a message:
 
-| Lesson | Taught by |
-|---|---|
-| Cash flow beats profit | Separate cash and profit, real payment timing, runway always visible |
-| Every kind of money has a cost | Financing options that change how the game plays |
-| Research reduces risk before big commitments | The uncertainty model and the forecast fan |
-| Luck is real, but so is decision quality | The luck percentile in result reveals and post-mortems |
-| Stock is cash you can't spend | Minimum orders, warehouse stock on the dashboard |
-| Customer acquisition cost versus customer value | Marketing results and the price breakdown |
-| The founder's time is limited | Hours budget and energy |
-| Hiring is slow, expensive and risky | Ramp-up time, morale, quitting |
+| Lesson                                          | Taught by                                                            |
+| ----------------------------------------------- | -------------------------------------------------------------------- |
+| Cash flow beats profit                          | Separate cash and profit, real payment timing, runway always visible |
+| Every kind of money has a cost                  | Financing options that change how the game plays                     |
+| Research reduces risk before big commitments    | The uncertainty model and the forecast fan                           |
+| Luck is real, but so is decision quality        | The luck percentile in result reveals and post-mortems               |
+| Stock is cash you can't spend                   | Minimum orders, warehouse stock on the dashboard                     |
+| Customer acquisition cost versus customer value | Marketing results and the price breakdown                            |
+| The founder's time is limited                   | Hours budget and energy                                              |
+| Hiring is slow, expensive and risky             | Ramp-up time, morale, quitting                                       |
 
 Real-world figures (margins, interest rates, typical investment terms) should be plausible and broadly correct. Exact accuracy matters less than getting the relationships right.
 
