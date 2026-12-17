@@ -181,7 +181,7 @@ The example product in the mockups is the **Sprig herb keeper**, a container tha
 
 - **Starting savings** are £15,000: enough for some research and a first prototype, not enough for a factory order. See section 6.2.
 - **Unit cost** from the factory falls with order size, but every order has a **minimum quantity**, typically thousands of units, with part of the cost paid up front as a deposit.
-- **Per-unit breakdown** on the player's own web shop: factory cost, shipping and packing, payment fees and returns, marketing per unit, profit.
+- **Per-unit breakdown** on the player's own web shop: VAT, factory cost, shipping and packing, payment fees, returns, marketing per unit (ads spread over all sales, not just ad-driven ones), profit. The factory cost is one figure everywhere it appears (price panel, warehouse, business case): the stock you hold, else the stock on its way, else your estimate at the order dialog's default size. The business case's margin per unit is the same breakdown before ads.
 - **Retailers** take a large margin (roughly half the retail price) and pay 30–90 days after delivery. They bring volume and credibility but strain cash flow.
 - **Stock** is cash in a warehouse. Unsold stock is the classic way Level 1 companies die.
 - **Quality**: defects found before launch cost time and money to fix; defects found after launch cost reviews, returns and reputation.

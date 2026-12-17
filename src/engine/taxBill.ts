@@ -29,6 +29,8 @@ export interface Assessment {
   profit: number;
   /** Earlier losses used to reduce it. */
   lossesUsed: number;
+  /** Losses still carried forward after this year (the half-profit cap can leave some). */
+  lossesLeft: number;
   /** Tax on this year's profit. */
   tax: number;
   /** Payment on account for next year, added to a first bill. */
@@ -246,6 +248,7 @@ export function readBillEvent(event: GameEvent): BillEventDetail {
     kind: 'profit',
     profit: n('profit'),
     lossesUsed: n('lossesUsed'),
+    lossesLeft: n('lossesLeft'),
     tax: n('tax'),
     onAccountDue: n('onAccountDue'),
     credit: n('credit'),

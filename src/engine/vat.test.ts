@@ -113,6 +113,29 @@ describe('quarterly VAT bills', () => {
     );
   });
 
+  it('is read in the month it is due, and says so', () => {
+    const { reports } = advance(registered(), 2); // quarter 1 closes at the end of month 3
+    const due = reports[1]?.events.find(
+      (e) => e.kind === 'taxDue' && readBillEvent(e).kind === 'vat',
+    );
+    // Read at the start of month 4 and paid at its end.
+    expect(due?.month).toBe(4);
+    expect(due?.data.dueMonth).toBe(4);
+    expect(due?.title).toMatch(/due this month/);
+    expect(due?.title).not.toMatch(/next month/);
+  });
+
+  it('covers only the months since registration', () => {
+    // Registered from month 2: quarter 1's bill is for months 2–3, not 1–3.
+    const { state, reports } = advance(registered(), 2);
+    expect(state.tax.vat.registeredMonth).toBe(2);
+    const due = reports[1]?.events.find(
+      (e) => e.kind === 'taxDue' && readBillEvent(e).kind === 'vat',
+    );
+    expect(due ? readBillEvent(due) : null).toMatchObject({ firstMonth: 2, lastMonth: 3 });
+    expect(due?.body).toMatch(/months 2–3/);
+  });
+
   it('gives three months notice of each quarter as an estimated bill', () => {
     const { state, reports } = advance(registered(), 2); // end of month 3: quarter 1 closes
     const notice = reports[1]?.events.find(

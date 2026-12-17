@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { scheduledBills } from './bills';
 import { quitDayJob } from './funding';
 import { blockingEvents, buyResearch, endMonth, newGame, respond } from './game';
+import { gbp } from './format';
 import { analyse } from './postmortem';
 import { resolveStatus } from './status';
 import type { GameEvent, GameState } from './state';
@@ -82,6 +83,29 @@ describe('profit tax', () => {
     expect(a.lossesUsed).toBe(5_000);
     expect(a.tax).toBe(1_250);
     expect(a.amount).toBe(1_250);
+  });
+
+  it('says how much of the losses is left when the half-profit cap bites', () => {
+    const a = assessYear(10_000, { losses: 50_000, onAccount: 0, owedBefore: true });
+    expect(a.lossesLeft).toBe(45_000);
+
+    const s = structuredClone(selling(5));
+    s.tax.losses = 2_000_000; // far more than half of any year's profit here
+    const { state } = advance(s, 12);
+    const bill = profitBill(state, 1);
+    const used = bill?.breakdown.lossesUsed ?? 0;
+    const left = 2_000_000 - used;
+    expect(bill?.breakdown.lossesLeft).toBeCloseTo(left, 6);
+    // The year-end news, the bill and the end screen quote the same two figures.
+    const news = state.feed.find((f) => f.text.startsWith('Year 1 closed'))?.text ?? '';
+    expect(news).toContain(gbp(used));
+    expect(news).toContain(gbp(left));
+    const lesson = analyse({ ...state, status: 'won' }).lessons.find(
+      (l) => l.title === 'of tax saved by early losses',
+    );
+    expect(lesson?.big).toBe(gbp(used * 0.25));
+    expect(lesson?.body).toContain(gbp(used));
+    expect(lesson?.body).not.toContain(gbp(2_000_000));
   });
 
   it('carries losses forward to reduce later bills', () => {

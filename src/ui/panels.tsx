@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { expectedDemand } from '../engine/economics';
-import { vatInPrice } from '../engine/vat';
 import {
   buildPrototype,
   canBuildPrototype,
@@ -16,6 +15,7 @@ import { confidence, range90, type Estimate } from '../engine/knowledge';
 import { currentStage, STAGES, stagesDone, type StageId } from '../engine/roadmap';
 import { FACT_LABELS, productById, type FactId } from '../engine/products';
 import type { FeedItem, GameState, ResearchKind } from '../engine/state';
+import { factoryCost, unitEconomics, type FactorySource } from '../engine/unitEconomics';
 import { DesignStage } from './design';
 import { ManufacturingStage } from './manufacturing';
 import { gbp, formatFact, num } from './format';
@@ -104,9 +104,12 @@ export function Pipeline({
             </span>
           );
         }
-        if (state.stats.unitsOrdered > 0)
+        const first = state.stats.firstOrder;
+        if (first)
           return (
-            <span className="hint">{num(state.stats.unitsOrdered)} units ordered so far.</span>
+            <span className="hint">
+              {num(first.qty)} units ordered in month {first.month}.
+            </span>
           );
         return (
           <button
@@ -333,15 +336,20 @@ export function EconomicsPanel({
   };
   const demand = expectedDemand(ops, medians);
   const units = Math.max(1, demand.web);
-  const unitCost = ops.stock > 0 ? ops.stockValue / ops.stock : medians.unitCost;
+  // The same per-unit figures as the business case and the warehouse.
+  const unit = unitEconomics(state);
   const adPerSale = ops.adBudget / units;
+  const adPerCustomer = demand.adBuyers > 0 ? ops.adBudget / demand.adBuyers : 0;
   const parts = [
-    ...(ops.vatRate > 0
-      ? [{ label: 'VAT', value: vatInPrice(ops.price, ops.vatRate), colour: VAT_COLOUR }]
-      : []),
-    { label: 'Factory', value: unitCost, colour: '#3A3F45' },
-    { label: 'Shipping & fees', value: ops.shippingPerUnit, colour: '#6B7280' },
-    { label: 'Ads per sale (est.)', value: adPerSale, colour: '#C2410C' },
+    ...(unit.vat > 0 ? [{ label: 'VAT', value: unit.vat, colour: VAT_COLOUR }] : []),
+    {
+      label: `Factory (${FACTORY_SOURCE[unit.factorySource]})`,
+      value: unit.factory,
+      colour: '#3A3F45',
+    },
+    { label: 'Shipping & fees', value: unit.shipping, colour: '#6B7280' },
+    ...(unit.returns >= 0.5 ? [{ label: 'Returns', value: unit.returns, colour: '#9CA3AF' }] : []),
+    { label: 'Ads ÷ all sales', value: adPerSale, colour: '#C2410C' },
   ];
   const costs = parts.reduce((a, p) => a + p.value, 0);
   const profit = ops.price - costs;
@@ -428,10 +436,19 @@ export function EconomicsPanel({
         At this price you expect roughly <strong>{num(demand.web)}</strong> online sales a month
         {ops.retailActive ? ` plus ${num(demand.retail)} in shops` : ''}, if your estimates are
         right.
+        {adPerCustomer > 0 &&
+          ` Each ad-driven customer costs about ${gbp(adPerCustomer)}; spread over all ${num(units)} sales, including those who find you anyway, ads cost ${gbp(adPerSale)} a sale.`}
       </span>
     </section>
   );
 }
+
+/** Where the bar's factory figure comes from, in a word or two. */
+const FACTORY_SOURCE: Record<FactorySource, string> = {
+  stock: 'your stock',
+  order: 'on order',
+  estimate: 'estimate',
+};
 
 // ---------- Warehouse and money owed ----------
 
@@ -443,7 +460,7 @@ export function WarehousePanel({ state }: { state: GameState }) {
   const full = Math.ceil(ops.stock / scale);
   const owed = Math.ceil(Math.min(ops.owedUnits, ops.stock) / scale);
   const owedTotal = ops.receivables.reduce((n, r) => n + r.amount, 0);
-  const avg = ops.stock > 0 ? ops.stockValue / ops.stock : 0;
+  const avg = factoryCost(state).perUnit;
   return (
     <section className="card grow-1" aria-label="Warehouse">
       <div className="card-head">
@@ -458,7 +475,7 @@ export function WarehousePanel({ state }: { state: GameState }) {
       <div className="row" style={{ gap: 18, fontSize: 14 }}>
         <span>
           <strong>{num(ops.stock)}</strong> in stock
-          {ops.stock > 0 ? ` (${gbp(ops.stock * avg)} of cash)` : ''}
+          {ops.stock > 0 ? ` at £${avg.toFixed(2)} each (${gbp(ops.stock * avg)} of cash)` : ''}
         </span>
         {ops.owedUnits > 0 && (
           <span style={{ color: '#6D28D9' }}>
@@ -482,8 +499,8 @@ export function WarehousePanel({ state }: { state: GameState }) {
             <circle cx="17" cy="18" r="2" />
           </svg>
           <span>
-            {num(o.qty)} units arriving month {o.arrivesMonth}. Balance due then:{' '}
-            <strong>{gbp(o.balanceDue)}</strong>
+            {num(o.qty)} units at £{o.unitCost.toFixed(2)}, arriving month {o.arrivesMonth}. Balance
+            due then: <strong>{gbp(o.balanceDue)}</strong>
           </span>
         </div>
       ))}

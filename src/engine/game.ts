@@ -334,7 +334,11 @@ export function endMonth(state: GameState): { state: GameState; report: MonthRep
   const ctx: MonthContext = { month, core, sellingMonth, research, events };
   const steps = monthSteps();
   if (core.arrivedUnits > 0) {
-    addFeed(s, `${core.arrivedUnits.toLocaleString('en-GB')} units arrived from the factory.`);
+    // Feed items from the turn are dated next month: say which month the stock went on sale.
+    addFeed(
+      s,
+      `${core.arrivedUnits.toLocaleString('en-GB')} units arrived from the factory in month ${month}.`,
+    );
   }
 
   let luck: number | null = null;

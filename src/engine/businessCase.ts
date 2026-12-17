@@ -9,6 +9,7 @@ import { PROTOTYPE_COST } from './game';
 import { confidence, range90, type Confidence } from './knowledge';
 import { FACT_LABELS, type FactId } from './products';
 import type { GameState } from './state';
+import { unitEconomics } from './unitEconomics';
 
 /** Units in the first factory batch the case budgets for. */
 export const CASE_FIRST_BATCH = 1_000;
@@ -70,7 +71,7 @@ export interface BusinessCase {
   unitsPerMonth: number;
   revenueYear: number;
   unitCost: number;
-  /** Profit per unit after factory, shipping and refunds, before ads and overhead. */
+  /** Profit per unit after VAT, refunds, factory and shipping, before ads and overhead. */
   unitMargin: number;
   monthlyProfit: number;
   /** Cash still to find for the prototype, first batch and a few months of selling. */
@@ -143,8 +144,10 @@ export function buildBusinessCase(s: GameState): BusinessCase {
     facts,
   );
   const unitsPerMonth = Math.round(demand.web);
-  const unitCost = facts.unitCost;
-  const unitMargin = ops.price * (1 - facts.defect) - unitCost - ops.shippingPerUnit;
+  // The same per-unit figures as the price panel: one factory cost for the stock in question.
+  const unit = unitEconomics(s, facts.defect);
+  const unitCost = unit.factory;
+  const unitMargin = unit.margin;
   const monthlyProfit = unitsPerMonth * unitMargin - ops.adBudget - OVERHEAD_SELLING;
   const prototype = s.prototype.status === 'none' ? PROTOTYPE_COST : 0;
   const batch = s.stats.unitsOrdered > 0 ? 0 : CASE_FIRST_BATCH * unitCost;

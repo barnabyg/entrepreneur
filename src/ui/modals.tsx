@@ -121,7 +121,11 @@ export function OrderModal({
               gap: 8,
             }}
           >
-            <h2 style={{ fontSize: 18 }}>Units you might sell in your first month on sale</h2>
+            <h2 style={{ fontSize: 18 }}>
+              {firstOrder
+                ? 'Units you might sell in your first month on sale'
+                : 'Units you might sell in a month with this batch in stock'}
+            </h2>
             <Distribution
               series={[
                 { samples: fc.samples, colour: '#C2410C', label: 'With what you know now' },
@@ -373,9 +377,10 @@ export function ResultReveal({
   const sigmas = state.stats.firstOrder?.sigmas;
   const checks = sigmas
     ? [
-        { ok: sigmas.wtp <= 0.3, text: 'Price tested before launch' },
-        { ok: sigmas.cac <= 0.3, text: 'Ad costs tested before launch' },
-        { ok: sigmas.market <= 0.3, text: 'Market size checked' },
+        // What you knew when you placed the first order: the bet, not the launch.
+        { ok: sigmas.wtp <= 0.3, text: 'Price tested before your first order' },
+        { ok: sigmas.cac <= 0.3, text: 'Ad costs tested before your first order' },
+        { ok: sigmas.market <= 0.3, text: 'Market size checked before your first order' },
       ]
     : [];
   const brokeEven = result.actual >= result.breakEven;

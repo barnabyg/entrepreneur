@@ -124,13 +124,23 @@ interface Row {
 function rowsFor(d: BillEventDetail): Row[] {
   if (d.kind === 'vat') {
     return [
-      { label: `Sales in months ${d.firstMonth}–${d.lastMonth}, VAT included`, value: d.sales },
+      {
+        label: `Sales in ${d.firstMonth === d.lastMonth ? `month ${d.firstMonth}` : `months ${d.firstMonth}–${d.lastMonth}`}, VAT included`,
+        value: d.sales,
+      },
       { label: 'VAT in those prices: a sixth', value: d.amount },
     ];
   }
   const rows: Row[] = [{ label: `Year ${d.period} taxable profit`, value: d.profit }];
   if (d.lossesUsed > 0) {
-    rows.push({ label: 'Earlier losses set against it', value: -d.lossesUsed, tone: 'minus' });
+    rows.push({
+      label:
+        d.lossesLeft >= 1
+          ? `Earlier losses set against it: at most half the profit (${gbp(d.lossesLeft)} carries on)`
+          : 'Earlier losses set against it',
+      value: -d.lossesUsed,
+      tone: 'minus',
+    });
   }
   rows.push({ label: `Tax at ${Math.round(PROFIT_TAX_RATE * 100)}%`, value: d.tax });
   if (d.onAccountDue > 0) {

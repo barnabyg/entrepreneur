@@ -169,7 +169,7 @@ export function BusinessCaseModal({
             label="Margin per unit"
             value={gbp(c.unitMargin)}
             bad={c.unitMargin <= 0}
-            note={`at ${gbp(c.price)}, after factory, shipping and returns`}
+            note={`at ${gbp(c.price)}, after factory, shipping, returns and VAT; before ads`}
           />
           <Figure
             label="Cash still needed"
