@@ -180,14 +180,15 @@ export function analyse(s: GameState): PostMortem {
   const owed = s.ops.receivables.reduce((n, r) => n + r.amount, 0);
   const lessons = findLessons(s);
 
+  const taxLine = taxHeadline(s);
   let headline: string;
   if (s.status === 'won') {
     headline =
       trailingProfit(s) > 0
         ? `Three years on, the ${product.name} is a real business. Your share is worth ${eur(founderScore(s))}.`
         : `Three years on and still standing, but the ${product.name} is not yet making a profit.`;
-  } else if (taxHeadline(s)) {
-    headline = taxHeadline(s) ?? '';
+  } else if (taxLine) {
+    headline = taxLine;
   } else if (stockValue > 10_000) {
     headline = `You ran out of cash with ${eur(stockValue)} of stock in the warehouse.`;
   } else if (owed > 2_000) {
