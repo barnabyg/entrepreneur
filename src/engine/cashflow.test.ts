@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { careful, reckless, type Strategy } from './bots';
-import { cashMonth } from './cashflow';
+import { scheduledBills } from './bills';
+import { CASH_LABELS, cashMonth } from './cashflow';
 import { buyResearch, endMonth, newGame, STARTING_CASH } from './game';
 import type { GameState } from './state';
 
@@ -70,5 +71,39 @@ describe('monthly cash breakdown', () => {
     ]) {
       expect(seen, category).toContain(category);
     }
+  });
+
+  it('shows a loan payment as one line, the amount on the bill, and names stock as bills do', () => {
+    let checked = 0;
+    for (let seed = 1; seed <= 12 && checked === 0; seed++) {
+      let s = newGame('snug', seed);
+      while (s.status === 'playing' && checked < 3) {
+        s = careful(s);
+        const month = s.ops.month;
+        const bills = scheduledBills(s).filter((b) => b.month === month);
+        const loan = bills.filter((b) => b.kind === 'loan').reduce((a, b) => a + b.amount, 0);
+        s = endMonth(s).state;
+        if (loan === 0) continue;
+        const lines = cashMonth(s, month)?.lines ?? [];
+        expect(lines.find((l) => l.category === 'loanRepayment')?.amount).toBeCloseTo(-loan, 6);
+        expect(lines.map((l) => l.category)).not.toContain('interest');
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+    const stock = scheduledBills({
+      ...newGame('sprig', 1),
+      ops: {
+        ...newGame('sprig', 1).ops,
+        orders: [{ qty: 1, unitCost: 1, arrivesMonth: 3, balanceDue: 1 }],
+      },
+    }).find((b) => b.kind === 'stock');
+    expect(CASH_LABELS.stockBalance).toBe(stock?.label);
+  });
+
+  it('keeps one meaning per fee line', () => {
+    const labels = Object.values(CASH_LABELS);
+    expect(labels.filter((l) => /fee/i.test(l))).toHaveLength(2);
+    expect(CASH_LABELS.fees).toMatch(/crowdfunding/i);
   });
 });

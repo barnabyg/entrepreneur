@@ -30,7 +30,6 @@ export const CASH_CATEGORIES = [
   'development',
   'fees',
   'loanRepayment',
-  'interest',
   'vat',
   'profitTax',
   'other',
@@ -48,7 +47,7 @@ export const CASH_LABELS: Record<CashCategory, string> = {
   investment: 'Investment',
   loanIn: 'Loans received',
   stockDeposit: 'Stock deposits',
-  stockBalance: 'Stock on delivery',
+  stockBalance: 'Stock balance',
   ads: 'Ads',
   shipping: 'Shipping & fees',
   storage: 'Storage',
@@ -56,9 +55,8 @@ export const CASH_LABELS: Record<CashCategory, string> = {
   wages: 'Staff wages',
   research: 'Research',
   development: 'Prototype & tooling',
-  fees: 'Fees',
+  fees: 'Crowdfunding fee',
   loanRepayment: 'Loan repayments',
-  interest: 'Loan interest',
   vat: 'VAT',
   profitTax: 'Profit tax',
   other: 'Other',
@@ -73,6 +71,9 @@ export const CASH_NOTES: Partial<Record<CashCategory, string>> = {
   stockBalance: 'The second half of a factory order, paid when it arrives.',
   stockDeposit: 'Half of a factory order, paid when you place it.',
   development: 'Prototypes, material changes, moulds and fixes.',
+  shipping: 'Shipping, packing and card fees on every web order.',
+  fees: 'The platform fee to start a crowdfunding campaign.',
+  loanRepayment: 'The monthly payment on your bills, interest included.',
 };
 
 export interface CashLine {
@@ -122,8 +123,8 @@ export function recordTurn(s: GameState, core: CoreResult): void {
   note(s, 'storage', -core.storage);
   note(s, 'overhead', -core.overhead);
   note(s, 'wages', -core.wages);
-  note(s, 'interest', -core.loanInterest);
-  note(s, 'loanRepayment', -(core.loanPayments - core.loanInterest));
+  // One line per month, the payment the bills show; the interest in it is still a tax cost.
+  note(s, 'loanRepayment', -core.loanPayments);
 }
 
 /** Below this a line is floating-point dust, not money. */
