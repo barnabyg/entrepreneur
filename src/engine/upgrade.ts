@@ -172,7 +172,7 @@ export const UPGRADE_READY: EventDef = {
       choices: [],
       data: {
         upliftEstimate: mid,
-        upliftEstimateLow: low - 1,
+        upliftEstimateLow: Math.max(0, low - 1),
         upliftEstimateHigh: high - 1,
         wtp: s.knowledge.wtp.median,
         upliftLow: o.upliftLow,
@@ -201,13 +201,15 @@ export function stepUpgrade(s: GameState, ctx: MonthContext): void {
     const uplift = Math.min(0.3, Math.max(0, UPLIFT_MEDIAN + UPLIFT_SD * z));
     // The first month's buyers give one noisy reading of the rise; the price estimate moves
     // by the same reading, so the pop-up's two figures agree.
-    const estimate = refine(
+    const reading = refine(
       upliftPrior(),
       1 + uplift,
       UPLIFT_READING_SD,
       normal(stream(s.seed, 'upgrade', 'wtp')),
       'Upgrade buyers',
     );
+    // Everyone knows an upgrade never makes people pay less.
+    const estimate = { ...reading, median: Math.max(1, reading.median) };
     s.growth.upgrade = { ...u, status: 'done', uplift, estimate };
     s.world.wtp *= 1 + uplift;
     s.world.unitCost *= 1 + UNIT_COST_RISE;

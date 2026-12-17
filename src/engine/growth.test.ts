@@ -131,8 +131,10 @@ describe('upgrade reveal', () => {
       const d = event.data;
       expect(d.uplift).toBeUndefined();
       const mid = d.upliftEstimate ?? NaN;
-      expect(mid).not.toBe(truth);
-      expect(d.upliftEstimateLow).toBeLessThan(mid);
+      // Both sit at the floor when the upgrade added nothing and the reading came in low.
+      if (truth > 0) expect(mid).not.toBe(truth);
+      expect(d.upliftEstimateLow).toBeLessThanOrEqual(mid);
+      expect(d.upliftEstimateLow).toBeGreaterThanOrEqual(0);
       expect(d.upliftEstimateHigh).toBeGreaterThan(mid);
       if (truth >= (d.upliftEstimateLow ?? 0) && truth <= (d.upliftEstimateHigh ?? 0)) inside++;
       // The price estimate moves by the same reading.
