@@ -110,6 +110,8 @@ function Game({
   const [reveal, setReveal] = useState<LaunchResult | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const toastId = useRef(1);
+  // A skip's notifications wait for its last month's playback, so its summary stays on top.
+  const pendingSkip = useRef<ToastItem[]>([]);
   const product = productById(game.productId);
 
   const deferredGame = useDeferredValue(game);
@@ -144,7 +146,10 @@ function Game({
       const t = researchToast(r, toastId.current++);
       if (t) items.push(t);
     }
-    setToasts((t) => fitToasts([...items, ...t], VISIBLE_TOASTS, () => toastId.current++));
+    const [summary, ...earlier] = pendingSkip.current;
+    pendingSkip.current = [];
+    const ordered = summary ? [summary, ...items, ...earlier] : items;
+    setToasts((t) => fitToasts([...ordered, ...t], VISIBLE_TOASTS, () => toastId.current++));
     if (report.launch) setReveal(report.launch);
     replace(next);
     setPlayback(null);
@@ -189,9 +194,15 @@ function Game({
             update={update}
             onSkipped={(r) => {
               const nextId = () => toastId.current++;
-              setToasts((t) => fitToasts([...skipToasts(r, nextId), ...t], VISIBLE_TOASTS, nextId));
               const last = r.reports.at(-1);
-              if (last) setPlayback({ report: last, next: r.state });
+              if (last) {
+                pendingSkip.current = skipToasts(r, nextId);
+                setPlayback({ report: last, next: r.state });
+              } else {
+                setToasts((t) =>
+                  fitToasts([...skipToasts(r, nextId), ...t], VISIBLE_TOASTS, nextId),
+                );
+              }
             }}
           />
           <button
