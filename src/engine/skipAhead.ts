@@ -1,8 +1,8 @@
 /**
  * Skip to the next decision: end quiet months one after another until something needs the
- * player. It stops at once on any full pop-up, bad news, a launch, low cash, a bill the cash
- * cannot meet, or stock too low to wait another month before reordering; and it never plays
- * the last month for you.
+ * player. It stops at once on any full pop-up, bad news, a demand burst, a launch, low cash,
+ * a bill the cash cannot meet, or stock too low to wait another month before reordering; and
+ * it never plays the last month for you.
  */
 
 import { scheduledBills } from './bills';
@@ -12,10 +12,12 @@ import { gbp } from './format';
 import { blockingEvents, endMonth } from './game';
 import { deferredDecisions } from './popups';
 import { leadTime } from './manufacturing';
-import { isLaunched, type GameState, type MonthReport } from './state';
+import { isLaunched, type EventKind, type GameState, type MonthReport } from './state';
 
 /** Below this much cash, skipping stops: the same level the header shows in orange. */
 export const CASH_WARNING = 10_000;
+/** Good news that asks for action: a burst of demand next month the stock or ads may not meet. */
+const DEMAND_BURSTS: readonly EventKind[] = ['viral', 'blogger'];
 /** Most months one press of the button plays. */
 export const MAX_SKIP = 12;
 
@@ -55,6 +57,8 @@ function stopAfter(report: MonthReport, s: GameState): string | null {
   if (modal) return modal.title;
   const bad = report.events.find((e) => e.tone === 'bad');
   if (bad) return bad.title;
+  const burst = report.events.find((e) => DEMAND_BURSTS.includes(e.kind));
+  if (burst) return burst.title;
   return canSkip(s);
 }
 

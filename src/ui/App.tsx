@@ -16,18 +16,17 @@ import {
   startCrowdfunding,
   STARTING_CASH,
 } from '../engine/game';
-import { range90 } from '../engine/knowledge';
 import { chooseMethod } from '../engine/manufacturing';
 import { mentorTip } from '../engine/mentor';
-import { FACT_LABELS, PRODUCTS, productById } from '../engine/products';
+import { PRODUCTS, productById } from '../engine/products';
 import type { GameState, LaunchResult, MonthReport } from '../engine/state';
 import { CashBreakdown } from './cashBreakdown';
 import { CashChart, SalesChart } from './charts';
-import { gbp, formatFact, months } from './format';
+import { gbp, months } from './format';
 import { DesignModal, SpecSheet } from './design';
 import { MethodModal } from './manufacturing';
 import { CrowdfundModal, EventModal, OrderModal, ResultReveal } from './modals';
-import { Playback, Toasts, type ToastItem } from './overlays';
+import { Playback, Toasts, VISIBLE_TOASTS, type ToastItem } from './overlays';
 import {
   EconomicsPanel,
   FeedPanel,
@@ -41,7 +40,7 @@ import { EndScreen, StartScreen } from './screens';
 import { NextTaxStat, TaxCalendar } from './tax';
 import { AnimatedNumber } from './widgets';
 import { SkipControls } from './autopilot';
-import { skipToasts } from './skipToasts';
+import { eventToast, fitToasts, researchToast, skipToasts } from './skipToasts';
 import type { Update } from './update';
 
 function readSetup(): { seed: number; productId: string } {
@@ -138,28 +137,13 @@ function Game({
     const { report, next } = playback;
     const items: ToastItem[] = [];
     for (const e of report.events) {
-      if (e.tier !== 'modal') {
-        items.push({
-          id: toastId.current++,
-          title: e.title,
-          body: e.body,
-          tone: e.tone,
-          character: e.character,
-        });
-      }
+      if (e.tier !== 'modal') items.push(eventToast(e, toastId.current++));
     }
     for (const r of report.research) {
-      if (r.after === r.before) continue;
-      const [lo, hi] = range90(r.after);
-      items.push({
-        id: toastId.current++,
-        title: `${r.after.source}: results`,
-        body: `${FACT_LABELS[r.fact]}: ${formatFact(r.fact, lo)}–${formatFact(r.fact, hi)}.`,
-        tone: 'good',
-        character: 'dev',
-      });
+      const t = researchToast(r, toastId.current++);
+      if (t) items.push(t);
     }
-    setToasts((t) => [...items, ...t].slice(0, 6));
+    setToasts((t) => fitToasts([...items, ...t], VISIBLE_TOASTS, () => toastId.current++));
     if (report.launch) setReveal(report.launch);
     replace(next);
     setPlayback(null);
@@ -203,7 +187,8 @@ function Game({
             busy={busy}
             update={update}
             onSkipped={(r) => {
-              setToasts((t) => [...skipToasts(r, () => toastId.current++), ...t].slice(0, 6));
+              const nextId = () => toastId.current++;
+              setToasts((t) => fitToasts([...skipToasts(r, nextId), ...t], VISIBLE_TOASTS, nextId));
               const last = r.reports.at(-1);
               if (last) setPlayback({ report: last, next: r.state });
             }}

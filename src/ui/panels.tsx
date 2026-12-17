@@ -504,7 +504,7 @@ export function WarehousePanel({ state }: { state: GameState }) {
 
 export function FeedPanel({ feed }: { feed: readonly FeedItem[] }) {
   return (
-    <section className="card grow-1" aria-label="News">
+    <section id="news" tabIndex={-1} className="card grow-1" aria-label="News">
       <h2>News</h2>
       <ul className="feed">
         {feed.map((f, i) => (

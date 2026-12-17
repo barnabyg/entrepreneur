@@ -303,6 +303,32 @@ describe('skip to the next decision', () => {
     expect(canSkip(auto)).toBeNull();
   });
 
+  it('stops after a demand burst the player may need stock or ads for', () => {
+    const bursts = new Set<EventKind>(['viral', 'blogger']);
+    let stopped = 0;
+    for (let seed = 1; seed <= 30; seed++) {
+      let s = newGame('sprig', seed);
+      while (s.status === 'playing' && s.ops.month < 14) s = endMonth(careful(s)).state;
+      for (let i = 0; i < 6 && s.status === 'playing'; i++) {
+        s = careful(s);
+        if (canSkip(s)) break;
+        const { state, reports, reason } = skipAhead(s);
+        for (const r of reports.slice(0, -1)) {
+          expect(r.events.some((e) => bursts.has(e.kind))).toBe(false);
+        }
+        const last = reports.at(-1)?.events ?? [];
+        const burst = last.find((e) => bursts.has(e.kind));
+        const louder = last.some((e) => e.tier === 'modal' || e.tone === 'bad');
+        if (burst && !louder) {
+          stopped++;
+          expect(reason).toBe(burst.title);
+        }
+        s = state;
+      }
+    }
+    expect(stopped).toBeGreaterThan(0);
+  });
+
   it('stops at once when cash runs low', () => {
     const s = quietShop();
     s.ops.cash = 9_000;
