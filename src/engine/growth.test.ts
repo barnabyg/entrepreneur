@@ -3,6 +3,8 @@ import { setAutoReorder } from './autoReorder';
 import { careful } from './bots';
 import { OVERHEAD_SELLING } from './economics';
 import { blockingEvents, endMonth, newGame, respond } from './game';
+import { recentSales } from './growth';
+import { leadTime } from './manufacturing';
 import { HELPER_MONTHLY_COST } from './helper';
 import { CASH_WARNING, canSkip, skipAhead } from './skipAhead';
 import type { EventKind, GameState } from './state';
@@ -174,6 +176,22 @@ describe('skip to the next decision', () => {
     for (const r of reports.slice(0, -1)) {
       expect(r.events.filter((e) => e.tier === 'modal')).toEqual([]);
     }
+  });
+
+  it('stops while a reorder placed now could still arrive before the stock runs out', () => {
+    const shop = (months: number): GameState => {
+      const s = quietShop();
+      s.ops.orders = [];
+      s.ops.stock = Math.ceil(recentSales(s) * months);
+      return s;
+    };
+    const lead = leadTime(quietShop());
+    // Under lead time + 1 months of cover: the last month to reorder in time.
+    expect(canSkip(shop(lead + 0.5))).toMatch(/reorder/i);
+    expect(canSkip(shop(lead + 1.5))).toBeNull();
+    // A standing order that will place the batch this month makes skipping safe again.
+    const auto = setAutoReorder(shop(lead + 0.5), { qty: 2_500, belowMonths: lead + 1 });
+    expect(canSkip(auto)).toBeNull();
   });
 
   it('stops at once when cash runs low', () => {

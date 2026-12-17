@@ -1,11 +1,12 @@
 /**
  * Skip to the next decision: end quiet months one after another until something needs the
  * player. It stops at once on any full pop-up, bad news, a launch, low cash, a bill the cash
- * cannot meet, or stock about to run out; and it never plays the last month for you.
+ * cannot meet, or stock too low to wait another month before reordering; and it never plays
+ * the last month for you.
  */
 
 import { scheduledBills } from './bills';
-import { monthsOfCover } from './autoReorder';
+import { autoReorderBlock, monthsOfCover } from './autoReorder';
 import { MAX_MONTHS } from './calendar';
 import { gbp } from './format';
 import { blockingEvents, endMonth } from './game';
@@ -31,8 +32,10 @@ export function canSkip(s: GameState): string | null {
     .reduce((sum, b) => sum + b.amount, 0);
   if (dueSoon > s.ops.cash) return `${gbp(dueSoon)} of bills are due within two months`;
   if (s.ops.stock === 0 && s.ops.orders.length === 0) return 'You are out of stock';
-  if (monthsOfCover(s) < leadTime(s)) {
-    return 'Stock runs out before a new batch could arrive: reorder first';
+  // The last month a batch ordered now still lands in time (the auto-reorder default), unless
+  // the standing order will place it this month.
+  if (monthsOfCover(s) < leadTime(s) + 1 && autoReorderBlock(s) !== null) {
+    return 'Reorder now: next month a new batch may arrive after the stock runs out';
   }
   return null;
 }
