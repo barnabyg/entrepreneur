@@ -130,7 +130,7 @@ Turning down an investor or the bank is a real choice, but when the company then
 - Events come from a weighted deck, partly shared, partly level-specific: supplier price rises, defects, retailer interest, a competitor's move, press coverage, an employee's raise request.
 - Many events present a choice with a trade-off (time, cash or risk).
 - See section 9.2 for how events are presented.
-- **No identical repeats.** Recurring dice events (press, rival price cuts, defects, delays, warehouse damage) have a cooldown of several months and come back in different words each time (a different rival, a different cut, a podcast instead of a blog). One-off events, such as the supplier price rise, happen once. Defects and warehouse damage have short cooldowns on purpose: a fault you live with, or a warehouse full of stock, keeps costing you.
+- **No identical repeats.** Recurring dice events (press, rival price cuts, defects, delays, warehouse damage) have a cooldown of several months and come back in different words each time (a different rival, a different cut, a podcast instead of a blog). Rival cuts of 10%, 15% and 20% come in an order drawn once a run, so the harshest is not always the last. One-off events, such as the supplier price rise, happen once. Defects and warehouse damage have short cooldowns on purpose: a fault you live with, or a warehouse full of stock, keeps costing you.
 
 ### 6.7 Mentor
 

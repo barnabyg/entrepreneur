@@ -3,7 +3,7 @@
 import { moveCash } from './cashflow';
 import { gbp, num, pct } from './format';
 import { productById } from './products';
-import { weightedPick, type Rng } from './rng';
+import { stream, weightedPick, type Rng } from './rng';
 import {
   addFeed,
   isLaunched,
@@ -44,6 +44,20 @@ export function timesSeen(s: GameState, kind: EventKind): number {
 /** The next telling of a recurring event: each comes back in different words. */
 export function variant<T>(s: GameState, kind: EventKind, tellings: readonly [T, ...T[]]): T {
   return tellings[timesSeen(s, kind) % tellings.length] ?? tellings[0];
+}
+
+/**
+ * Like `variant`, but the order of the tellings is drawn once a run from the event's own
+ * stream: each still comes back in different words, and no telling is always the third.
+ */
+export function shuffledVariant<T>(
+  s: GameState,
+  kind: EventKind,
+  tellings: readonly [T, ...T[]],
+): T {
+  const rng = stream(s.seed, 'event', kind, 'tellings');
+  const order = tellings.map((t) => ({ t, key: rng() })).sort((a, b) => a.key - b.key);
+  return order[timesSeen(s, kind) % order.length]?.t ?? tellings[0];
 }
 
 /** Whether a dice event is still cooling down from its last appearance. */
@@ -167,7 +181,8 @@ const DECK: EventDef[] = [
     cooldown: 8,
     weight: (s) => (selling(s) ? 2 : 0),
     create: (s) => {
-      const telling = variant(s, 'competitorCut', [
+      // The cut differs by telling, so the order is drawn: the harshest is not always last.
+      const telling = shuffledVariant(s, 'competitorCut', [
         {
           cut: 0.15,
           title: 'A rival just undercut you',

@@ -41,4 +41,13 @@ describe('event variety', () => {
       expect(new Set(cuts.map((e) => e.body)).size).toBe(cuts.length);
     }
   });
+
+  it('draws the order of the undercut tellings at random, so the harshest is not always last', () => {
+    const firsts = new Set<number>();
+    for (let seed = 1; seed <= 40; seed++) {
+      const cuts = eventsOfRun(careful, 'sprig', seed).filter((e) => e.kind === 'competitorCut');
+      if (cuts[0]) firsts.add(cuts[0].data.appeal ?? 0);
+    }
+    expect(firsts.size).toBeGreaterThan(1);
+  });
 });
