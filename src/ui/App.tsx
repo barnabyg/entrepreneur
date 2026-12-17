@@ -19,6 +19,7 @@ import {
 import { chooseMethod } from '../engine/manufacturing';
 import { mentorTip } from '../engine/mentor';
 import { PRODUCTS, productById } from '../engine/products';
+import { CASH_WARNING } from '../engine/skipAhead';
 import type { GameState, LaunchResult, MonthReport } from '../engine/state';
 import { CashBreakdown } from './cashBreakdown';
 import { CashChart, SalesChart } from './charts';
@@ -166,7 +167,7 @@ function Game({
         </div>
         <div className="stat">
           <span className="stat-label">Cash</span>
-          <span className={`stat-value ${game.ops.cash < 10_000 ? 'warn' : ''}`}>
+          <span className={`stat-value ${game.ops.cash < CASH_WARNING ? 'warn' : ''}`}>
             <AnimatedNumber value={game.ops.cash} format={gbpFormat} />
           </span>
         </div>
