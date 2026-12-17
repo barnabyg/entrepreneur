@@ -3,6 +3,7 @@
 import { fundingTip } from './funding';
 import { runway } from './game';
 import { leadTime, manufacturingTip } from './manufacturing';
+import { taxTip } from './tax';
 import { isLaunched, type GameState } from './state';
 
 export function mentorTip(s: GameState): string {
@@ -12,6 +13,8 @@ export function mentorTip(s: GameState): string {
   if (isLaunched(s) && runway(s) < 3) {
     return 'Under three months of runway. Cut spending or raise money now: investors can smell desperation.';
   }
+  const tax = taxTip(s);
+  if (tax) return tax;
   const early = fundingTip(s);
   if (early) return early;
   if (s.prototype.status === 'none') {

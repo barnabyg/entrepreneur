@@ -1,6 +1,7 @@
 /** Scripted players used to test game balance: good process should beat bad process
  * most of the time, without guaranteeing it. */
 
+import { approvalChance, buildBusinessCase, GRANT_APPETITE } from './businessCase';
 import { chooseMaterial, materialOutlook } from './design';
 import { unitCostFor } from './economics';
 import { forecastSellingMonth } from './forecast';
@@ -26,9 +27,11 @@ import {
   refinePrototype,
   toolingDue,
 } from './manufacturing';
+import { applyGrant } from './grant';
 import { productById } from './products';
 import { percentile } from './rng';
 import type { GameState } from './state';
+import { nextTaxBill } from './tax';
 
 export type Strategy = (s: GameState) => GameState;
 
@@ -41,9 +44,9 @@ function nearestSize(sizes: readonly number[], units: number): number {
 /** Make about `units` the cheapest way the cash allows, judged on estimates. Pays for
  * tooling when it beats the alternatives and there is cash to spare, and meanwhile orders from
  * whichever maker can deliver now. */
-function makeAbout(input: GameState, units: number): GameState {
+function makeAbout(input: GameState, units: number, keep = 0): GameState {
   let s = input;
-  const reserve = 5_000;
+  const reserve = Math.max(5_000, keep);
   const options = productById(s.productId).methods.flatMap((m) => {
     const qty = nearestSize(m.sizes, units);
     if (qty > units * 2) return []; // Never order far more than you can sell.
@@ -115,6 +118,8 @@ export const careful: Strategy = (input) => {
   if (s.prototype.status === 'done') s = buyResearch(s, 'testAds');
   // Test again before tooling up when too many units look likely to break.
   if (s.knowledge.defect.median > 0.05 && s.ops.cash > 15_000) s = refinePrototype(s);
+  // Apply for the grant once the business case is strong enough to stand a good chance.
+  if (approvalChance(buildBusinessCase(s), GRANT_APPETITE) >= 0.5) s = applyGrant(s);
   const k = s.knowledge;
   s = setPrice(s, Math.round(k.wtp.median * 0.92));
   const margin = s.ops.price - k.unitCost.median - s.ops.shippingPerUnit;
@@ -132,7 +137,9 @@ export const careful: Strategy = (input) => {
     s = makeAbout(s, percentile(fc.samples, 0.5) * 2.5);
   } else if (s.stats.launchMonth !== null && s.ops.orders.length === 0) {
     const lastSold = s.history[s.history.length - 1]?.unitsSold ?? 0;
-    if (s.ops.stock < lastSold * 2.5) s = makeAbout(s, lastSold * 3);
+    // Keep the next tax bill in the bank: a reorder must not eat the tax money.
+    const taxReserve = Math.max(0, nextTaxBill(s)?.amount ?? 0);
+    if (s.ops.stock < lastSold * 2.5) s = makeAbout(s, lastSold * 3, taxReserve);
   }
   return s;
 };

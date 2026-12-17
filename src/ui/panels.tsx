@@ -16,6 +16,7 @@ import type { FeedItem, GameState, ResearchKind } from '../engine/state';
 import { DesignStage } from './design';
 import { ManufacturingStage } from './manufacturing';
 import { eur, formatFact, num } from './format';
+import { PendingApplications } from './businessCase';
 import { FundingStage } from './funding';
 import { Avatar, ProductArt } from './widgets';
 
@@ -177,7 +178,10 @@ export function Pipeline({
           >
             <span className="dot">{done[id] ? '✓' : i + 1}</span>
             <div className="step-body">
-              <span className="step-title">{stages[id].title}</span>
+              <span className="step-title">
+                {stages[id].title}
+                {id === 'funding' && <PendingApplications state={state} />}
+              </span>
               {stages[id].body()}
             </div>
           </li>

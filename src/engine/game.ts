@@ -10,6 +10,7 @@ import { leadTime, manufacturingBlock, orderSizes } from './manufacturing';
 import { productById, type FactId } from './products';
 import { normal, normalCdf, stream } from './rng';
 import { resolveStatus } from './status';
+import { initialTax } from './tax';
 import { monthSteps, systemEvents, type MonthContext } from './systems';
 import {
   addFeed,
@@ -118,6 +119,7 @@ export function newGame(productId: string, seed: number): GameState {
     crowdfunding: { status: 'none', goalUnits: 0, pledgedUnits: 0, success: false },
     offersMade: [],
     funding: initialFunding(),
+    tax: initialTax(),
     stats: {
       firstOrder: null,
       unitsOrdered: 0,

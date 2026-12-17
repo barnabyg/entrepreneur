@@ -10,6 +10,8 @@ import type { CoreResult } from './economics';
 import type { EventDef } from './events';
 import { RIVAL_LAUNCH, stepRival } from './funding';
 import { CUSTOMS_HOLD, stepCustoms, stepManufacturing, TOOLING_READY } from './manufacturing';
+import { GRANT_APPROVED, GRANT_REJECTED, stepGrant } from './grant';
+import { stepTax } from './tax';
 import type { GameEvent, GameState, ResearchResult } from './state';
 
 /** What a monthly step can see and add to. Push to `events`/`research` to report them. */
@@ -36,12 +38,12 @@ export type MonthPhase = 'afterSales' | 'afterBuilds' | 'afterEvents';
 export function monthSteps(): Record<MonthPhase, MonthStep[]> {
   return {
     afterSales: [],
-    afterBuilds: [stepManufacturing],
-    afterEvents: [stepRival, stepCustoms],
+    afterBuilds: [stepManufacturing, stepGrant],
+    afterEvents: [stepTax, stepRival, stepCustoms],
   };
 }
 
 /** Event definitions owned by other modules, so `respond` can resolve their choices. */
 export function systemEvents(): EventDef[] {
-  return [RIVAL_LAUNCH, TOOLING_READY, CUSTOMS_HOLD];
+  return [RIVAL_LAUNCH, TOOLING_READY, CUSTOMS_HOLD, GRANT_APPROVED, GRANT_REJECTED];
 }

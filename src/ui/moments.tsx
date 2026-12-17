@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import type { GameEvent } from '../engine/state';
 import { ToolingReveal } from './manufacturing';
+import { GrantReveal } from './businessCase';
+import { TaxBillDetail } from './tax';
 
 /**
  * Extra content for a full pop-up, shown under the event's body in `EventModal`: a chart,
@@ -11,6 +13,12 @@ export function MomentDetail({ event }: { event: GameEvent }): ReactNode {
   switch (event.kind) {
     case 'toolingReady':
       return <ToolingReveal event={event} />;
+    case 'grantApproved':
+    case 'grantRejected':
+      return <GrantReveal event={event} />;
+    case 'taxDue':
+    case 'taxPlan':
+      return <TaxBillDetail event={event} />;
     default:
       return null;
   }

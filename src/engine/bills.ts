@@ -1,6 +1,7 @@
 /** Known future outflows: the bills the player can already see coming. */
 
 import type { GameState } from './state';
+import { taxCalendar } from './tax';
 
 export type BillKind = 'stock' | 'loan' | 'tax' | 'vat';
 
@@ -45,6 +46,17 @@ export function scheduledBills(state: GameState): ScheduledBill[] {
         simulated: true,
       });
     }
+  }
+  for (const entry of taxCalendar(state)) {
+    if (entry.amount <= 0 || entry.month < ops.month) continue;
+    bills.push({
+      month: entry.month,
+      amount: entry.amount,
+      kind: 'tax',
+      label: entry.estimated ? `${entry.label} (estimate)` : entry.label,
+      estimated: entry.estimated,
+      simulated: false,
+    });
   }
   return bills.sort((a, b) => a.month - b.month);
 }

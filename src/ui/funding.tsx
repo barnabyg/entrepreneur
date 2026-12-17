@@ -7,6 +7,7 @@ import {
   quitDayJob,
 } from '../engine/funding';
 import type { GameState } from '../engine/state';
+import { GrantRoute } from './businessCase';
 import { eur } from './format';
 
 /** The Funding stage on the roadmap: the early routes side by side, with their catch. */
@@ -78,6 +79,7 @@ export function FundingStage({
           </>
         )}
       </div>
+      <GrantRoute state={state} update={update} />
       <span className="hint">Investors and crowdfunding need a finished prototype.</span>
     </div>
   );
