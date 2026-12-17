@@ -169,13 +169,16 @@ export function taxCalendar(s: GameState): CalendarEntry[] {
     }
   }
   const year = yearOf(s.ops.month);
-  if (profitTaxDue(year) <= MAX_MONTHS && !s.tax.bills.some((b) => b.id === `profit-${year}`)) {
+  const estimate = assessYear(projectedProfit(s, year), s.tax).amount;
+  // No pin while no tax is expected: a "~€0" bill only adds noise.
+  const open = !s.tax.bills.some((b) => b.id === `profit-${year}`);
+  if (profitTaxDue(year) <= MAX_MONTHS && open && estimate > 0) {
     entries.push({
       id: `estimate-${year}`,
       kind: 'profit',
       label: `Year ${year} profit tax`,
       month: profitTaxDue(year),
-      amount: assessYear(projectedProfit(s, year), s.tax).amount,
+      amount: estimate,
       estimated: true,
       accrued: false,
       status: 'due',

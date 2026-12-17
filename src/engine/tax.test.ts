@@ -112,6 +112,12 @@ describe('profit tax', () => {
     );
   });
 
+  it('pins no estimate on the calendar while no tax is expected', () => {
+    const s = newGame('sprig', 1);
+    expect(taxCalendar(s).filter((e) => e.estimated && e.amount <= 0)).toEqual([]);
+    expect(taxCalendar(advance(s, 5).state)).toEqual([]);
+  });
+
   it('shows an estimate that firms up, and its cliff in the scheduled bills', () => {
     const a = advance(selling(5), 4).state;
     const b = advance(a, 4).state;
