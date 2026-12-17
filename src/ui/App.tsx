@@ -22,7 +22,7 @@ import { mentorTip } from '../engine/mentor';
 import { FACT_LABELS, PRODUCTS, productById } from '../engine/products';
 import type { GameState, LaunchResult, MonthReport } from '../engine/state';
 import { CashChart, SalesChart } from './charts';
-import { eur, formatFact, months } from './format';
+import { gbp, formatFact, months } from './format';
 import { DesignModal, SpecSheet } from './design';
 import { MethodModal } from './manufacturing';
 import { CrowdfundModal, EventModal, OrderModal, ResultReveal } from './modals';
@@ -87,7 +87,7 @@ export function App() {
   );
 }
 
-const eurFormat = (n: number) => eur(n);
+const gbpFormat = (n: number) => gbp(n);
 
 function Game({
   game,
@@ -180,7 +180,7 @@ function Game({
         <div className="stat">
           <span className="stat-label">Cash</span>
           <span className={`stat-value ${game.ops.cash < 10_000 ? 'warn' : ''}`}>
-            <AnimatedNumber value={game.ops.cash} format={eurFormat} />
+            <AnimatedNumber value={game.ops.cash} format={gbpFormat} />
           </span>
         </div>
         <div className="stat">

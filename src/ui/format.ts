@@ -3,15 +3,15 @@ import type { FactId } from '../engine/products';
 
 import { num } from '../engine/format';
 
-export { capitalise, eur, num, pct } from '../engine/format';
+export { capitalise, gbp, num, pct } from '../engine/format';
 
-export const eurK = (n: number): string => {
+export const gbpK = (n: number): string => {
   const abs = Math.abs(n);
   const sign = n < 0 ? '−' : '';
-  if (abs >= 1_000_000) return `${sign}€${(abs / 1_000_000).toFixed(1)}m`;
-  if (abs >= 10_000) return `${sign}€${Math.round(abs / 1000)}k`;
-  if (abs >= 1_000) return `${sign}€${(abs / 1000).toFixed(1)}k`;
-  return `${sign}€${Math.round(abs)}`;
+  if (abs >= 1_000_000) return `${sign}£${(abs / 1_000_000).toFixed(1)}m`;
+  if (abs >= 10_000) return `${sign}£${Math.round(abs / 1000)}k`;
+  if (abs >= 1_000) return `${sign}£${(abs / 1000).toFixed(1)}k`;
+  return `${sign}£${Math.round(abs)}`;
 };
 
 export function ordinal(n: number): string {
@@ -55,9 +55,9 @@ export function formatFact(fact: FactId, v: number): string {
     case 'defect':
       return `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%`;
     case 'unitCost':
-      return `€${v.toFixed(2)}`;
+      return `£${v.toFixed(2)}`;
     default:
-      return `€${Math.round(v)}`;
+      return `£${Math.round(v)}`;
   }
 }
 

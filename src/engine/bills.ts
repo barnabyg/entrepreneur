@@ -8,7 +8,7 @@ export type BillKind = 'stock' | 'loan' | 'tax' | 'vat';
 export interface ScheduledBill {
   /** Month in which the bill is paid. */
   month: number;
-  /** Euros going out (positive). */
+  /** Pounds going out (positive). */
   amount: number;
   kind: BillKind;
   label: string;

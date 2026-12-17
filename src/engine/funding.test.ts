@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { scheduledBills } from './bills';
 import { chooseMaterial } from './design';
 import { forecastCash, outOfCashMonth } from './forecast';
-import { eur } from './format';
+import { gbp } from './format';
 import { chooseMethod, orderSizes } from './manufacturing';
 import { PRODUCTS } from './products';
 import { OVERHEAD_PRE_LAUNCH } from './economics';
@@ -28,7 +28,7 @@ function advance(s: GameState, months: number): GameState {
 }
 
 describe('starting cash and the day job', () => {
-  it('starts with €15,000 of savings', () => {
+  it('starts with £15,000 of savings', () => {
     expect(newGame('sprig', 1).ops.cash).toBe(15_000);
   });
 
@@ -86,7 +86,7 @@ describe('cash pressure at the start', () => {
     expect(tip).toMatch(/won't get you to a factory order/);
     const upfront = fundingNeed(s);
     expect(upfront.units).toBe(100);
-    expect(tip).toContain(eur(upfront.upFront));
+    expect(tip).toContain(gbp(upfront.upFront));
   });
 });
 
@@ -161,7 +161,7 @@ describe('rival launch', () => {
 });
 
 describe('friends and family', () => {
-  it('adds €10,000–20,000 of cash for a small stake', () => {
+  it('adds £10,000–20,000 of cash for a small stake', () => {
     const s = newGame('snug', 11);
     const after = askFamily(s);
     const added = after.ops.cash - s.ops.cash;

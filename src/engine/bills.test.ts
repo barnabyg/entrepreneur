@@ -13,7 +13,7 @@ function advance(s: GameState, months: number): GameState {
   return state;
 }
 
-/** A full-time founder at month 5 with a finished prototype, a mould and €60,000, ready to order. */
+/** A full-time founder at month 5 with a finished prototype, a mould and £60,000, ready to order. */
 function readyToOrder(seed: number): GameState {
   const start = chooseMethod(
     chooseMaterial(quitDayJob(newGame('sprig', seed)), 'glass'),

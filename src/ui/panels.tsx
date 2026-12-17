@@ -18,7 +18,7 @@ import { FACT_LABELS, productById, type FactId } from '../engine/products';
 import type { FeedItem, GameState, ResearchKind } from '../engine/state';
 import { DesignStage } from './design';
 import { ManufacturingStage } from './manufacturing';
-import { eur, formatFact, num } from './format';
+import { gbp, formatFact, num } from './format';
 import { PendingApplications } from './businessCase';
 import { FundingStage } from './funding';
 import { VAT_COLOUR } from './vat';
@@ -80,7 +80,7 @@ export function Pipeline({
               update(buildPrototype);
             }}
           >
-            Build prototype · {eur(PROTOTYPE_COST)} · {stageMonths(state, PROTOTYPE_MONTHS)} months
+            Build prototype · {gbp(PROTOTYPE_COST)} · {stageMonths(state, PROTOTYPE_MONTHS)} months
           </button>
         );
       },
@@ -262,7 +262,7 @@ function FactBar({
                 onResearch(research.kind);
               }}
             >
-              {def.label} · {eur(def.cost)} ·{' '}
+              {def.label} · {gbp(def.cost)} ·{' '}
               {research.months === 1 ? '1 month' : `${research.months} months`}
             </button>
           )
@@ -359,18 +359,18 @@ export function EconomicsPanel({
             <button
               type="button"
               className="btn"
-              aria-label="Lower price by €1"
+              aria-label="Lower price by £1"
               onClick={() => {
                 onPrice(ops.price - 1);
               }}
             >
               −
             </button>
-            <span className="big-number">€{ops.price}</span>
+            <span className="big-number">£{ops.price}</span>
             <button
               type="button"
               className="btn"
-              aria-label="Raise price by €1"
+              aria-label="Raise price by £1"
               onClick={() => {
                 onPrice(ops.price + 1);
               }}
@@ -384,7 +384,7 @@ export function EconomicsPanel({
             Ad budget per month
           </label>
           <span className="big-number" style={{ textAlign: 'left' }}>
-            {eur(ops.adBudget)}
+            {gbp(ops.adBudget)}
           </span>
           <input
             id="ad-budget"
@@ -400,28 +400,28 @@ export function EconomicsPanel({
         </div>
       </div>
       <span className="hint">
-        Where {eur(ops.price)} goes, per unit sold online (your estimates)
+        Where {gbp(ops.price)} goes, per unit sold online (your estimates)
       </span>
       <div className="split-bar" aria-hidden="true">
         {parts.map((p) => (
           <div key={p.label} style={{ width: `${(p.value / total) * 100}%`, background: p.colour }}>
-            {p.value / total > 0.09 ? eur(p.value) : ''}
+            {p.value / total > 0.09 ? gbp(p.value) : ''}
           </div>
         ))}
         {profit > 0 && (
           <div style={{ width: `${(profit / total) * 100}%`, background: '#0F766E' }}>
-            {profit / total > 0.09 ? eur(profit) : ''}
+            {profit / total > 0.09 ? gbp(profit) : ''}
           </div>
         )}
       </div>
       <div className="legend">
         {parts.map((p) => (
           <span key={p.label} style={{ ['--c' as string]: p.colour }}>
-            {p.label} {eur(p.value)}
+            {p.label} {gbp(p.value)}
           </span>
         ))}
         <span style={{ ['--c' as string]: profit > 0 ? '#0F766E' : '#B91C1C' }}>
-          {profit > 0 ? `Profit ${eur(profit)}` : `Loss ${eur(-profit)}`}
+          {profit > 0 ? `Profit ${gbp(profit)}` : `Loss ${gbp(-profit)}`}
         </span>
       </div>
       <span className="hint">
@@ -458,7 +458,7 @@ export function WarehousePanel({ state }: { state: GameState }) {
       <div className="row" style={{ gap: 18, fontSize: 14 }}>
         <span>
           <strong>{num(ops.stock)}</strong> in stock
-          {ops.stock > 0 ? ` (${eur(ops.stock * avg)} of cash)` : ''}
+          {ops.stock > 0 ? ` (${gbp(ops.stock * avg)} of cash)` : ''}
         </span>
         {ops.owedUnits > 0 && (
           <span style={{ color: '#6D28D9' }}>
@@ -483,7 +483,7 @@ export function WarehousePanel({ state }: { state: GameState }) {
           </svg>
           <span>
             {num(o.qty)} units arriving month {o.arrivesMonth}. Balance due then:{' '}
-            <strong>{eur(o.balanceDue)}</strong>
+            <strong>{gbp(o.balanceDue)}</strong>
           </span>
         </div>
       ))}
@@ -492,12 +492,12 @@ export function WarehousePanel({ state }: { state: GameState }) {
       )}
       {owedTotal > 0 && (
         <span className="hint">
-          Retailers owe you <strong>{eur(owedTotal)}</strong>, paid 60 days after delivery.
+          Retailers owe you <strong>{gbp(owedTotal)}</strong>, paid 60 days after delivery.
         </span>
       )}
       {ops.loans.map((l) => (
         <span key={l.name} className="hint">
-          {l.name} loan: {eur(l.monthlyPayment)} a month, {l.monthsLeft} months left.
+          {l.name} loan: {gbp(l.monthlyPayment)} a month, {l.monthsLeft} months left.
         </span>
       ))}
     </section>

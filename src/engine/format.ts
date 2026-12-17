@@ -1,8 +1,8 @@
 /** Plain-text formatting shared by engine copy (feed, events, lessons) and the UI. */
 
-/** Euros, rounded: `€12,345`, `−€500`. */
-export const eur = (n: number): string =>
-  `${n < 0 ? '−' : ''}€${Math.round(Math.abs(n)).toLocaleString('en-GB')}`;
+/** Pounds, rounded: `£12,345`, `−£500`. */
+export const gbp = (n: number): string =>
+  `${n < 0 ? '−' : ''}£${Math.round(Math.abs(n)).toLocaleString('en-GB')}`;
 
 /** A rounded number with thousands separators: `12,345`. */
 export const num = (n: number): string => Math.round(n).toLocaleString('en-GB');

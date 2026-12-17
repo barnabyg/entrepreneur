@@ -410,7 +410,7 @@ export function endMonth(state: GameState): { state: GameState; report: MonthRep
       s.ops.owedUnits += pledged;
       addFeed(
         s,
-        `Crowdfunding hit its goal: ${pledged} backers paid €${Math.round(raised).toLocaleString('en-GB')}.`,
+        `Crowdfunding hit its goal: ${pledged} backers paid £${Math.round(raised).toLocaleString('en-GB')}.`,
         'good',
       );
     } else {

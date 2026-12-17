@@ -7,7 +7,7 @@ import type { GameState } from '../engine/state';
 import { CashChart } from './charts';
 import { DesignTruthCard } from './designTruth';
 import { ScoreReveal } from './score';
-import { eur, formatFact, num, ordinal } from './format';
+import { gbp, formatFact, num, ordinal } from './format';
 import { ProductArt } from './widgets';
 
 export function StartScreen({
@@ -35,7 +35,7 @@ export function StartScreen({
           </span>
           <h1>Start a company. Try not to run out of money.</h1>
           <p>
-            You have {eur(STARTING_CASH)} of savings, a day job and an idea. The savings won't cover
+            You have {gbp(STARTING_CASH)} of savings, a day job and an idea. The savings won't cover
             a factory order, so you'll need to fund it. Research, build, order, launch. The market
             is real but hidden, and luck matters. To win, reach the end of month {MAX_MONTHS} with
             cash in the bank and your year 2 profit tax paid. Your score is your share of what the
@@ -87,7 +87,7 @@ export function StartScreen({
                 <h3 style={{ fontSize: 22 }}>{p.name}</h3>
                 <p>{p.tagline}</p>
                 <p>
-                  Your hunch: people pay about €{p.priors.wtp.median}, and it costs about €
+                  Your hunch: people pay about £{p.priors.wtp.median}, and it costs about £
                   {p.priors.unitCost.median} to make.
                 </p>
               </motion.button>
@@ -176,11 +176,11 @@ export function EndScreen({
           </div>
           <div className="tile">
             <span>Revenue</span>
-            <span>{eur(state.stats.revenue)}</span>
+            <span>{gbp(state.stats.revenue)}</span>
           </div>
           <div className="tile">
             <span>Cash at the end</span>
-            <span>{eur(state.ops.cash)}</span>
+            <span>{gbp(state.ops.cash)}</span>
           </div>
           {!won && (
             <div className="tile">

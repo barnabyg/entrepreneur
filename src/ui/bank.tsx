@@ -12,7 +12,7 @@ import {
 import { BANK_APPETITE } from '../engine/businessCase';
 import type { GameEvent, GameState } from '../engine/state';
 import { BusinessCaseModal, GrantReveal, type Funder } from './businessCase';
-import { eur } from './format';
+import { gbp } from './format';
 import type { Update } from './update';
 import { RouteHead } from './widgets';
 
@@ -37,13 +37,13 @@ export function BankRoute({ state, update }: { state: GameState; update: Update 
       <RouteHead
         who="bank"
         title="Bank start-up loan"
-        amount={eur(BANK_AMOUNT)}
+        amount={gbp(BANK_AMOUNT)}
         time="Decision at the end of the month"
       />
       {loan ? (
         <span className="route-catch">
-          {eur(loan.monthlyPayment)} a month, {loan.monthsLeft} months left. Personally guaranteed:
-          if the company fails, you still owe {eur(loan.balance)}.
+          {gbp(loan.monthlyPayment)} a month, {loan.monthsLeft} months left. Personally guaranteed:
+          if the company fails, you still owe {gbp(loan.balance)}.
         </span>
       ) : pending ? (
         <span className="route-catch">
@@ -56,7 +56,7 @@ export function BankRoute({ state, update }: { state: GameState; update: Update 
           <span className="route-catch">
             {rejected
               ? `Turned down in month ${rejected.decideMonth}. Firm up your estimates and reapply.`
-              : `Keep every share, but repay ${eur(bankPayment())} a month for ${BANK_TERM_MONTHS / 12} years and guarantee it personally. Decided within the month.`}
+              : `Keep every share, but repay ${gbp(bankPayment())} a month for ${BANK_TERM_MONTHS / 12} years and guarantee it personally. Decided within the month.`}
           </span>
           <button
             type="button"
@@ -121,10 +121,10 @@ function LoanTerms({ event }: { event: GameEvent }) {
     <div className="loan-terms">
       <div className="loan-figures">
         <span>
-          <strong>{eur(payment)}</strong> a month
+          <strong>{gbp(payment)}</strong> a month
         </span>
         <span>
-          <strong>{eur(payment * months)}</strong> repaid in all
+          <strong>{gbp(payment * months)}</strong> repaid in all
         </span>
         <span>
           <strong>{(rate * 100).toFixed(1)}%</strong> over {months / 12} years
@@ -134,7 +134,7 @@ function LoanTerms({ event }: { event: GameEvent }) {
         className="loan-chart"
         viewBox={`0 0 ${W} ${H + 16}`}
         role="img"
-        aria-label={`Debt falls from ${eur(amount)} to zero over ${months} months`}
+        aria-label={`Debt falls from ${gbp(amount)} to zero over ${months} months`}
       >
         <motion.path
           d={area}
@@ -158,7 +158,7 @@ function LoanTerms({ event }: { event: GameEvent }) {
           </text>
         ))}
         <text x={W - 6} y="14" textAnchor="end" className="loan-label">
-          Debt: {eur(amount)}, falling to €0
+          Debt: {gbp(amount)}, falling to £0
         </text>
       </svg>
       <div className="guarantee" role="note">

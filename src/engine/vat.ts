@@ -6,7 +6,7 @@
  * bills say (`VAT_COPY`); the tax module's calendar, warnings, payment and plan do the rest.
  */
 
-import { eur } from './format';
+import { gbp } from './format';
 import { YEAR_MONTHS } from './calendar';
 import { raiseEvent, type EventDef } from './events';
 import { stream } from './rng';
@@ -68,19 +68,19 @@ export const VAT_REGISTERED: EventDef = {
     const raised = Math.round(price * (1 + VAT_RATE));
     return {
       title: 'You must register for VAT',
-      body: `Your sales over the last year reached ${eur(annualSales(s))}, past the ${eur(VAT_THRESHOLD)} threshold. From this month ${Math.round(VAT_RATE * 100)}% VAT is included in every price: of each ${eur(price)} sale, ${eur(vatInPrice(price))} is ours. Raise your price to ${eur(raised)} and keep what you earn per sale but sell fewer, or keep the price and absorb a sixth of your revenue. We collect it every quarter.`,
+      body: `Your sales over the last year reached ${gbp(annualSales(s))}, past the ${gbp(VAT_THRESHOLD)} threshold. From this month ${Math.round(VAT_RATE * 100)}% VAT is included in every price: of each ${gbp(price)} sale, ${gbp(vatInPrice(price))} is ours. Raise your price to ${gbp(raised)} and keep what you earn per sale but sell fewer, or keep the price and absorb a sixth of your revenue. We collect it every quarter.`,
       character: 'tax',
       tone: 'neutral',
       tier: 'modal',
       choices: [
         {
           id: 'raise',
-          label: `Raise the price to ${eur(raised)}`,
+          label: `Raise the price to ${gbp(raised)}`,
           detail: 'Same money per sale, fewer customers.',
         },
         {
           id: 'absorb',
-          label: `Keep ${eur(price)} and absorb it`,
+          label: `Keep ${gbp(price)} and absorb it`,
           detail: 'Same customers, a sixth less money per sale.',
         },
       ],
@@ -92,10 +92,10 @@ export const VAT_REGISTERED: EventDef = {
     if (choice === 'raise') {
       s.ops.price = Math.round(s.ops.price * (1 + VAT_RATE));
       s.tax.vat.choice = 'raise';
-      addFeed(s, `Price raised to ${eur(s.ops.price)} to cover VAT.`);
+      addFeed(s, `Price raised to ${gbp(s.ops.price)} to cover VAT.`);
     } else {
       s.tax.vat.choice = 'absorb';
-      addFeed(s, `Price kept at ${eur(s.ops.price)}: a sixth of each sale now goes on VAT.`);
+      addFeed(s, `Price kept at ${gbp(s.ops.price)}: a sixth of each sale now goes on VAT.`);
     }
   },
 };
@@ -104,30 +104,30 @@ export const VAT_REGISTERED: EventDef = {
 export const VAT_COPY: BillCopy<VatBill> = {
   // Raised for the quarter just starting, from an estimate (see `stepVat`).
   warning: (bill) => ({
-    title: `${bill.label}: about ${eur(bill.amount)} due in month ${bill.dueMonth}`,
+    title: `${bill.label}: about ${gbp(bill.amount)} due in month ${bill.dueMonth}`,
     body: 'Three months to go. An estimate from your recent sales: it firms up as the quarter goes on. That money is already the tax office’s.',
   }),
   due: (bill, s, short) => ({
-    title: `${bill.label}: ${eur(bill.amount)} due next month`,
+    title: `${bill.label}: ${gbp(bill.amount)} due next month`,
     body:
       `The VAT your customers paid in months ${bill.firstMonth}–${bill.lastMonth} is due in month ${bill.dueMonth}. It was never your money.` +
-      (short ? ` You have ${eur(s.ops.cash)}. That is not enough.` : ''),
+      (short ? ` You have ${gbp(s.ops.cash)}. That is not enough.` : ''),
   }),
   paid: (bill) => ({
-    title: `VAT paid: ${eur(bill.amount)}`,
+    title: `VAT paid: ${gbp(bill.amount)}`,
     body: `${bill.label} is settled with the tax office.`,
   }),
   // Quarterly VAT is routine: a notification, not a moment.
   celebrate: () => false,
   data: (bill) => ({ sales: bill.sales, vatFrom: bill.firstMonth, vatTo: bill.lastMonth }),
   failedLesson: (bill) => ({
-    big: eur(bill.amount),
+    big: gbp(bill.amount),
     title: 'VAT bill you could not pay',
-    body: `Your customers paid ${eur(bill.amount)} of VAT in months ${bill.firstMonth}–${bill.lastMonth}. It sat in your bank account, and you spent it.`,
+    body: `Your customers paid ${gbp(bill.amount)} of VAT in months ${bill.firstMonth}–${bill.lastMonth}. It sat in your bank account, and you spent it.`,
     lesson: 'VAT is never your money. A sixth of every sale belongs to the tax office.',
     severity: 50_000 + bill.amount,
   }),
-  headline: (bill) => `The tax office wound you up over a ${eur(bill.amount)} ${bill.label} bill.`,
+  headline: (bill) => `The tax office wound you up over a ${gbp(bill.amount)} ${bill.label} bill.`,
 };
 
 /** Close a quarter's VAT into a bill due next month, and tell the player. */

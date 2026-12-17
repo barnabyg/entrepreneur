@@ -4,7 +4,7 @@
  * accepting adds a loan whose repayments are bills from the next month on.
  */
 
-import { eur } from './format';
+import { gbp } from './format';
 import { decideDue, lastDecided, pendingApplications, submitApplication } from './applications';
 import { BANK_APPETITE } from './businessCase';
 import { loanPayment } from './economics';
@@ -36,7 +36,7 @@ export function applyBankLoan(state: GameState): GameState {
   const app = submitApplication(s, 'bank', BANK_AMOUNT, BANK_APPETITE, BANK_MONTHS);
   addFeed(
     s,
-    `You applied to ${BANK_NAME} for a ${eur(BANK_AMOUNT)} start-up loan. Decision at the end of month ${app.decideMonth}.`,
+    `You applied to ${BANK_NAME} for a ${gbp(BANK_AMOUNT)} start-up loan. Decision at the end of month ${app.decideMonth}.`,
   );
   return s;
 }
@@ -62,7 +62,7 @@ export const BANK_OFFER: EventDef = {
     const total = payment * BANK_TERM_MONTHS;
     return {
       title: `${BANK_NAME} will lend to you`,
-      body: `Priya can offer ${eur(BANK_AMOUNT)} at ${(BANK_RATE * 100).toFixed(1)}% over ${BANK_TERM_MONTHS / 12} years: ${eur(payment)} a month from next month, ${eur(total)} in all, whatever happens. The bank wants your personal guarantee: if the company can't pay, you do.`,
+      body: `Priya can offer ${gbp(BANK_AMOUNT)} at ${(BANK_RATE * 100).toFixed(1)}% over ${BANK_TERM_MONTHS / 12} years: ${gbp(payment)} a month from next month, ${gbp(total)} in all, whatever happens. The bank wants your personal guarantee: if the company can't pay, you do.`,
       character: 'bank',
       tone: 'offer',
       tier: 'modal',
@@ -70,7 +70,7 @@ export const BANK_OFFER: EventDef = {
         {
           id: 'accept',
           label: 'Sign and take the loan',
-          detail: `${eur(BANK_AMOUNT)} now. You personally owe it if the company fails.`,
+          detail: `${gbp(BANK_AMOUNT)} now. You personally owe it if the company fails.`,
         },
         { id: 'decline', label: 'No thanks', detail: 'No debt, no guarantee.' },
       ],
@@ -95,7 +95,7 @@ export const BANK_OFFER: EventDef = {
       personalGuarantee: true,
     });
     s.stats.loanTaken = true;
-    addFeed(s, `Borrowed ${eur(amount)} from ${BANK_NAME}, personally guaranteed.`);
+    addFeed(s, `Borrowed ${gbp(amount)} from ${BANK_NAME}, personally guaranteed.`);
   },
 };
 

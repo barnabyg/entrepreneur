@@ -13,7 +13,7 @@ import {
 import type { GameEvent, GameState } from '../engine/state';
 import { BankRoute } from './bank';
 import { GrantRoute } from './businessCase';
-import { eur, eurK, num, pct } from './format';
+import { gbp, gbpK, num, pct } from './format';
 import type { Update } from './update';
 import { RouteHead } from './widgets';
 import { ANGEL_AMOUNT, ANGEL_EVIDENCE, ANGEL_TRACTION_AMOUNT, evidence } from '../engine/events';
@@ -40,7 +40,7 @@ export function FundingStage({
         <RouteHead
           who="boss"
           title="Day job"
-          amount={dayJob ? `+${eur(DAY_JOB_INCOME)}/mo` : 'Quit'}
+          amount={dayJob ? `+${gbp(DAY_JOB_INCOME)}/mo` : 'Quit'}
           time={dayJob ? 'Every stage takes twice as long' : 'Full time: normal pace'}
         />
         {dayJob ? (
@@ -66,13 +66,13 @@ export function FundingStage({
         <RouteHead
           who="family"
           title="Friends and family"
-          amount={eur(family?.amount ?? offer.amount)}
+          amount={gbp(family?.amount ?? offer.amount)}
           time="Money now"
         />
         {family ? (
           <span className="route-catch">
             {family.terms === 'loan'
-              ? `Lent by ${family.who}: ${eur(familyLoanPayment(family.amount))} a month back.`
+              ? `Lent by ${family.who}: ${gbp(familyLoanPayment(family.amount))} a month back.`
               : `In from ${family.who} for ${pct(family.share)}.`}{' '}
             Their savings ride on this.
           </span>
@@ -80,7 +80,7 @@ export function FundingStage({
           <>
             <span className="route-catch">
               From {offer.who}: for {pct(offer.share)} of the company, or as a loan at{' '}
-              {pct(FAMILY_LOAN_RATE)} ({eur(familyLoanPayment(offer.amount))} a month for{' '}
+              {pct(FAMILY_LOAN_RATE)} ({gbp(familyLoanPayment(offer.amount))} a month for{' '}
               {FAMILY_LOAN_MONTHS / 12} years). If it fails, their savings go with it.
             </span>
             <div className="route-actions">
@@ -143,7 +143,7 @@ function AngelRoute({ state }: { state: GameState }) {
       <RouteHead
         who="marta"
         title="Angel investor"
-        amount={`${eurK(ANGEL_AMOUNT)}–${eurK(ANGEL_TRACTION_AMOUNT)}`}
+        amount={`${gbpK(ANGEL_AMOUNT)}–${gbpK(ANGEL_TRACTION_AMOUNT)}`}
         time="Money at once, when she offers"
       />
       {!prototype ? (
@@ -190,7 +190,7 @@ function CrowdfundRoute({ state, onCrowdfund }: { state: GameState; onCrowdfund:
       ) : (
         <>
           <span className="route-catch">
-            {eur(CROWDFUNDING_FEE)} fee. Hit your goal and backers pay up front; miss it and you
+            {gbp(CROWDFUNDING_FEE)} fee. Hit your goal and backers pay up front; miss it and you
             raise nothing.
           </span>
           <button

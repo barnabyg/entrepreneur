@@ -9,7 +9,7 @@ import {
   YEAR_MONTHS,
 } from '../engine/tax';
 import { readBillEvent, type BillEventDetail } from '../engine/taxBill';
-import { eur, eurK } from './format';
+import { gbp, gbpK } from './format';
 
 const at = (month: number) => `${((month - 0.5) / MAX_MONTHS) * 100}%`;
 const YEARS = Array.from({ length: MAX_MONTHS / YEAR_MONTHS }, (_, i) => i + 1);
@@ -28,7 +28,7 @@ export function TaxCalendar({ state }: { state: GameState }) {
   const summary = entries
     .map(
       (e) =>
-        `${e.label}${e.estimated ? ' (estimate)' : ''} ${eur(e.amount)} in month ${e.month}${e.status === 'paid' ? ', paid' : ''}`,
+        `${e.label}${e.estimated ? ' (estimate)' : ''} ${gbp(e.amount)} in month ${e.month}${e.status === 'paid' ? ', paid' : ''}`,
     )
     .join('; ');
   return (
@@ -78,13 +78,13 @@ export function TaxCalendar({ state }: { state: GameState }) {
               key={e.id}
               className={cls}
               style={{ left: at(e.month) }}
-              title={`${e.count > 1 ? `${e.count} × ` : ''}${e.label}: ${eur(e.amount)} from month ${e.month}`}
+              title={`${e.count > 1 ? `${e.count} × ` : ''}${e.label}: ${gbp(e.amount)} from month ${e.month}`}
             >
               <span className="tax-pin-amount">
                 {e.status === 'paid' ? '✓ ' : ''}
                 {e.estimated ? '~' : ''}
                 {e.count > 1 ? `${e.count}× ` : ''}
-                {eurK(Math.abs(e.amount))}
+                {gbpK(Math.abs(e.amount))}
               </span>
               <span className="tax-pin-dot" />
               <span className="tax-pin-month">M{e.month}</span>
@@ -108,7 +108,7 @@ export function NextTaxStat({ state }: { state: GameState }) {
     <div className="stat" title="The next tax payment the tax office expects">
       <span className="stat-label">Next tax</span>
       <span className={`stat-value ${short ? 'warn' : ''}`}>
-        {next ? `${next.estimated ? '~' : ''}${eurK(next.amount)}` : '—'}
+        {next ? `${next.estimated ? '~' : ''}${gbpK(next.amount)}` : '—'}
         {next && <small className="stat-small"> M{next.month}</small>}
       </span>
     </div>
@@ -162,12 +162,12 @@ export function TaxBillDetail({ event }: { event: GameEvent }) {
           {rows.map((r) => (
             <tr key={r.label} className={r.tone ?? ''}>
               <td>{r.label}</td>
-              <td>{eur(r.value)}</td>
+              <td>{gbp(r.value)}</td>
             </tr>
           ))}
           <tr className="total">
             <td>{plan ? 'Bill you could not pay' : `Due in month ${d.dueMonth}`}</td>
-            <td>{eur(amount)}</td>
+            <td>{gbp(amount)}</td>
           </tr>
         </tbody>
       </table>
@@ -182,12 +182,12 @@ export function TaxBillDetail({ event }: { event: GameEvent }) {
               transition={{ delay: 0.2 + i * 0.15 }}
             >
               <span>Month {plan.firstMonth + i}</span>
-              <strong>{eur(plan.instalment)}</strong>
+              <strong>{gbp(plan.instalment)}</strong>
             </motion.div>
           ))}
         </div>
       ) : (
-        <div className="tax-vs" aria-label={`Bill ${eur(amount)} against cash ${eur(cash)}`}>
+        <div className="tax-vs" aria-label={`Bill ${gbp(amount)} against cash ${gbp(cash)}`}>
           {[
             { key: 'bill', label: 'The bill', value: amount },
             { key: 'cash', label: 'Cash now', value: cash },
@@ -202,13 +202,13 @@ export function TaxBillDetail({ event }: { event: GameEvent }) {
                   transition={{ delay: 0.15 + i * 0.25, duration: 0.8, ease: 'easeOut' }}
                 />
               </div>
-              <span className="tax-vs-value">{eurK(b.value)}</span>
+              <span className="tax-vs-value">{gbpK(b.value)}</span>
             </div>
           ))}
           <p className={`tax-vs-note ${shortBy > 0 ? 'short' : ''}`}>
             {shortBy > 0
-              ? `Short by ${eur(shortBy)}. Find it by month ${d.dueMonth}. The tax office offers a payment plan only once.`
-              : `Covered, with ${eur(-shortBy)} to spare. Hold on to it.`}
+              ? `Short by ${gbp(shortBy)}. Find it by month ${d.dueMonth}. The tax office offers a payment plan only once.`
+              : `Covered, with ${gbp(-shortBy)} to spare. Hold on to it.`}
           </p>
         </div>
       )}
@@ -226,7 +226,7 @@ export function TaxPaidDetail({ event }: { event: GameEvent }) {
   const before = after + d.amount;
   const scale = Math.max(before, 1);
   return (
-    <div className="tax-paid" aria-label={`Paid ${eur(d.amount)}. ${eur(after)} left in the bank.`}>
+    <div className="tax-paid" aria-label={`Paid ${gbp(d.amount)}. ${gbp(after)} left in the bank.`}>
       <div className="tax-paid-track" aria-hidden="true">
         <motion.div
           className="tax-paid-cash"
@@ -244,15 +244,15 @@ export function TaxPaidDetail({ event }: { event: GameEvent }) {
           animate={{ opacity: 0.25 }}
           transition={{ delay: 0.4, duration: 1 }}
         >
-          <span>{eurK(d.amount)}</span>
+          <span>{gbpK(d.amount)}</span>
         </motion.div>
       </div>
       <div className="tax-paid-figures">
         <span>
-          Before <strong>{eurK(before)}</strong>
+          Before <strong>{gbpK(before)}</strong>
         </span>
         <span>
-          Left <strong>{eurK(after)}</strong>
+          Left <strong>{gbpK(after)}</strong>
         </span>
       </div>
       <motion.div

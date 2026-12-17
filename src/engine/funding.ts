@@ -3,7 +3,7 @@
  * reach a factory order, so every player picks a route early.
  */
 
-import { capitalise, eur, num, pct } from './format';
+import { capitalise, gbp, num, pct } from './format';
 import type { Application } from './applications';
 import { loanPayment, unitCostFor } from './economics';
 import { DAY_JOB_SLOWDOWN } from './pace';
@@ -17,7 +17,7 @@ import type { MonthContext } from './systems';
 import { addFeed, isLaunched, type GameState } from './state';
 
 /** What the founder can spare from the day job's pay each month, paid into the company. With
- * €3,000 of pre-launch costs, savings last about nine months on the job and five without. */
+ * £3,000 of pre-launch costs, savings last about nine months on the job and five without. */
 export const DAY_JOB_INCOME = 1_300;
 /** Monthly chance that a rival launches first while you work part-time, before launch. */
 export const RIVAL_CHANCE = 0.08;
@@ -117,7 +117,7 @@ export function askFamily(state: GameState, terms: FamilyTerms = 'stake'): GameS
     s.ownership *= 1 - share;
     addFeed(
       s,
-      `${capitalise(offer.who)} put in ${eur(offer.amount)} for ${pct(share)} of the company.`,
+      `${capitalise(offer.who)} put in ${gbp(offer.amount)} for ${pct(share)} of the company.`,
       'good',
     );
   } else {
@@ -132,7 +132,7 @@ export function askFamily(state: GameState, terms: FamilyTerms = 'stake'): GameS
     });
     addFeed(
       s,
-      `${capitalise(offer.who)} lent you ${eur(offer.amount)}: ${eur(payment)} a month back for ${FAMILY_LOAN_MONTHS / 12} years.`,
+      `${capitalise(offer.who)} lent you ${gbp(offer.amount)}: ${gbp(payment)} a month back for ${FAMILY_LOAN_MONTHS / 12} years.`,
       'good',
     );
   }
@@ -169,8 +169,8 @@ export function fundingTip(s: GameState, prototypeCost: number): string | null {
   if (s.ops.month > 2 || s.funding.family || s.stats.investorTaken) return null;
   const need = fundingNeed(s);
   const prototype =
-    s.prototype.status === 'none' ? `A prototype is ${eur(prototypeCost)}, and e` : 'E';
-  return `${eur(s.ops.cash)} won't get you to a factory order. ${prototype}ven the smallest batch, ${num(need.units)} units (${need.method.toLowerCase()}), needs about ${eur(need.upFront)} up front, plus the rest on delivery and months of running costs. Decide now how you'll fund it.`;
+    s.prototype.status === 'none' ? `A prototype is ${gbp(prototypeCost)}, and e` : 'E';
+  return `${gbp(s.ops.cash)} won't get you to a factory order. ${prototype}ven the smallest batch, ${num(need.units)} units (${need.method.toLowerCase()}), needs about ${gbp(need.upFront)} up front, plus the rest on delivery and months of running costs. Decide now how you'll fund it.`;
 }
 
 export const RIVAL_LAUNCH: EventDef = {
@@ -214,7 +214,7 @@ export function fundingLessons(s: GameState): Lesson[] {
   const family = s.funding.family;
   if (s.status === 'lost' && family) {
     lessons.push({
-      big: eur(family.amount),
+      big: gbp(family.amount),
       title: `of ${family.whose} savings, lost`,
       body:
         family.terms === 'loan'
@@ -229,7 +229,7 @@ export function fundingLessons(s: GameState): Lesson[] {
   if (s.status === 'lost' && waiting) {
     const what = waiting.kind === 'grant' ? 'grant' : 'bank loan';
     lessons.push({
-      big: eur(waiting.amount),
+      big: gbp(waiting.amount),
       title: `waiting on a ${what} decision when the cash ran out`,
       body: `You applied in month ${waiting.appliedMonth}. The decision was due at the end of month ${waiting.decideMonth}, too late to help.`,
       lesson: 'Slow money needs a long runway. Apply while there are months of cash left.',
@@ -244,7 +244,7 @@ export function fundingLessons(s: GameState): Lesson[] {
     lessons.push({
       big: pct(given),
       title: 'of the company given away for funding',
-      body: `The company is worth about ${eur(value)}, and ${eur(value * given)} of that is now your funders'. ${grant ? 'Grants and loans cost no shares at all.' : 'You never tried the innovation grant, which costs no shares at all.'}`,
+      body: `The company is worth about ${gbp(value)}, and ${gbp(value * given)} of that is now your funders'. ${grant ? 'Grants and loans cost no shares at all.' : 'You never tried the innovation grant, which costs no shares at all.'}`,
       lesson: 'Equity is the dearest money there is. Use it for what grants and loans cannot fund.',
       severity: 4_000 + value * given * 0.1,
     });

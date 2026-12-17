@@ -8,7 +8,7 @@
  * design: changing the material afterwards scraps it (see `chooseMaterial`).
  */
 
-import { eur } from './format';
+import { gbp } from './format';
 import { ORDER_LEAD_TIME, unitCostFor } from './economics';
 import { raiseEvent, type EventDef } from './events';
 import { stageMonths } from './pace';
@@ -164,7 +164,7 @@ export function commissionTooling(state: GameState): GameState {
   s.design.tooling = { status: 'building', method: method.id, readyMonth };
   addFeed(
     s,
-    `Paid ${eur(method.toolingCost)} for the ${toolingName(method)}. Ready at the end of month ${readyMonth}.${scrapped ? ' The old one is scrap.' : ''}`,
+    `Paid ${gbp(method.toolingCost)} for the ${toolingName(method)}. Ready at the end of month ${readyMonth}.${scrapped ? ' The old one is scrap.' : ''}`,
   );
   return s;
 }
@@ -410,5 +410,5 @@ export function manufacturingTip(s: GameState): string | null {
   if (s.design.iterations === 0 && s.knowledge.defect.median > 0.05) {
     return `About ${Math.round(s.knowledge.defect.median * 100)}% of units may break. A second prototype round is cheaper than a second mould.`;
   }
-  return `A ${toolingName(method)} is ${eur(method.toolingCost)} before a single unit. Be sure of the design and the demand first.`;
+  return `A ${toolingName(method)} is ${gbp(method.toolingCost)} before a single unit. Be sure of the design and the demand first.`;
 }

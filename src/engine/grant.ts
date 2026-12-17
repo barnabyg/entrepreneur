@@ -1,9 +1,9 @@
 /**
- * The innovation grant: about €25,000, no equity and no repayment, decided three months
+ * The innovation grant: about £25,000, no equity and no repayment, decided three months
  * after applying, on the strength of the business case.
  */
 
-import { eur } from './format';
+import { gbp } from './format';
 import { decideDue, lastDecided, pendingApplications, submitApplication } from './applications';
 import { GRANT_APPETITE } from './businessCase';
 import { raiseEvent, type EventDef } from './events';
@@ -44,7 +44,7 @@ export const GRANT_APPROVED: EventDef = {
   weight: () => 0,
   create: (s) => ({
     title: 'Your grant is approved',
-    body: `The panel liked your business case. ${eur(GRANT_AMOUNT)} is on its way: no shares, nothing to pay back.`,
+    body: `The panel liked your business case. ${gbp(GRANT_AMOUNT)} is on its way: no shares, nothing to pay back.`,
     character: 'grant',
     tone: 'good',
     tier: 'modal',

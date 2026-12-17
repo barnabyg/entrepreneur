@@ -9,7 +9,7 @@ import {
   trailingProfit,
 } from '../engine/score';
 import type { GameState } from '../engine/state';
-import { eur } from './format';
+import { gbp } from './format';
 import { AnimatedNumber } from './widgets';
 
 /** Top-bar progress towards the end of month 36, with year marks. */
@@ -100,7 +100,7 @@ export function ScoreReveal({ state }: { state: GameState }) {
   const ownPct = Math.round(state.ownership * 100);
   const basis =
     PROFIT_MULTIPLE * profit >= assets && profit > 0
-      ? `${PROFIT_MULTIPLE}× the last twelve months' operating profit of ${eur(profit)}.`
+      ? `${PROFIT_MULTIPLE}× the last twelve months' operating profit of ${gbp(profit)}.`
       : `Valued at its net assets: cash, stock and money owed to you, less loans.`;
   return (
     <section className="score-reveal" aria-label="Your score">
@@ -108,7 +108,7 @@ export function ScoreReveal({ state }: { state: GameState }) {
         <div>
           <span className="score-label">The company is worth</span>
           <span className="score-value">
-            <AnimatedNumber value={value} format={eur} from={0} delay={0.3} duration={1.6} />
+            <AnimatedNumber value={value} format={gbp} from={0} delay={0.3} duration={1.6} />
           </span>
           <span className="score-note">{basis}</span>
         </div>
@@ -119,7 +119,7 @@ export function ScoreReveal({ state }: { state: GameState }) {
         >
           <span className="score-label">Your share · your score</span>
           <span className="score-value score-mine">
-            <AnimatedNumber value={score} format={eur} from={0} delay={2.1} duration={1.6} />
+            <AnimatedNumber value={score} format={gbp} from={0} delay={2.1} duration={1.6} />
           </span>
           <span className="score-note">
             {ownPct === 100

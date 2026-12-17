@@ -19,7 +19,7 @@ export function mentorTip(s: GameState): string {
   if (early) return early;
   if (s.prototype.status === 'none') {
     if (s.knowledge.market.sigma > 0.3) {
-      return 'Ideas are cheap. €500 of desk research tells you if enough people could ever want this.';
+      return 'Ideas are cheap. £500 of desk research tells you if enough people could ever want this.';
     }
     if (s.design.material === null) {
       return 'Decide what it is made of first. The material sets your costs, your breakage and what people will pay.';
@@ -31,7 +31,7 @@ export function mentorTip(s: GameState): string {
   }
   if (!isLaunched(s) && s.ops.orders.length === 0) {
     if (s.knowledge.cac.sigma > 0.3) {
-      return 'Your ad-cost estimate is a guess. A €1,500 test campaign is cheap compared with a factory order.';
+      return 'Your ad-cost estimate is a guess. A £1,500 test campaign is cheap compared with a factory order.';
     }
     return manufacturingTip(s) ?? 'Time to order. Order for the likely case, not the best case.';
   }

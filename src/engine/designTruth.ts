@@ -4,7 +4,7 @@
  * truth reveal and its design lessons.
  */
 
-import { eur, pct } from './format';
+import { gbp, pct } from './format';
 import { chosenMaterial, materialTruth } from './design';
 import { chosenMethod, methodTruth } from './manufacturing';
 import type { Lesson } from './postmortem';
@@ -91,7 +91,7 @@ export function designLessons(s: GameState): Lesson[] {
   const first = s.design.firstTooling;
   if (first?.demandUntested && (s.status === 'lost' || s.design.toolingBought > 1)) {
     lessons.push({
-      big: eur(first.cost),
+      big: gbp(first.cost),
       title: 'on tooling before anyone had bought one',
       body: `You paid for tooling in month ${first.month}, before a single sale, while what customers would pay, how many there were or what they cost to reach was still a guess.`,
       lesson:
@@ -110,12 +110,12 @@ export function designLessons(s: GameState): Lesson[] {
         chosen.defect > top.defect * 1.5 && chosen.defect > 0.06
           ? `far fewer units would have broken (${pct(top.defect)} against ${pct(chosen.defect)})`
           : top.unitCost < chosen.unitCost
-            ? `each unit would have cost ${eur(chosen.unitCost - top.unitCost)} less to make`
-            : `people would have paid about ${eur(top.wtp - chosen.wtp)} more for it`;
+            ? `each unit would have cost ${gbp(chosen.unitCost - top.unitCost)} less to make`
+            : `people would have paid about ${gbp(top.wtp - chosen.wtp)} more for it`;
       lessons.push({
-        big: `${eur(gap)} a unit`,
+        big: `${gbp(gap)} a unit`,
         title: `lost by choosing ${chosen.name.toLowerCase()}`,
-        body: `In ${top.name.toLowerCase()}, ${why}. Each sale would have earned about ${eur(top.margin)} instead of ${eur(chosen.margin)}.`,
+        body: `In ${top.name.toLowerCase()}, ${why}. Each sale would have earned about ${gbp(top.margin)} instead of ${gbp(chosen.margin)}.`,
         lesson: 'Judge a material on margin per unit, breakages included, not on looks alone.',
         severity: gap * Math.max(1_000, s.stats.unitsSold),
       });

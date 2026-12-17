@@ -10,7 +10,7 @@ import { confidence, range90, type Estimate } from '../engine/knowledge';
 import { chosenMethod, leadTimeOutlook, toolingName, toolingReady } from '../engine/manufacturing';
 import { productById, type DesignFact, type MaterialDef } from '../engine/products';
 import type { GameState } from '../engine/state';
-import { capitalise, eur, formatFact, leadTimeText } from './format';
+import { capitalise, gbp, formatFact, leadTimeText } from './format';
 import { Modal } from './modals';
 import { ProductArt } from './widgets';
 
@@ -22,7 +22,7 @@ const EFFECT_ROWS: { fact: DesignFact; label: string; good: 'low' | 'high' }[] =
 ];
 
 function formatEffect(fact: DesignFact, v: number): string {
-  return fact === 'shipping' ? `€${v.toFixed(2)}` : formatFact(fact, v);
+  return fact === 'shipping' ? `£${v.toFixed(2)}` : formatFact(fact, v);
 }
 
 function rangeText(fact: DesignFact, e: Estimate): string {
@@ -106,7 +106,7 @@ function MaterialCard({
       </dl>
       <span className="hint" style={{ fontSize: 12 }}>
         Ranges hold the truth 9 times in 10. Base {product.name.split(' ')[0]} shipping{' '}
-        {eur(product.shippingPerUnit)}.
+        {gbp(product.shippingPerUnit)}.
       </span>
     </motion.button>
   );
@@ -163,7 +163,7 @@ export function DesignModal({
           </span>
           <span>
             {cost > 0
-              ? `The prototype is rebuilt in the new material: ${eur(cost)} and ${months} months. What you learned from the old prototype no longer applies.`
+              ? `The prototype is rebuilt in the new material: ${gbp(cost)} and ${months} months. What you learned from the old prototype no longer applies.`
               : 'Free before the prototype. Once the prototype is built, a change means rebuilding it.'}
           </span>
         </div>
@@ -182,7 +182,7 @@ export function DesignModal({
           >
             {picked
               ? cost > 0
-                ? `Switch to ${picked.name.toLowerCase()} · ${eur(cost)}`
+                ? `Switch to ${picked.name.toLowerCase()} · ${gbp(cost)}`
                 : `Make it in ${picked.name.toLowerCase()}`
               : 'Choose'}
           </button>
@@ -243,7 +243,7 @@ export function SpecSheet({
         ? `${capitalise(toolingName(method))} ready`
         : t.method === method.id && t.status === 'building'
           ? `Ready end of month ${t.readyMonth}`
-          : `${eur(method.toolingCost)} to pay`;
+          : `${gbp(method.toolingCost)} to pay`;
   const k = state.knowledge;
   return (
     <section className="card spec-sheet" aria-label="Spec sheet">
@@ -287,7 +287,7 @@ export function SpecSheet({
             </div>
             <div className="effect-row">
               <dt>Shipping</dt>
-              <dd>€{state.ops.shippingPerUnit.toFixed(2)} a unit</dd>
+              <dd>£{state.ops.shippingPerUnit.toFixed(2)} a unit</dd>
             </div>
             <div className="effect-row">
               <dt>Method</dt>

@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import type { CharacterId, MonthReport, Tone } from '../engine/state';
-import { eur, num, prefersReducedMotion } from './format';
+import { gbp, num, prefersReducedMotion } from './format';
 import { Avatar } from './widgets';
 
 const PLAYBACK_MS = 2600;
@@ -61,8 +61,8 @@ export function Playback({
           id,
           out,
           text: out
-            ? `−${eur(report.core.overhead / 6)}`
-            : `+${eur(price * Math.max(1, Math.round(sold / 15)))}`,
+            ? `−${gbp(report.core.overhead / 6)}`
+            : `+${gbp(price * Math.max(1, Math.round(sold / 15)))}`,
           x: window.innerWidth * (0.35 + Math.random() * 0.4),
           y: 150 + Math.random() * 60,
         };
@@ -113,7 +113,7 @@ export function Playback({
             Sold <strong style={{ color: '#fff' }}>{num(sold * progress)}</strong>
           </span>
           <span>
-            Cash <strong style={{ color: '#fff' }}>{eur(cash)}</strong>
+            Cash <strong style={{ color: '#fff' }}>{gbp(cash)}</strong>
           </span>
         </div>
       </div>

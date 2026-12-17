@@ -7,7 +7,7 @@
 
 import { MAX_MONTHS, YEAR_MONTHS, yearOf } from './calendar';
 import { raiseEvent, type EventDef } from './events';
-import { eur } from './format';
+import { gbp } from './format';
 import type { Lesson } from './postmortem';
 import { stream } from './rng';
 import type { MonthContext } from './systems';
@@ -170,7 +170,7 @@ export function taxCalendar(s: GameState): CalendarEntry[] {
   }
   const year = yearOf(s.ops.month);
   const estimate = assessYear(projectedProfit(s, year), s.tax).amount;
-  // No pin while no tax is expected: a "~€0" bill only adds noise.
+  // No pin while no tax is expected: a "~£0" bill only adds noise.
   const open = !s.tax.bills.some((b) => b.id === `profit-${year}`);
   if (profitTaxDue(year) <= MAX_MONTHS && open && estimate > 0) {
     entries.push({
@@ -212,28 +212,28 @@ export function taxSettled(s: GameState, year: number): boolean {
 /** What profit-tax bills say. VAT's copy is `VAT_COPY` in `vat.ts`. */
 const PROFIT_COPY: BillCopy<ProfitBill> = {
   warning: (bill) => ({
-    title: `${bill.label}: ${eur(bill.amount)} due in month ${bill.dueMonth}`,
+    title: `${bill.label}: ${gbp(bill.amount)} due in month ${bill.dueMonth}`,
     body: 'Three months to go. Make sure the cash is there when it lands.',
   }),
   due: (bill, s, short) => ({
-    title: `Your tax bill: ${eur(bill.amount)}`,
+    title: `Your tax bill: ${gbp(bill.amount)}`,
     body:
       `Year ${bill.period} profit tax is due next month, in month ${bill.dueMonth}.` +
       (bill.breakdown.onAccountDue > 0
         ? ' As your first bill, it includes half of next year’s tax, paid in advance.'
         : '') +
       (short
-        ? ` You have ${eur(s.ops.cash)}. That is not enough.`
+        ? ` You have ${gbp(s.ops.cash)}. That is not enough.`
         : ' We do not do surprises. Only deadlines.'),
   }),
   paid: (bill) =>
     bill.amount < 0
       ? {
-          title: `Tax refund: ${eur(-bill.amount)}`,
+          title: `Tax refund: ${gbp(-bill.amount)}`,
           body: `You paid too much in advance for year ${bill.period}. The difference is back in the bank.`,
         }
       : {
-          title: `Tax paid: ${eur(bill.amount)}`,
+          title: `Tax paid: ${gbp(bill.amount)}`,
           body: `Year ${bill.period} is settled with the tax office. You survived it.`,
         },
   celebrate: (bill) => bill.amount >= BIG_TAX_BILL,
@@ -242,14 +242,14 @@ const PROFIT_COPY: BillCopy<ProfitBill> = {
     return { profit, lossesUsed, tax, onAccountDue, credit };
   },
   failedLesson: (bill) => ({
-    big: eur(bill.amount),
+    big: gbp(bill.amount),
     title: 'tax bill you could not pay',
-    body: `Year ${bill.period} made ${eur(bill.breakdown.profit)} of taxable profit, but stock only counts as a cost when it sells, so the profit was not in the bank. ${bill.breakdown.onAccountDue > 0 ? `The first bill also took ${eur(bill.breakdown.onAccountDue)} in advance for next year.` : ''}`.trim(),
+    body: `Year ${bill.period} made ${gbp(bill.breakdown.profit)} of taxable profit, but stock only counts as a cost when it sells, so the profit was not in the bank. ${bill.breakdown.onAccountDue > 0 ? `The first bill also took ${gbp(bill.breakdown.onAccountDue)} in advance for next year.` : ''}`.trim(),
     lesson: 'Profit is not cash. Put a quarter of every profitable month aside for tax.',
     severity: 50_000 + bill.amount,
   }),
   headline: (bill) =>
-    `The tax office wound you up over a ${eur(bill.amount)} year ${bill.period} tax bill.`,
+    `The tax office wound you up over a ${gbp(bill.amount)} year ${bill.period} tax bill.`,
 };
 
 /** Every tax module question about a bill goes through its kind's copy, here. */
@@ -286,16 +286,16 @@ export const TAX_PLAN_OFFER: EventDef = {
         instalment: planInstalment(bill),
         months: Array.from({ length: PLAN_MONTHS }, (_, i) => bill.dueMonth + 1 + i),
       };
-      addFeed(s, `Payment plan agreed: ${PLAN_MONTHS} × ${eur(planInstalment(bill))}.`);
+      addFeed(s, `Payment plan agreed: ${PLAN_MONTHS} × ${gbp(planInstalment(bill))}.`);
     } else if (s.ops.cash >= bill.amount) {
       pay(s, bill.amount);
       bill.status = 'paid';
-      addFeed(s, `${bill.label} paid in full: ${eur(bill.amount)}.`, 'good');
+      addFeed(s, `${bill.label} paid in full: ${gbp(bill.amount)}.`, 'good');
     } else {
       bill.status = 'missed';
       s.tax.failed = bill;
       s.status = 'lost';
-      addFeed(s, `You could not pay ${eur(bill.amount)} of tax. The company is wound up.`, 'bad');
+      addFeed(s, `You could not pay ${gbp(bill.amount)} of tax. The company is wound up.`, 'bad');
     }
   },
 };
@@ -323,12 +323,12 @@ function closeYear(s: GameState, year: number): void {
   if (a.tax > 0) {
     addFeed(
       s,
-      `Year ${year} closed with ${eur(profit)} taxable profit. ${eur(a.amount)} of tax is due in ${due}.`,
+      `Year ${year} closed with ${gbp(profit)} taxable profit. ${gbp(a.amount)} of tax is due in ${due}.`,
     );
   } else if (profit < 0) {
     addFeed(
       s,
-      `Year ${year} closed with a ${eur(-profit)} loss. No tax, and the loss will cut future tax.`,
+      `Year ${year} closed with a ${gbp(-profit)} loss. No tax, and the loss will cut future tax.`,
     );
   } else {
     addFeed(s, `Year ${year} closed. Earlier losses cover its profit: no tax.`, 'good');
@@ -350,7 +350,7 @@ export function stepTax(s: GameState, ctx: MonthContext): void {
     if (s.ops.cash >= plan.instalment) {
       pay(s, plan.instalment);
       plan.months.shift();
-      addFeed(s, `Tax plan instalment paid: ${eur(plan.instalment)}.`);
+      addFeed(s, `Tax plan instalment paid: ${gbp(plan.instalment)}.`);
       if (plan.months.length === 0 && bill) {
         bill.status = 'paid';
         s.tax.plan = null;
@@ -382,7 +382,7 @@ export function stepTax(s: GameState, ctx: MonthContext): void {
     } else {
       bill.status = 'missed';
       s.tax.failed = bill;
-      addFeed(s, `You could not pay ${eur(bill.amount)} of tax. The company is wound up.`, 'bad');
+      addFeed(s, `You could not pay ${gbp(bill.amount)} of tax. The company is wound up.`, 'bad');
     }
   }
 
@@ -405,9 +405,9 @@ export function taxLessons(s: GameState): Lesson[] {
   );
   if (used > 0) {
     lessons.push({
-      big: eur(used * PROFIT_TAX_RATE),
+      big: gbp(used * PROFIT_TAX_RATE),
       title: 'of tax saved by early losses',
-      body: `Your first months' losses of ${eur(used)} were carried forward and set against later profit.`,
+      body: `Your first months' losses of ${gbp(used)} were carried forward and set against later profit.`,
       lesson: 'Early losses are not wasted: they reduce later tax.',
       severity: used * PROFIT_TAX_RATE * 0.5,
     });
@@ -427,15 +427,15 @@ export function taxTip(s: GameState): string | null {
   if (!next) return null;
   const monthsLeft = next.month - s.ops.month;
   if (!next.estimated && monthsLeft <= 6 && s.ops.cash < next.amount) {
-    return `${eur(next.amount)} of tax is due in month ${next.month} and you have ${eur(s.ops.cash)}. Cut stock orders and ads now, or you will need the tax office's payment plan.`;
+    return `${gbp(next.amount)} of tax is due in month ${next.month} and you have ${gbp(s.ops.cash)}. Cut stock orders and ads now, or you will need the tax office's payment plan.`;
   }
   if (next.kind === 'vat') {
     return s.ops.cash < next.amount * 1.5 && next.amount > 2_000
-      ? `About ${eur(next.amount)} of VAT is due in month ${next.month}. It is already in your bank account: do not spend it.`
+      ? `About ${gbp(next.amount)} of VAT is due in month ${next.month}. It is already in your bank account: do not spend it.`
       : null;
   }
   if (next.estimated && next.amount > 5_000 && s.ops.cash < next.amount * 1.5) {
-    return `You are making a profit, so a tax bill of about ${eur(next.amount)} is coming in month ${next.month}. Keep a quarter of every profitable month aside.`;
+    return `You are making a profit, so a tax bill of about ${gbp(next.amount)} is coming in month ${next.month}. Keep a quarter of every profitable month aside.`;
   }
   return null;
 }

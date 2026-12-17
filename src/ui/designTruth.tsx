@@ -4,7 +4,7 @@ import { bestOption, designTruth, type DesignOption } from '../engine/designTrut
 import { productById } from '../engine/products';
 import type { GameState } from '../engine/state';
 import { MaterialArt } from './design';
-import { eur, formatFact, prefersReducedMotion } from './format';
+import { gbp, formatFact, prefersReducedMotion } from './format';
 
 function OptionTable({
   title,
@@ -54,7 +54,7 @@ function OptionTable({
               <td>{formatFact('unitCost', o.unitCost)}</td>
               <td>{formatFact('defect', o.defect)}</td>
               <td>{formatFact('wtp', o.wtp)}</td>
-              {showTooling && <td>{o.tooling > 0 ? eur(o.tooling) : 'None'}</td>}
+              {showTooling && <td>{o.tooling > 0 ? gbp(o.tooling) : 'None'}</td>}
               <td className="margin-col">
                 <div className="margin-bar" aria-hidden="true">
                   <motion.span
@@ -64,7 +64,7 @@ function OptionTable({
                     transition={{ delay: 0.1 * i, duration: 0.6 }}
                   />
                 </div>
-                <strong>{eur(o.margin)}</strong>
+                <strong>{gbp(o.margin)}</strong>
               </td>
             </tr>
           );

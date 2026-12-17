@@ -22,7 +22,7 @@ import { stageMonths } from '../engine/pace';
 import { productById, type MethodDef, type MethodId } from '../engine/products';
 import type { GameEvent, GameState } from '../engine/state';
 import { niceTicks } from './chartMath';
-import { customsText, eur, eurK, leadTimeText, num } from './format';
+import { customsText, gbp, gbpK, leadTimeText, num } from './format';
 import { Modal } from './modals';
 import type { Update } from './update';
 
@@ -105,7 +105,7 @@ export function CostChart({ state, focus }: { state: GameState; focus: string | 
           <g key={t}>
             <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="#ECE8DF" />
             <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#5B6169">
-              {eurK(t)}
+              {gbpK(t)}
             </text>
           </g>
         ))}
@@ -162,7 +162,7 @@ export function CostChart({ state, focus }: { state: GameState; focus: string | 
           <span key={m.id}>
             <i style={{ background: METHOD_COLOUR[m.id] }} />
             {m.name}
-            {toolingDue(state, m.id) > 0 ? ` (incl. ${eur(m.toolingCost)} tooling)` : ''}
+            {toolingDue(state, m.id) > 0 ? ` (incl. ${gbp(m.toolingCost)} tooling)` : ''}
           </span>
         ))}
         <span className="hint">
@@ -200,7 +200,7 @@ function MethodCard({
         ? 'Made'
         : t.method === method.id && t.status === 'building'
           ? 'Being made'
-          : `${eur(method.toolingCost)} · ${method.toolingMonths} months`;
+          : `${gbp(method.toolingCost)} · ${method.toolingMonths} months`;
   return (
     <motion.button
       type="button"
@@ -224,7 +224,7 @@ function MethodCard({
         <div className="effect-row">
           <dt>Per unit at {num(mid)}</dt>
           <dd>
-            €{unitLo.toFixed(2)}–€{unitHi.toFixed(2)}
+            £{unitLo.toFixed(2)}–£{unitHi.toFixed(2)}
           </dd>
         </div>
         <div className="effect-row">
@@ -375,13 +375,13 @@ export function ManufacturingStage({
             update(commissionTooling);
           }}
         >
-          Pay for the {toolingName(method)} · {eur(method.toolingCost)} · {method.toolingMonths}{' '}
+          Pay for the {toolingName(method)} · {gbp(method.toolingCost)} · {method.toolingMonths}{' '}
           months
         </button>
       )}
       {method.toolingCost > 0 && toolBlock === 'Not enough cash' && (
         <span className="hint">
-          The {toolingName(method)} costs {eur(method.toolingCost)}.
+          The {toolingName(method)} costs {gbp(method.toolingCost)}.
         </span>
       )}
       {showRefine && (
@@ -394,7 +394,7 @@ export function ManufacturingStage({
             update(refinePrototype);
           }}
         >
-          Second prototype round · {eur(REFINE_COST)} · {stageMonths(state, REFINE_MONTHS)}{' '}
+          Second prototype round · {gbp(REFINE_COST)} · {stageMonths(state, REFINE_MONTHS)}{' '}
           {stageMonths(state, REFINE_MONTHS) === 1 ? 'month' : 'months'}
         </button>
       )}
@@ -457,7 +457,7 @@ export function ToolingReveal({ event }: { event: GameEvent }) {
       </svg>
       <div className="mould-facts">
         <span>
-          <strong>{eur(event.data.cost ?? 0)}</strong> paid up front
+          <strong>{gbp(event.data.cost ?? 0)}</strong> paid up front
         </span>
         <span>
           <strong>{lead}</strong> {lead === 1 ? 'month' : 'months'} from order to stock

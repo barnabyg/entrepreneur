@@ -4,7 +4,7 @@ import type { FanPoint } from '../engine/forecast';
 import type { HistoryPoint } from '../engine/state';
 import { percentile } from '../engine/rng';
 import { density, niceTicks } from './chartMath';
-import { eurK, num, ordinal } from './format';
+import { gbpK, num, ordinal } from './format';
 
 const W = 640;
 const RED = '#B91C1C';
@@ -78,7 +78,7 @@ export function CashChart({
   const zeroY = Math.min(bottom, Math.max(top, y(0)));
   const medianAt = (m: number) =>
     m <= nowX ? currentCash : (fan.find((f) => f.month === m)?.p50 ?? currentCash);
-  const pxPerEuro = (bottom - top) / (yMax - yMin || 1);
+  const pxPerPound = (bottom - top) / (yMax - yMin || 1);
   const cliffs = [...groupByMonth(bills)]
     .filter(([m]) => m > nowX && m <= lastMonth)
     .map(([m, group]) => {
@@ -87,10 +87,10 @@ export function CashChart({
       return {
         month: m,
         amount,
-        title: group.map((b) => `${b.label} ${eurK(b.amount)}`).join(', '),
+        title: group.map((b) => `${b.label} ${gbpK(b.amount)}`).join(', '),
         x: x(m),
         y0,
-        y1: Math.min(bottom, y0 + Math.max(6, amount * pxPerEuro)),
+        y1: Math.min(bottom, y0 + Math.max(6, amount * pxPerPound)),
       };
     });
   const outX = outOfCashMonth !== null && outOfCashMonth <= lastMonth ? x(outOfCashMonth) : null;
@@ -105,7 +105,7 @@ export function CashChart({
     <svg
       viewBox={`0 0 ${W} ${H}`}
       role="img"
-      aria-label={`Cash now ${eurK(currentCash)}. In ${fan.length} months the middle estimate is ${eurK(fan[fan.length - 1]?.p50 ?? currentCash)}.${outLabel}${billsLabel}`}
+      aria-label={`Cash now ${gbpK(currentCash)}. In ${fan.length} months the middle estimate is ${gbpK(fan[fan.length - 1]?.p50 ?? currentCash)}.${outLabel}${billsLabel}`}
       style={{ width: '100%', height: 'auto' }}
     >
       <defs>
@@ -117,7 +117,7 @@ export function CashChart({
         <g key={t}>
           <line x1={left} x2={right} y1={y(t)} y2={y(t)} stroke="#ECE8DF" />
           <text x={left - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#5B6169">
-            {eurK(t)}
+            {gbpK(t)}
           </text>
         </g>
       ))}
@@ -166,7 +166,7 @@ export function CashChart({
             fontWeight="700"
             fill={RED}
           >
-            {`−${eurK(c.amount)}`}
+            {`−${gbpK(c.amount)}`}
           </text>
         </g>
       ))}
@@ -207,7 +207,7 @@ export function CashChart({
       </text>
       {zeroRisk && outX === null && (
         <text x={x(zeroRisk.month)} y={y(0) - 8} textAnchor="middle" fontSize="11" fill="#9A3412">
-          Risk of €0
+          Risk of £0
         </text>
       )}
       {monthTicks.map((m) => (

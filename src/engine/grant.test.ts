@@ -109,7 +109,7 @@ describe('innovation grant', () => {
     expect(applyGrant(s)).toBe(s);
   });
 
-  it('pays €25,000 with no equity on approval, revealed as a full pop-up', () => {
+  it('pays £25,000 with no equity on approval, revealed as a full pop-up', () => {
     const { before, after } = decided('approved');
     const report = endMonth(advance(before, GRANT_MONTHS - 1)).report;
     const reveal = report.events.find((e) => e.kind === 'grantApproved');

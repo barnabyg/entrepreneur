@@ -11,7 +11,7 @@ import {
 import { applyGrant, canApplyGrant, GRANT_AMOUNT, GRANT_MONTHS } from '../engine/grant';
 import { productById } from '../engine/products';
 import type { GameEvent, GameState } from '../engine/state';
-import { eur, formatFact, num, pct } from './format';
+import { gbp, formatFact, num, pct } from './format';
 import { Modal } from './modals';
 import type { Update } from './update';
 import { Avatar, RouteHead } from './widgets';
@@ -31,7 +31,7 @@ export function GrantRoute({ state, update }: { state: GameState; update: Update
       <RouteHead
         who="grant"
         title="Innovation grant"
-        amount={eur(GRANT_AMOUNT)}
+        amount={gbp(GRANT_AMOUNT)}
         time={`Decision in ${GRANT_MONTHS} months`}
       />
       {won ? (
@@ -164,16 +164,16 @@ export function BusinessCaseModal({
       <div className="modal-body">
         <div className="case-figures">
           <Figure label="Projected sales" value={`${num(c.unitsPerMonth)}/month`} />
-          <Figure label="First-year revenue" value={eur(c.revenueYear)} />
+          <Figure label="First-year revenue" value={gbp(c.revenueYear)} />
           <Figure
             label="Margin per unit"
-            value={eur(c.unitMargin)}
+            value={gbp(c.unitMargin)}
             bad={c.unitMargin <= 0}
-            note={`at ${eur(c.price)}, after factory, shipping and returns`}
+            note={`at ${gbp(c.price)}, after factory, shipping and returns`}
           />
           <Figure
             label="Cash still needed"
-            value={eur(c.cashNeed)}
+            value={gbp(c.cashNeed)}
             note="prototype, first 1,000 units and three months' selling"
           />
         </div>
@@ -203,7 +203,7 @@ export function BusinessCaseModal({
             title={block ?? undefined}
             onClick={onApply}
           >
-            Apply for {eur(funder.amount)} · {pct(chance)} chance
+            Apply for {gbp(funder.amount)} · {pct(chance)} chance
           </button>
         </div>
       </div>
@@ -347,7 +347,7 @@ export function GrantReveal({
         animate={{ opacity: 1, scale: 1, rotate: -6 }}
         transition={{ delay: settle, type: 'spring', stiffness: 320, damping: 18 }}
       >
-        {approved ? `Approved · ${eur(event.data.amount ?? GRANT_AMOUNT)}` : 'Not this time'}
+        {approved ? `Approved · ${gbp(event.data.amount ?? GRANT_AMOUNT)}` : 'Not this time'}
       </motion.div>
     </div>
   );

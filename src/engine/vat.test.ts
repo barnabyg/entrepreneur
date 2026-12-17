@@ -46,7 +46,7 @@ const sales = (r: MonthReport) => r.core.revenueWeb - r.core.refunds + r.core.re
 
 describe('VAT registration', () => {
   it('charges no VAT below the threshold and starts the month after crossing it', () => {
-    // A small market: sales build up over months until the year's total crosses €85,000.
+    // A small market: sales build up over months until the year's total crosses £85,000.
     const { reports, events } = advance(selling(5, 150_000), 14);
     let total = 0;
     let crossed = -1;

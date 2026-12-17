@@ -5,7 +5,7 @@
  */
 
 import type { EventDef, EventDraft } from './events';
-import { eur } from './format';
+import { gbp } from './format';
 import type { Lesson } from './postmortem';
 import type { GameEvent, GameState } from './state';
 
@@ -18,7 +18,7 @@ interface BillBase {
   /** Financial year (profit tax) or quarter (VAT) the bill is for. */
   period: number;
   dueMonth: number;
-  /** Euros to pay. Negative means a refund of overpaid tax. */
+  /** Pounds to pay. Negative means a refund of overpaid tax. */
   amount: number;
   status: BillStatus;
 }
@@ -148,21 +148,21 @@ function billEventText<B extends TaxBill>(
       return {
         ...base,
         title: 'A payment plan, once',
-        body: `You could not pay the ${eur(bill.amount)} bill. We can take it in ${PLAN_MONTHS} monthly instalments of ${eur(instalment)}, interest included. This offer is not repeated. Miss an instalment and the company is wound up.`,
+        body: `You could not pay the ${gbp(bill.amount)} bill. We can take it in ${PLAN_MONTHS} monthly instalments of ${gbp(instalment)}, interest included. This offer is not repeated. Miss an instalment and the company is wound up.`,
         tone: 'offer',
         tier: 'modal',
         choices: [
           {
             id: 'accept',
-            label: `Take the plan: ${PLAN_MONTHS} × ${eur(instalment)}`,
-            detail: `${eur(instalment * PLAN_MONTHS - bill.amount)} of interest. From month ${bill.dueMonth + 1}.`,
+            label: `Take the plan: ${PLAN_MONTHS} × ${gbp(instalment)}`,
+            detail: `${gbp(instalment * PLAN_MONTHS - bill.amount)} of interest. From month ${bill.dueMonth + 1}.`,
           },
           {
             id: 'decline',
-            label: `Pay ${eur(bill.amount)} now`,
+            label: `Pay ${gbp(bill.amount)} now`,
             detail: canPay
               ? 'No interest. It comes out of the bank today.'
-              : `You have ${eur(s.ops.cash)}. The company would be wound up.`,
+              : `You have ${gbp(s.ops.cash)}. The company would be wound up.`,
           },
         ],
       };

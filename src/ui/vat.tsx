@@ -1,6 +1,6 @@
 import { motion } from 'motion/react';
 import type { GameEvent } from '../engine/state';
-import { eur, eurK } from './format';
+import { gbp, gbpK } from './format';
 
 /** VAT's colour across the UI: the tax office's gold. */
 export const VAT_COLOUR = '#8A6D1D';
@@ -17,15 +17,15 @@ export function VatChoiceDetail({ event }: { event: GameEvent }) {
   const sales = d.sales ?? 0;
   const threshold = d.threshold ?? 1;
   const options = [
-    { key: 'absorb', label: `Keep ${eur(price)}`, price },
-    { key: 'raise', label: `Raise to ${eur(raised)}`, price: raised },
+    { key: 'absorb', label: `Keep ${gbp(price)}`, price },
+    { key: 'raise', label: `Raise to ${gbp(raised)}`, price: raised },
   ];
   const scale = Math.max(raised, price, 1);
   return (
     <div className="vat-choice">
       <div
         className="vat-threshold"
-        aria-label={`Sales over the last year ${eur(sales)}, threshold ${eur(threshold)}`}
+        aria-label={`Sales over the last year ${gbp(sales)}, threshold ${gbp(threshold)}`}
       >
         <span className="vat-threshold-label">Sales, last 12 months</span>
         <div className="vat-threshold-track">
@@ -38,11 +38,11 @@ export function VatChoiceDetail({ event }: { event: GameEvent }) {
           <span
             className="vat-threshold-line"
             style={{ left: `${(threshold / Math.max(sales, threshold)) * 100}%` }}
-            title={`Threshold ${eur(threshold)}`}
+            title={`Threshold ${gbp(threshold)}`}
           />
         </div>
         <span className="vat-threshold-value">
-          {eurK(sales)} / {eurK(threshold)}
+          {gbpK(sales)} / {gbpK(threshold)}
         </span>
       </div>
       {options.map((o, i) => {
@@ -54,7 +54,7 @@ export function VatChoiceDetail({ event }: { event: GameEvent }) {
             <div
               className="vat-option-bar"
               style={{ width: `${(o.price / scale) * 100}%` }}
-              aria-label={`${o.label}: ${eur(yours)} yours, ${eur(vat)} VAT`}
+              aria-label={`${o.label}: ${gbp(yours)} yours, ${gbp(vat)} VAT`}
             >
               <motion.div
                 className="vat-yours"
@@ -62,10 +62,10 @@ export function VatChoiceDetail({ event }: { event: GameEvent }) {
                 animate={{ width: `${(yours / o.price) * 100}%` }}
                 transition={{ delay: 0.5 + i * 0.3, duration: 0.6, ease: 'easeOut' }}
               >
-                {eur(yours)} yours
+                {gbp(yours)} yours
               </motion.div>
               <div className="vat-slice" style={{ background: VAT_COLOUR }}>
-                {eur(vat)}
+                {gbp(vat)}
               </div>
             </div>
           </div>

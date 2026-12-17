@@ -1,6 +1,6 @@
 /** The event deck (dice) and offers (earned by progress). */
 
-import { eur, num } from './format';
+import { gbp, num } from './format';
 import { productById } from './products';
 import { weightedPick, type Rng } from './rng';
 import {
@@ -111,14 +111,14 @@ const DECK: EventDef[] = [
       const newPrice = Math.max(5, Math.round(s.ops.price * 0.85));
       return {
         title: 'A rival just undercut you',
-        body: `A bigger brand launched a similar product and is selling it 15% below your price. Matching them means dropping to €${newPrice}.`,
+        body: `A bigger brand launched a similar product and is selling it 15% below your price. Matching them means dropping to £${newPrice}.`,
         character: 'rival',
         tone: 'bad',
         tier: 'modal',
         choices: [
           {
             id: 'match',
-            label: `Match at €${newPrice}`,
+            label: `Match at £${newPrice}`,
             detail: 'Keep your sales, lose margin on every unit.',
           },
           {
@@ -185,7 +185,7 @@ const DECK: EventDef[] = [
         choices: [
           {
             id: 'fix',
-            label: 'Fix the design (€5,000)',
+            label: 'Fix the design (£5,000)',
             detail: 'Returns drop by 80% from next month.',
           },
           {
@@ -264,7 +264,7 @@ const OFFERS: EventDef[] = [
       const share = amount / (preMoney + amount);
       return {
         title: 'An angel investor wants in',
-        body: `Marta Voss has backed three hardware startups. She'll invest ${eur(amount)} for ${Math.round(share * 100)}% of the company, valuing it at ${eur(preMoney + amount)}. She expects you to grow fast.`,
+        body: `Marta Voss has backed three hardware startups. She'll invest ${gbp(amount)} for ${Math.round(share * 100)}% of the company, valuing it at ${gbp(preMoney + amount)}. She expects you to grow fast.`,
         character: 'marta',
         tone: 'offer',
         tier: 'modal',
@@ -283,7 +283,7 @@ const OFFERS: EventDef[] = [
       s.ledger.funding += amount;
       s.ownership *= 1 - (e.data.share ?? 0);
       s.stats.investorTaken = true;
-      addFeed(s, `Marta invested ${eur(amount)}.`, 'good');
+      addFeed(s, `Marta invested ${gbp(amount)}.`, 'good');
     },
   },
   {
