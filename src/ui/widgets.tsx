@@ -4,38 +4,49 @@ import type { CharacterId } from '../engine/state';
 import { CHARACTERS } from './characters';
 import { prefersReducedMotion } from './format';
 
-/** A number that rolls to its new value. `format` must be a stable function. */
+/**
+ * A number that rolls to its new value. On mount it counts up from `from` (if given) after
+ * `delay` seconds. Under reduced motion it shows the value at once. `format` must be stable.
+ */
 export function AnimatedNumber({
   value,
   format,
   duration = 0.9,
+  from,
+  delay = 0,
 }: {
   value: number;
   format: (n: number) => string;
   duration?: number;
+  from?: number;
+  delay?: number;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const previous = useRef(value);
+  const previous = useRef(from ?? value);
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
-    const from = previous.current;
-    previous.current = value;
-    if (prefersReducedMotion() || from === value) {
+    // `previous` tracks what is on screen, so a restarted effect continues from there.
+    const start = previous.current;
+    if (prefersReducedMotion() || start === value) {
+      previous.current = value;
       node.textContent = format(value);
       return;
     }
-    const controls = animate(from, value, {
+    node.textContent = format(start);
+    const controls = animate(start, value, {
+      delay,
       duration,
       ease: 'easeOut',
       onUpdate: (v) => {
+        previous.current = v;
         node.textContent = format(v);
       },
     });
     return () => {
       controls.stop();
     };
-  }, [value, format, duration]);
+  }, [value, format, duration, delay]);
   return <span ref={ref}>{format(value)}</span>;
 }
 
@@ -61,6 +72,30 @@ export function Avatar({ id, size = 44 }: { id: CharacterId; size?: number }) {
     >
       {c.initials}
     </span>
+  );
+}
+
+/** The head of a funding route card: who offers it, what, how much and how long it takes. */
+export function RouteHead({
+  who,
+  title,
+  amount,
+  time,
+}: {
+  who: CharacterId;
+  title: string;
+  amount: string;
+  time: string;
+}) {
+  return (
+    <div className="route-head">
+      <Avatar id={who} size={32} />
+      <div className="route-top">
+        <strong>{title}</strong>
+        <span className="route-amount">{amount}</span>
+      </div>
+      <span className="route-time">{time}</span>
+    </div>
   );
 }
 

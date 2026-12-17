@@ -62,6 +62,12 @@ export interface Ops {
   owedUnits: number;
   shippingPerUnit: number;
   storagePerUnit: number;
+  /** Founder's outside income paid into the company each month (day job). Not profit. */
+  salary: number;
+  /** VAT rate on sales once registered (prices include it), 0 before. */
+  vatRate: number;
+  /** VAT collected this quarter and not yet billed: in the bank, but the tax office's. */
+  vatCollected: number;
 }
 
 export interface CoreResult {
@@ -84,6 +90,11 @@ export interface CoreResult {
   overhead: number;
   storage: number;
   loanPayments: number;
+  /** Interest part of this month's loan payments: a cost for profit tax. */
+  loanInterest: number;
+  salary: number;
+  /** VAT included in this month's sales: owed to the tax office, not profit. */
+  vat: number;
   operatingProfit: number;
   cashFlow: number;
 }
@@ -185,17 +196,27 @@ export function simulateMonth(ops: Ops, facts: Facts, zWeb: number, zRetail: num
   const overhead = selling || ops.cumulativeSold > 0 ? OVERHEAD_SELLING : OVERHEAD_PRE_LAUNCH;
   const storage = ops.stock * ops.storagePerUnit;
   let loanPayments = 0;
+  let loanInterest = 0;
   for (const loan of ops.loans) {
     if (loan.monthsLeft <= 0) continue;
     loanPayments += loan.monthlyPayment;
     loan.monthsLeft -= 1;
     const interest = (loan.balance * loan.annualRate) / 12;
+    loanInterest += interest;
     loan.balance = Math.max(0, loan.balance - (loan.monthlyPayment - interest));
   }
   ops.loans = ops.loans.filter((loan) => loan.monthsLeft > 0);
 
   ops.cash +=
-    revenueWeb - refunds + retailCollected - ads - shipping - overhead - storage - loanPayments;
+    revenueWeb -
+    refunds +
+    retailCollected -
+    ads -
+    shipping -
+    overhead -
+    storage -
+    loanPayments +
+    ops.salary;
 
   ops.wordOfMouth = unitsWeb + unitsRetail;
   ops.cumulativeSold += unitsWeb + unitsRetail + unitsBackers;
@@ -204,8 +225,11 @@ export function simulateMonth(ops: Ops, facts: Facts, zWeb: number, zRetail: num
     .filter((mod) => mod.monthsLeft > 0);
   ops.month += 1;
 
+  const vat = ((revenueWeb - refunds + revenueRetail) * ops.vatRate) / (1 + ops.vatRate);
+  ops.vatCollected += vat;
+
   const operatingProfit =
-    revenueWeb + revenueRetail - refunds - cogs - shipping - ads - overhead - storage;
+    revenueWeb + revenueRetail - refunds - vat - cogs - shipping - ads - overhead - storage;
 
   return {
     arrivedUnits,
@@ -227,6 +251,9 @@ export function simulateMonth(ops: Ops, facts: Facts, zWeb: number, zRetail: num
     overhead,
     storage,
     loanPayments,
+    loanInterest,
+    salary: ops.salary,
+    vat,
     operatingProfit,
     cashFlow: ops.cash - startCash,
   };

@@ -1,11 +1,13 @@
 import { useId } from 'react';
+import type { ScheduledBill } from '../engine/bills';
 import type { FanPoint } from '../engine/forecast';
 import type { HistoryPoint } from '../engine/state';
 import { percentile } from '../engine/rng';
 import { density, niceTicks } from './chartMath';
-import { eurK, num, ordinal } from './format';
+import { gbpK, num, ordinal } from './format';
 
 const W = 640;
+const RED = '#B91C1C';
 
 // ---------- Cash: history plus a fan of likely futures ----------
 
@@ -17,6 +19,8 @@ export function CashChart({
   fan,
   nowLabel = 'Now',
   maxMonths = 18,
+  bills = [],
+  outOfCashMonth = null,
 }: {
   history: readonly HistoryPoint[];
   startCash: number;
@@ -25,7 +29,13 @@ export function CashChart({
   fan: readonly FanPoint[];
   nowLabel?: string;
   maxMonths?: number;
+  /** Known future outflows, drawn as cliffs. Any source (stock, loans, tax) can feed this. */
+  bills?: readonly Pick<ScheduledBill, 'month' | 'amount' | 'label'>[];
+  /** Month the middle forecast first drops below zero, drawn as a red line. */
+  outOfCashMonth?: number | null;
 }) {
+  const ids = useId();
+  const belowZeroId = `${ids}-below`;
   const H = 250;
   const left = 52;
   const right = W - 16;
@@ -65,20 +75,49 @@ export function CashChart({
     `${start.x},${start.y}`,
   ].join(' ');
   const zeroRisk = fan.find((f) => f.p5 < 0);
+  const zeroY = Math.min(bottom, Math.max(top, y(0)));
+  const medianAt = (m: number) =>
+    m <= nowX ? currentCash : (fan.find((f) => f.month === m)?.p50 ?? currentCash);
+  const pxPerPound = (bottom - top) / (yMax - yMin || 1);
+  const cliffs = [...groupByMonth(bills)]
+    .filter(([m]) => m > nowX && m <= lastMonth)
+    .map(([m, group]) => {
+      const amount = group.reduce((sum, b) => sum + b.amount, 0);
+      const y0 = y(medianAt(m - 1));
+      return {
+        month: m,
+        amount,
+        title: group.map((b) => `${b.label} ${gbpK(b.amount)}`).join(', '),
+        x: x(m),
+        y0,
+        y1: Math.min(bottom, y0 + Math.max(6, amount * pxPerPound)),
+      };
+    });
+  const outX = outOfCashMonth !== null && outOfCashMonth <= lastMonth ? x(outOfCashMonth) : null;
+  const outLabel = outOfCashMonth !== null ? ` Likely out of cash in month ${outOfCashMonth}.` : '';
+  const billsLabel =
+    cliffs.length > 0
+      ? ` Known bills: ${cliffs.map((c) => `${c.title} in month ${c.month}`).join('; ')}.`
+      : '';
   const monthTicks = niceTicks(firstMonth, lastMonth, 6).filter((m) => Number.isInteger(m));
 
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
       role="img"
-      aria-label={`Cash now ${eurK(currentCash)}. In ${fan.length} months the middle estimate is ${eurK(fan[fan.length - 1]?.p50 ?? currentCash)}.`}
+      aria-label={`Cash now ${gbpK(currentCash)}. In ${fan.length} months the middle estimate is ${gbpK(fan[fan.length - 1]?.p50 ?? currentCash)}.${outLabel}${billsLabel}`}
       style={{ width: '100%', height: 'auto' }}
     >
+      <defs>
+        <clipPath id={belowZeroId}>
+          <rect x={left} y={zeroY} width={right - left} height={Math.max(0, bottom - zeroY)} />
+        </clipPath>
+      </defs>
       {ticks.map((t) => (
         <g key={t}>
           <line x1={left} x2={right} y1={y(t)} y2={y(t)} stroke="#ECE8DF" />
           <text x={left - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#5B6169">
-            {eurK(t)}
+            {gbpK(t)}
           </text>
         </g>
       ))}
@@ -91,7 +130,62 @@ export function CashChart({
         strokeWidth="2.5"
         strokeDasharray="6 4"
       />
+      <g clipPath={`url(#${belowZeroId})`}>
+        <rect
+          x={left}
+          y={zeroY}
+          width={right - left}
+          height={Math.max(0, bottom - zeroY)}
+          fill={RED}
+          opacity="0.05"
+        />
+        <polygon points={band('p5', 'p95')} fill={RED} opacity="0.3" />
+        <polygon points={band('p25', 'p75')} fill={RED} opacity="0.45" />
+        <polyline
+          points={median}
+          fill="none"
+          stroke={RED}
+          strokeWidth="2.5"
+          strokeDasharray="6 4"
+        />
+      </g>
       <line x1={left} x2={right} y1={y(0)} y2={y(0)} stroke="#C2410C" strokeWidth="2" />
+      {cliffs.map((c) => (
+        <g key={c.month}>
+          <title>{c.title}</title>
+          <line x1={c.x} x2={c.x} y1={c.y0} y2={c.y1 - 5} stroke={RED} strokeWidth="2.5" />
+          <polygon
+            points={`${c.x - 5},${c.y1 - 7} ${c.x + 5},${c.y1 - 7} ${c.x},${c.y1}`}
+            fill={RED}
+          />
+          <text
+            x={c.x - 6}
+            textAnchor="end"
+            y={Math.max(top + 10, c.y0 - 4)}
+            fontSize="11"
+            fontWeight="700"
+            fill={RED}
+          >
+            {`−${gbpK(c.amount)}`}
+          </text>
+        </g>
+      ))}
+      {outX !== null && outOfCashMonth !== null && (
+        <g>
+          <line x1={outX} x2={outX} y1={top} y2={bottom} stroke={RED} strokeWidth="2.5" />
+          <rect x={outX - 56} y={top - 4} width="112" height="20" rx="10" fill={RED} />
+          <text
+            x={outX}
+            y={top + 10}
+            textAnchor="middle"
+            fontSize="11"
+            fontWeight="700"
+            fill="#fff"
+          >
+            {`Out of cash · M${outOfCashMonth}`}
+          </text>
+        </g>
+      )}
       <polyline
         points={pastLine}
         fill="none"
@@ -111,9 +205,9 @@ export function CashChart({
       >
         {nowLabel}
       </text>
-      {zeroRisk && (
+      {zeroRisk && outX === null && (
         <text x={x(zeroRisk.month)} y={y(0) - 8} textAnchor="middle" fontSize="11" fill="#9A3412">
-          Risk of €0
+          Risk of £0
         </text>
       )}
       {monthTicks.map((m) => (
@@ -318,4 +412,10 @@ export function SalesChart({ history }: { history: readonly HistoryPoint[] }) {
       })}
     </svg>
   );
+}
+
+function groupByMonth<T extends { month: number }>(items: readonly T[]): Map<number, T[]> {
+  const groups = new Map<number, T[]>();
+  for (const item of items) groups.set(item.month, [...(groups.get(item.month) ?? []), item]);
+  return groups;
 }

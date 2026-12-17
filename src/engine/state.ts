@@ -1,10 +1,25 @@
+import type { DesignState } from './design';
 import type { CoreResult, Facts, Ops } from './economics';
+import type { FundingState } from './funding';
 import type { Estimate, Knowledge } from './knowledge';
 import type { FactId } from './products';
+import type { TaxState } from './tax';
 
-export type Status = 'playing' | 'won' | 'lost' | 'timeout';
+export type Status = 'playing' | 'won' | 'lost';
 export type Tone = 'good' | 'bad' | 'neutral' | 'offer';
-export type CharacterId = 'dev' | 'marta' | 'bank' | 'retail' | 'factory' | 'press' | 'rival';
+export type CharacterId =
+  | 'dev'
+  | 'marta'
+  | 'bank'
+  | 'retail'
+  | 'factory'
+  | 'press'
+  | 'rival'
+  | 'grant'
+  | 'tax'
+  | 'boss'
+  | 'family'
+  | 'backers';
 
 export interface Choice {
   id: string;
@@ -23,7 +38,18 @@ export type EventKind =
   | 'pressFeature'
   | 'angelOffer'
   | 'bankOffer'
-  | 'retailOffer';
+  | 'retailOffer'
+  | 'rivalLaunch'
+  | 'toolingReady'
+  | 'customsHold'
+  | 'grantApproved'
+  | 'grantRejected'
+  | 'taxWarning'
+  | 'taxDue'
+  | 'taxPlan'
+  | 'taxPaid'
+  | 'bankRejected'
+  | 'vatRegistered';
 
 export interface GameEvent {
   id: number;
@@ -107,7 +133,6 @@ export interface Stats {
   defectIgnored: boolean;
   loanTaken: boolean;
   investorTaken: boolean;
-  profitableStreak: number;
   launchMonth: number | null;
   lucks: number[];
   researchSpend: number;
@@ -127,7 +152,10 @@ export interface GameState {
   feed: FeedItem[];
   ledger: Ledger;
   monthStartCash: number;
-  pendingResearch: ResearchKind[];
+  /** Research under way, and the month at whose end its results land. */
+  pendingResearch: { kind: ResearchKind; readyMonth: number }[];
+  /** Chosen design. `world` already holds the truth for it. */
+  design: DesignState;
   prototype: { status: 'none' | 'building' | 'done'; readyMonth: number; iterating: boolean };
   crowdfunding: {
     status: 'none' | 'running' | 'done';
@@ -137,6 +165,8 @@ export interface GameState {
   };
   /** Offers already made and one-off events already drawn. */
   offersMade: EventKind[];
+  funding: FundingState;
+  tax: TaxState;
   stats: Stats;
   lastReport: MonthReport | null;
   nextEventId: number;

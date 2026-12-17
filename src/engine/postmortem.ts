@@ -1,6 +1,11 @@
 /** End-of-run analysis: separates bad luck from bad decisions. */
 
+import { gbp, num } from './format';
+import { designLessons } from './designTruth';
+import { fundingLessons } from './funding';
+import { taxHeadline, taxLessons } from './tax';
 import { range90 } from './knowledge';
+import { founderScore, trailingProfit } from './score';
 import { FACT_LABELS, productById, type FactId } from './products';
 import type { GameState } from './state';
 
@@ -31,9 +36,6 @@ export interface PostMortem {
   truth: TruthRow[];
 }
 
-const eur = (n: number) => `€${Math.round(n).toLocaleString('en-GB')}`;
-const num = (n: number) => Math.round(n).toLocaleString('en-GB');
-
 export function luckLabel(p: number | null): string {
   if (p === null) return 'No sales yet';
   if (p < 0.3) return 'Unlucky';
@@ -43,10 +45,8 @@ export function luckLabel(p: number | null): string {
   return 'Lucky';
 }
 
-export function analyse(s: GameState): PostMortem {
-  const product = productById(s.productId);
-  const lucks = s.stats.lucks;
-  const luckAverage = lucks.length > 0 ? lucks.reduce((a, b) => a + b, 0) / lucks.length : null;
+/** Every lesson the run teaches, most important first. `analyse` shows the top three. */
+export function findLessons(s: GameState): Lesson[] {
   const avgPrice = s.stats.unitsSold > 0 ? s.stats.priceUnits / s.stats.unitsSold : s.ops.price;
   const avgUnitCost = s.ops.stock > 0 ? s.ops.stockValue / s.ops.stock : s.world.unitCost;
   const stockValue = s.ops.stockValue;
@@ -59,7 +59,7 @@ export function analyse(s: GameState): PostMortem {
     lessons.push({
       big: num(s.ops.stock),
       title: 'units still in the warehouse',
-      body: `You ordered ${num(s.stats.unitsOrdered)} and sold ${num(s.stats.unitsSold)}. The rest is ${eur(stockValue)} of cash you can't spend.`,
+      body: `You ordered ${num(s.stats.unitsOrdered)} and sold ${num(s.stats.unitsSold)}. The rest is ${gbp(stockValue)} of cash you can't spend.`,
       lesson: 'Order for the likely case. Reorder when it sells.',
       severity: stockValue,
     });
@@ -84,17 +84,17 @@ export function analyse(s: GameState): PostMortem {
     const ratio = avgPrice / s.world.wtp;
     if (ratio > 1.15) {
       lessons.push({
-        big: eur(avgPrice),
+        big: gbp(avgPrice),
         title: 'average price: too high',
-        body: `Most people would only pay about ${eur(s.world.wtp)}. Every euro above that cost you sales.`,
+        body: `Most people would only pay about ${gbp(s.world.wtp)}. Every pound above that cost you sales.`,
         lesson: 'Test prices before you set them.',
         severity: 5000 * ratio,
       });
     } else if (ratio < 0.75) {
       lessons.push({
-        big: eur(s.world.wtp - avgPrice),
+        big: gbp(s.world.wtp - avgPrice),
         title: 'left on the table per sale',
-        body: `You averaged ${eur(avgPrice)} when most people would have paid about ${eur(s.world.wtp)}.`,
+        body: `You averaged ${gbp(avgPrice)} when most people would have paid about ${gbp(s.world.wtp)}.`,
         lesson: 'Small margins compound. A survey shows what people will pay.',
         severity: (s.world.wtp - avgPrice) * s.stats.unitsSold * 0.5,
       });
@@ -106,9 +106,9 @@ export function analyse(s: GameState): PostMortem {
     const margin = avgPrice - avgUnitCost - s.ops.shippingPerUnit;
     if (costPer > margin) {
       lessons.push({
-        big: eur(costPer),
+        big: gbp(costPer),
         title: 'paid for each customer from ads',
-        body: `Each sale only earned about ${eur(margin)} after product and shipping. Ads lost money on every customer, ${eur(s.stats.adSpend)} in all.`,
+        body: `Each sale only earned about ${gbp(margin)} after product and shipping. Ads lost money on every customer, ${gbp(s.stats.adSpend)} in all.`,
         lesson: 'Know what a customer costs before you scale your ads.',
         severity: s.stats.adSpend,
       });
@@ -117,7 +117,7 @@ export function analyse(s: GameState): PostMortem {
 
   if (s.status === 'lost' && owed > 0) {
     lessons.push({
-      big: eur(owed),
+      big: gbp(owed),
       title: 'owed by the retailer when you closed',
       body: 'Retailers pay 60 days after delivery. That money arrived too late to save you.',
       lesson: "A sale isn't cash until it's in the bank.",
@@ -127,7 +127,7 @@ export function analyse(s: GameState): PostMortem {
 
   if (s.status === 'lost' && debt > 0) {
     lessons.push({
-      big: eur(debt),
+      big: gbp(debt),
       title: 'still owed to the bank, personally',
       body: "You guaranteed the loan yourself, so closing the company doesn't clear it.",
       lesson: 'Debt suits businesses that already have steady cash coming in.',
@@ -149,7 +149,7 @@ export function analyse(s: GameState): PostMortem {
     lessons.push({
       big: num(s.world.market),
       title: 'potential customers: a small market',
-      body: 'You never checked how many people might buy. €500 of desk research would have shown it.',
+      body: 'You never checked how many people might buy. £500 of desk research would have shown it.',
       lesson: 'Size the market before you build.',
       severity: 9000,
     });
@@ -165,15 +165,32 @@ export function analyse(s: GameState): PostMortem {
     });
   }
 
-  lessons.sort((a, b) => b.severity - a.severity);
+  lessons.push(...fundingLessons(s));
+  lessons.push(...taxLessons(s));
+  lessons.push(...designLessons(s));
 
+  return lessons.sort((a, b) => b.severity - a.severity);
+}
+
+export function analyse(s: GameState): PostMortem {
+  const product = productById(s.productId);
+  const lucks = s.stats.lucks;
+  const luckAverage = lucks.length > 0 ? lucks.reduce((a, b) => a + b, 0) / lucks.length : null;
+  const stockValue = s.ops.stockValue;
+  const owed = s.ops.receivables.reduce((n, r) => n + r.amount, 0);
+  const lessons = findLessons(s);
+
+  const taxLine = taxHeadline(s);
   let headline: string;
   if (s.status === 'won') {
-    headline = `The ${product.name} is profitable. You built a real business.`;
-  } else if (s.status === 'timeout') {
-    headline = 'Three years in and still not profitable. You call it a day.';
+    headline =
+      trailingProfit(s) > 0
+        ? `Three years on, the ${product.name} is a real business. Your share is worth ${gbp(founderScore(s))}.`
+        : `Three years on and still standing, but the ${product.name} is not yet making a profit.`;
+  } else if (taxLine) {
+    headline = taxLine;
   } else if (stockValue > 10_000) {
-    headline = `You ran out of cash with ${eur(stockValue)} of stock in the warehouse.`;
+    headline = `You ran out of cash with ${gbp(stockValue)} of stock in the warehouse.`;
   } else if (owed > 2_000) {
     headline = 'You ran out of cash while the retailer still owed you money.';
   } else {

@@ -1,6 +1,6 @@
 /** The event deck (dice) and offers (earned by progress). */
 
-import { loanPayment } from './economics';
+import { gbp, num } from './format';
 import { productById } from './products';
 import { weightedPick, type Rng } from './rng';
 import {
@@ -12,25 +12,35 @@ import {
   type GameState,
 } from './state';
 
-type Draft = Omit<GameEvent, 'id' | 'month' | 'kind'>;
+/** An event as a definition creates it; `raiseEvent` fills in id, month and kind. */
+export type EventDraft = Omit<GameEvent, 'id' | 'month' | 'kind'>;
 
-interface EventDef {
+/**
+ * A dice event, offer or moment. Definitions outside this file register in `systems.ts`
+ * (`systemEvents`) so `respond` can resolve their choices.
+ */
+export interface EventDef {
   kind: EventKind;
   /** Happens at most once per run. */
   once?: boolean;
   weight: (s: GameState) => number;
-  create: (s: GameState, rng: Rng) => Draft;
+  create: (s: GameState, rng: Rng) => EventDraft;
   /** Immediate effect, for events with no choices. */
   onCreate?: (s: GameState, e: GameEvent) => void;
   apply?: (s: GameState, e: GameEvent, choiceId: string) => void;
 }
 
-const fmt = (n: number) => Math.round(n).toLocaleString('en-GB');
 const selling = (s: GameState) => isLaunched(s) && s.ops.stock > 0;
 const info = (): Choice[] => [];
 
+/** Evidence an angel needs before making an offer, with a finished prototype. */
+export const ANGEL_EVIDENCE = 2;
+/** What the angel offers: more once there is real traction. */
+export const ANGEL_AMOUNT = 80_000;
+export const ANGEL_TRACTION_AMOUNT = 120_000;
+
 /** How much solid evidence the player has: researched facts plus traction. */
-function evidence(s: GameState): number {
+export function evidence(s: GameState): number {
   const researched = (['wtp', 'market', 'cac'] as const).filter(
     (f) => s.knowledge[f].sigma <= 0.3,
   ).length;
@@ -101,14 +111,14 @@ const DECK: EventDef[] = [
       const newPrice = Math.max(5, Math.round(s.ops.price * 0.85));
       return {
         title: 'A rival just undercut you',
-        body: `A bigger brand launched a similar product and is selling it 15% below your price. Matching them means dropping to €${newPrice}.`,
+        body: `A bigger brand launched a similar product and is selling it 15% below your price. Matching them means dropping to £${newPrice}.`,
         character: 'rival',
         tone: 'bad',
         tier: 'modal',
         choices: [
           {
             id: 'match',
-            label: `Match at €${newPrice}`,
+            label: `Match at £${newPrice}`,
             detail: 'Keep your sales, lose margin on every unit.',
           },
           {
@@ -175,7 +185,7 @@ const DECK: EventDef[] = [
         choices: [
           {
             id: 'fix',
-            label: 'Fix the design (€5,000)',
+            label: 'Fix the design (£5,000)',
             detail: 'Returns drop by 80% from next month.',
           },
           {
@@ -224,7 +234,7 @@ const DECK: EventDef[] = [
       const lost = Math.round(s.ops.stock * 0.08);
       return {
         title: 'Warehouse roof leaked',
-        body: `${fmt(lost)} units were ruined. Insurance doesn't cover it.`,
+        body: `${num(lost)} units were ruined. Insurance doesn't cover it.`,
         character: 'factory',
         tone: 'bad',
         tier: 'toast',
@@ -246,15 +256,15 @@ const OFFERS: EventDef[] = [
   {
     kind: 'angelOffer',
     // Angels back evidence: real research or real customers.
-    weight: (s) => (s.prototype.status === 'done' && evidence(s) >= 2 ? 1 : 0),
+    weight: (s) => (s.prototype.status === 'done' && evidence(s) >= ANGEL_EVIDENCE ? 1 : 0),
     create: (s) => {
       const traction = s.ops.cumulativeSold >= 300;
-      const amount = traction ? 120_000 : 80_000;
+      const amount = traction ? ANGEL_TRACTION_AMOUNT : ANGEL_AMOUNT;
       const preMoney = Math.round((200_000 + s.stats.revenue * 3) / 10_000) * 10_000;
       const share = amount / (preMoney + amount);
       return {
         title: 'An angel investor wants in',
-        body: `Marta Voss has backed three hardware startups. She'll invest €${fmt(amount)} for ${Math.round(share * 100)}% of the company, valuing it at €${fmt(preMoney + amount)}. She expects you to grow fast.`,
+        body: `Marta Voss has backed three hardware startups. She'll invest ${gbp(amount)} for ${Math.round(share * 100)}% of the company, valuing it at ${gbp(preMoney + amount)}. She expects you to grow fast.`,
         character: 'marta',
         tone: 'offer',
         tier: 'modal',
@@ -273,45 +283,7 @@ const OFFERS: EventDef[] = [
       s.ledger.funding += amount;
       s.ownership *= 1 - (e.data.share ?? 0);
       s.stats.investorTaken = true;
-      addFeed(s, `Marta invested €${fmt(amount)}.`, 'good');
-    },
-  },
-  {
-    kind: 'bankOffer',
-    // Banks lend against a track record: three months of sales.
-    weight: (s) => (s.history.filter((h) => h.unitsSold > 0).length >= 3 ? 1 : 0),
-    create: () => {
-      const amount = 25_000;
-      const payment = Math.round(loanPayment(amount, 0.085, 60));
-      return {
-        title: 'The bank will lend to you',
-        body: `Harbour Bank offers €${fmt(amount)} at 8.5% over 5 years: €${fmt(payment)} a month from next month, whatever happens. You'd have to guarantee it personally.`,
-        character: 'bank',
-        tone: 'offer',
-        tier: 'modal',
-        choices: [
-          { id: 'accept', label: 'Take the loan', detail: 'Cash now, fixed repayments.' },
-          { id: 'decline', label: 'No thanks', detail: 'No debt, no guarantee.' },
-        ],
-        data: { amount, payment },
-        luck: null,
-      };
-    },
-    apply: (s, e, choice) => {
-      if (choice !== 'accept') return;
-      const amount = e.data.amount ?? 0;
-      s.ops.cash += amount;
-      s.ledger.funding += amount;
-      s.ops.loans.push({
-        name: 'Harbour Bank',
-        balance: amount,
-        annualRate: 0.085,
-        monthlyPayment: e.data.payment ?? 0,
-        monthsLeft: 60,
-        personalGuarantee: true,
-      });
-      s.stats.loanTaken = true;
-      addFeed(s, `Borrowed €${fmt(amount)} from Harbour Bank.`, 'neutral');
+      addFeed(s, `Marta invested ${gbp(amount)}.`, 'good');
     },
   },
   {
@@ -343,7 +315,14 @@ const OFFERS: EventDef[] = [
   },
 ];
 
-function materialise(s: GameState, def: EventDef, rng: Rng): GameEvent {
+/** Choice id sent when the player acknowledges a moment (a modal event with no choices). */
+export const ACKNOWLEDGE = 'ok';
+
+/**
+ * Create an event from its definition, run its immediate effect and add it to the feed.
+ * Events with choices, and modal "moments" with none, wait in the inbox until answered.
+ */
+export function raiseEvent(s: GameState, def: EventDef, rng: Rng): GameEvent {
   const event: GameEvent = {
     ...def.create(s, rng),
     id: s.nextEventId++,
@@ -351,7 +330,7 @@ function materialise(s: GameState, def: EventDef, rng: Rng): GameEvent {
     kind: def.kind,
   };
   def.onCreate?.(s, event);
-  if (event.choices.length > 0) s.inbox.push(event);
+  if (event.choices.length > 0 || event.tier === 'modal') s.inbox.push(event);
   addFeed(s, event.title, event.tone);
   return event;
 }
@@ -363,7 +342,7 @@ export function drawEvent(s: GameState, rng: Rng): GameEvent | null {
     d.once && s.offersMade.includes(d.kind) ? 0 : d.weight(s),
   );
   if (def?.once) s.offersMade.push(def.kind);
-  return def ? materialise(s, def, rng) : null;
+  return def ? raiseEvent(s, def, rng) : null;
 }
 
 /** Offers earned by progress, each made once. */
@@ -372,16 +351,22 @@ export function checkOffers(s: GameState, rng: Rng): GameEvent[] {
   for (const def of OFFERS) {
     if (s.offersMade.includes(def.kind) || def.weight(s) <= 0) continue;
     s.offersMade.push(def.kind);
-    made.push(materialise(s, def, rng));
+    made.push(raiseEvent(s, def, rng));
     break; // At most one offer a month keeps the pop-ups special.
   }
   return made;
 }
 
-export function applyChoice(s: GameState, eventId: number, choiceId: string): void {
+/** Resolve an inbox event. `extraDefs` are definitions owned by other modules. */
+export function applyChoice(
+  s: GameState,
+  eventId: number,
+  choiceId: string,
+  extraDefs: readonly EventDef[] = [],
+): void {
   const event = s.inbox.find((e) => e.id === eventId);
   if (!event) return;
-  const def = [...DECK, ...OFFERS].find((d) => d.kind === event.kind);
+  const def = [...DECK, ...OFFERS, ...extraDefs].find((d) => d.kind === event.kind);
   def?.apply?.(s, event, choiceId);
   s.inbox = s.inbox.filter((e) => e.id !== eventId);
 }

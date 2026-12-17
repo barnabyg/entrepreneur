@@ -1,60 +1,72 @@
+import type { ReactNode } from 'react';
 import { expectedDemand } from '../engine/economics';
+import { vatInPrice } from '../engine/vat';
 import {
+  buildPrototype,
   canBuildPrototype,
   canCrowdfund,
   canResearch,
   PROTOTYPE_COST,
+  PROTOTYPE_MONTHS,
   RESEARCH,
+  RESEARCH_MONTHS,
 } from '../engine/game';
+import { stageMonths } from '../engine/pace';
 import { confidence, range90, type Estimate } from '../engine/knowledge';
+import { currentStage, STAGES, stagesDone, type StageId } from '../engine/roadmap';
 import { FACT_LABELS, productById, type FactId } from '../engine/products';
 import type { FeedItem, GameState, ResearchKind } from '../engine/state';
-import { eur, formatFact, num } from './format';
+import { DesignStage } from './design';
+import { ManufacturingStage } from './manufacturing';
+import { gbp, formatFact, num } from './format';
+import { PendingApplications } from './businessCase';
+import { FundingStage } from './funding';
+import { VAT_COLOUR } from './vat';
 import { Avatar, ProductArt } from './widgets';
+import type { Update } from './update';
 
 // ---------- Pipeline ----------
 
+/** The roadmap. Game actions go through `update`; the `on…` callbacks only open dialogs. */
 export function Pipeline({
   state,
-  onPrototype,
   onOrder,
   onCrowdfund,
+  update,
+  onDesign,
+  onMethod,
 }: {
   state: GameState;
-  onPrototype: () => void;
+  update: Update;
+  onDesign: () => void;
+  onMethod: () => void;
   onOrder: () => void;
   onCrowdfund: () => void;
 }) {
   const product = productById(state.productId);
-  const researched = (['wtp', 'market', 'cac'] as const).some(
-    (f) => state.knowledge[f].source !== 'Gut feeling',
-  );
+  const done = stagesDone(state);
+  const current = currentStage(state);
   const proto = state.prototype;
-  const launched = state.stats.launchMonth !== null;
+  const launched = done.launch;
   const inTransit = state.ops.orders.length > 0;
-  const steps = [
-    { title: 'Idea', done: true },
-    { title: 'Research', done: researched },
-    { title: 'Prototype', done: proto.status === 'done' },
-    { title: 'First batch', done: state.stats.unitsOrdered > 0 },
-    { title: 'Launch', done: launched },
-    { title: 'Scale', done: state.ops.retailActive },
-  ];
-  const current = steps.findIndex((s) => !s.done);
   const protoBlock = canBuildPrototype(state);
   const crowdBlock = canCrowdfund(state);
 
-  const body = (i: number) => {
-    switch (i) {
-      case 0:
-        return <span className="hint">{product.tagline}</span>;
-      case 1:
-        return (
-          <span className="hint">
-            {researched ? 'Some estimates tested.' : 'Narrow your estimates in the market panel.'}
-          </span>
-        );
-      case 2:
+  // One entry per stage id: inserting a stage in `STAGES` makes TypeScript ask for it here.
+  const stages: Record<StageId, { title: string; body: () => ReactNode }> = {
+    idea: { title: 'Idea', body: () => <span className="hint">{product.tagline}</span> },
+    research: {
+      title: 'Research',
+      body: () => (
+        <span className="hint">
+          {done.research ? 'Some estimates tested.' : 'Narrow your estimates in the market panel.'}
+        </span>
+      ),
+    },
+    design: { title: 'Design', body: () => <DesignStage state={state} onOpen={onDesign} /> },
+    prototype: {
+      title: 'Prototype',
+      body: () => {
         if (proto.status === 'done') return <span className="hint">Ready. Factory quote in.</span>;
         if (proto.status === 'building')
           return <span className="hint">Ready at the end of month {proto.readyMonth}.</span>;
@@ -64,12 +76,26 @@ export function Pipeline({
             className="btn btn-dark btn-small"
             disabled={protoBlock !== null}
             title={protoBlock ?? undefined}
-            onClick={onPrototype}
+            onClick={() => {
+              update(buildPrototype);
+            }}
           >
-            Build prototype · {eur(PROTOTYPE_COST)} · 2 months
+            Build prototype · {gbp(PROTOTYPE_COST)} · {stageMonths(state, PROTOTYPE_MONTHS)} months
           </button>
         );
-      case 3:
+      },
+    },
+    funding: {
+      title: 'Funding',
+      body: () => <FundingStage state={state} update={update} onCrowdfund={onCrowdfund} />,
+    },
+    manufacturing: {
+      title: 'Manufacturing',
+      body: () => <ManufacturingStage state={state} update={update} onOpen={onMethod} />,
+    },
+    firstBatch: {
+      title: 'First batch',
+      body: () => {
         if (inTransit && !launched) {
           const o = state.ops.orders[0];
           return (
@@ -86,47 +112,57 @@ export function Pipeline({
           <button
             type="button"
             className="btn btn-primary btn-small"
-            disabled={proto.status !== 'done'}
-            title={proto.status !== 'done' ? 'Needs a finished prototype' : undefined}
+            disabled={proto.status !== 'done' || !done.manufacturing}
+            title={
+              proto.status !== 'done'
+                ? 'Needs a finished prototype'
+                : !done.manufacturing
+                  ? 'Decide how it is made first'
+                  : undefined
+            }
             onClick={onOrder}
           >
             Plan a factory order…
           </button>
         );
-      case 4:
-        return launched ? (
+      },
+    },
+    launch: {
+      title: 'Launch',
+      body: () =>
+        launched ? (
           <span className="hint">On sale since month {state.stats.launchMonth}.</span>
         ) : (
           <span className="hint">Starts when stock arrives.</span>
-        );
-      default:
-        return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {launched && (
-              <button type="button" className="btn btn-small" onClick={onOrder}>
-                Reorder stock…
-              </button>
-            )}
-            {state.crowdfunding.status === 'none' && (
-              <button
-                type="button"
-                className="btn btn-small"
-                disabled={crowdBlock !== null}
-                title={crowdBlock ?? undefined}
-                onClick={onCrowdfund}
-              >
-                Run a crowdfunding campaign…
-              </button>
-            )}
-            {state.crowdfunding.status === 'running' && (
-              <span className="hint">Crowdfunding campaign running this month.</span>
-            )}
-            {state.ops.retailActive && (
-              <span className="hint">Selling through Greenhaus Home.</span>
-            )}
-          </div>
-        );
-    }
+        ),
+    },
+    scale: {
+      title: 'Scale',
+      body: () => (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {launched && (
+            <button type="button" className="btn btn-small" onClick={onOrder}>
+              Reorder stock…
+            </button>
+          )}
+          {state.crowdfunding.status === 'none' && (
+            <button
+              type="button"
+              className="btn btn-small"
+              disabled={crowdBlock !== null}
+              title={crowdBlock ?? undefined}
+              onClick={onCrowdfund}
+            >
+              Run a crowdfunding campaign…
+            </button>
+          )}
+          {state.crowdfunding.status === 'running' && (
+            <span className="hint">Crowdfunding campaign running this month.</span>
+          )}
+          {state.ops.retailActive && <span className="hint">Selling through Greenhaus Home.</span>}
+        </div>
+      ),
+    },
   };
 
   return (
@@ -141,15 +177,18 @@ export function Pipeline({
         </div>
       </div>
       <ol className="pipeline">
-        {steps.map((s, i) => (
+        {STAGES.map((id, i) => (
           <li
-            key={s.title}
-            className={`step ${s.done ? 'done' : ''} ${i === current ? 'current' : ''}`}
+            key={id}
+            className={`step ${done[id] ? 'done' : ''} ${id === current ? 'current' : ''}`}
           >
-            <span className="dot">{s.done ? '✓' : i + 1}</span>
+            <span className="dot">{done[id] ? '✓' : i + 1}</span>
             <div className="step-body">
-              <span className="step-title">{s.title}</span>
-              {body(i)}
+              <span className="step-title">
+                {stages[id].title}
+                {id === 'funding' && <PendingApplications state={state} />}
+              </span>
+              {stages[id].body()}
             </div>
           </li>
         ))}
@@ -177,8 +216,9 @@ function FactBar({
   fact: FactId;
   estimate: Estimate;
   prior: { median: number; sigma: number };
-  pending: boolean;
-  research: { kind: ResearchKind; block: string | null } | null;
+  /** Month at whose end results land, while research is under way. */
+  pending: number | null;
+  research: { kind: ResearchKind; block: string | null; months: number } | null;
   onResearch: (kind: ResearchKind) => void;
 }) {
   const [lo, hi] = range90(estimate);
@@ -207,8 +247,8 @@ function FactBar({
         <span className={`tag-${level}`}>
           {levelText} · {estimate.source}
         </span>
-        {pending ? (
-          <span className="hint">Results at month end</span>
+        {pending !== null ? (
+          <span className="hint">Results at the end of month {pending}</span>
         ) : (
           def &&
           research &&
@@ -222,7 +262,8 @@ function FactBar({
                 onResearch(research.kind);
               }}
             >
-              {def.label} · {eur(def.cost)}
+              {def.label} · {gbp(def.cost)} ·{' '}
+              {research.months === 1 ? '1 month' : `${research.months} months`}
             </button>
           )
         )}
@@ -253,8 +294,16 @@ export function KnowledgePanel({
             fact={fact}
             estimate={state.knowledge[fact]}
             prior={product.priors[fact]}
-            pending={kind !== undefined && state.pendingResearch.includes(kind)}
-            research={kind ? { kind, block: canResearch(state, kind) } : null}
+            pending={state.pendingResearch.find((p) => p.kind === kind)?.readyMonth ?? null}
+            research={
+              kind
+                ? {
+                    kind,
+                    block: canResearch(state, kind),
+                    months: stageMonths(state, RESEARCH_MONTHS),
+                  }
+                : null
+            }
             onResearch={onResearch}
           />
         );
@@ -287,6 +336,9 @@ export function EconomicsPanel({
   const unitCost = ops.stock > 0 ? ops.stockValue / ops.stock : medians.unitCost;
   const adPerSale = ops.adBudget / units;
   const parts = [
+    ...(ops.vatRate > 0
+      ? [{ label: 'VAT', value: vatInPrice(ops.price, ops.vatRate), colour: VAT_COLOUR }]
+      : []),
     { label: 'Factory', value: unitCost, colour: '#3A3F45' },
     { label: 'Shipping & fees', value: ops.shippingPerUnit, colour: '#6B7280' },
     { label: 'Ads per sale (est.)', value: adPerSale, colour: '#C2410C' },
@@ -307,18 +359,18 @@ export function EconomicsPanel({
             <button
               type="button"
               className="btn"
-              aria-label="Lower price by €1"
+              aria-label="Lower price by £1"
               onClick={() => {
                 onPrice(ops.price - 1);
               }}
             >
               −
             </button>
-            <span className="big-number">€{ops.price}</span>
+            <span className="big-number">£{ops.price}</span>
             <button
               type="button"
               className="btn"
-              aria-label="Raise price by €1"
+              aria-label="Raise price by £1"
               onClick={() => {
                 onPrice(ops.price + 1);
               }}
@@ -332,7 +384,7 @@ export function EconomicsPanel({
             Ad budget per month
           </label>
           <span className="big-number" style={{ textAlign: 'left' }}>
-            {eur(ops.adBudget)}
+            {gbp(ops.adBudget)}
           </span>
           <input
             id="ad-budget"
@@ -348,28 +400,28 @@ export function EconomicsPanel({
         </div>
       </div>
       <span className="hint">
-        Where {eur(ops.price)} goes, per unit sold online (your estimates)
+        Where {gbp(ops.price)} goes, per unit sold online (your estimates)
       </span>
       <div className="split-bar" aria-hidden="true">
         {parts.map((p) => (
           <div key={p.label} style={{ width: `${(p.value / total) * 100}%`, background: p.colour }}>
-            {p.value / total > 0.09 ? eur(p.value) : ''}
+            {p.value / total > 0.09 ? gbp(p.value) : ''}
           </div>
         ))}
         {profit > 0 && (
           <div style={{ width: `${(profit / total) * 100}%`, background: '#0F766E' }}>
-            {profit / total > 0.09 ? eur(profit) : ''}
+            {profit / total > 0.09 ? gbp(profit) : ''}
           </div>
         )}
       </div>
       <div className="legend">
         {parts.map((p) => (
           <span key={p.label} style={{ ['--c' as string]: p.colour }}>
-            {p.label} {eur(p.value)}
+            {p.label} {gbp(p.value)}
           </span>
         ))}
         <span style={{ ['--c' as string]: profit > 0 ? '#0F766E' : '#B91C1C' }}>
-          {profit > 0 ? `Profit ${eur(profit)}` : `Loss ${eur(-profit)}`}
+          {profit > 0 ? `Profit ${gbp(profit)}` : `Loss ${gbp(-profit)}`}
         </span>
       </div>
       <span className="hint">
@@ -406,7 +458,7 @@ export function WarehousePanel({ state }: { state: GameState }) {
       <div className="row" style={{ gap: 18, fontSize: 14 }}>
         <span>
           <strong>{num(ops.stock)}</strong> in stock
-          {ops.stock > 0 ? ` (${eur(ops.stock * avg)} of cash)` : ''}
+          {ops.stock > 0 ? ` (${gbp(ops.stock * avg)} of cash)` : ''}
         </span>
         {ops.owedUnits > 0 && (
           <span style={{ color: '#6D28D9' }}>
@@ -431,7 +483,7 @@ export function WarehousePanel({ state }: { state: GameState }) {
           </svg>
           <span>
             {num(o.qty)} units arriving month {o.arrivesMonth}. Balance due then:{' '}
-            <strong>{eur(o.balanceDue)}</strong>
+            <strong>{gbp(o.balanceDue)}</strong>
           </span>
         </div>
       ))}
@@ -440,12 +492,12 @@ export function WarehousePanel({ state }: { state: GameState }) {
       )}
       {owedTotal > 0 && (
         <span className="hint">
-          Retailers owe you <strong>{eur(owedTotal)}</strong>, paid 60 days after delivery.
+          Retailers owe you <strong>{gbp(owedTotal)}</strong>, paid 60 days after delivery.
         </span>
       )}
       {ops.loans.map((l) => (
         <span key={l.name} className="hint">
-          {l.name} loan: {eur(l.monthlyPayment)} a month, {l.monthsLeft} months left.
+          {l.name} loan: {gbp(l.monthlyPayment)} a month, {l.monthsLeft} months left.
         </span>
       ))}
     </section>

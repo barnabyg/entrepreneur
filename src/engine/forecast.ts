@@ -1,8 +1,10 @@
 /** Monte Carlo forecasts drawn from the player's beliefs, never from the hidden truth. */
 
+import type { ScheduledBill } from './bills';
 import { OVERHEAD_SELLING, simulateMonth, type Ops } from './economics';
 import { sampleFacts, type Knowledge } from './knowledge';
 import { normal, percentile, stream } from './rng';
+import { endsQuarter, VAT_DUE_DELAY } from './vat';
 
 export interface FanPoint {
   month: number;
@@ -13,22 +15,41 @@ export interface FanPoint {
   p95: number;
 }
 
-/** Cash over the next months under the current plan, as percentile bands. */
+/**
+ * Cash over the next months under the current plan, as percentile bands.
+ * `bills` that `simulateMonth` does not already pay (`simulated: false`) are taken off every path
+ * from their month on. VAT collected on each path is paid the month after its quarter ends,
+ * as the tax office bills it.
+ */
 export function forecastCash(
   ops: Ops,
   knowledge: Knowledge,
   seed: number,
   months = 6,
   samples = 160,
+  bills: readonly ScheduledBill[] = [],
 ): FanPoint[] {
+  const extra = Array.from({ length: months }, (_, m) =>
+    bills
+      .filter((b) => !b.simulated && b.month <= ops.month + m)
+      .reduce((sum, b) => sum + b.amount, 0),
+  );
   const paths: number[][] = Array.from({ length: months }, () => []);
   for (let i = 0; i < samples; i++) {
     const rng = stream(seed, 'forecast', ops.month, i);
     const facts = sampleFacts(knowledge, rng);
     const sim = structuredClone(ops);
+    const vatBills: { month: number; amount: number }[] = [];
     for (let m = 0; m < months; m++) {
+      const month = sim.month;
       simulateMonth(sim, facts, normal(rng), normal(rng));
-      paths[m]?.push(sim.cash);
+      // The same quarter rule as the tax office's: billed at quarter end, paid later.
+      for (const bill of vatBills) if (bill.month === month) sim.cash -= bill.amount;
+      if (endsQuarter(month)) {
+        vatBills.push({ month: month + VAT_DUE_DELAY, amount: sim.vatCollected });
+        sim.vatCollected = 0;
+      }
+      paths[m]?.push(sim.cash - (extra[m] ?? 0));
     }
   }
   return paths.map((values, m) => {
@@ -42,6 +63,11 @@ export function forecastCash(
       p95: percentile(sorted, 0.95),
     };
   });
+}
+
+/** First forecast month whose middle estimate is below zero, or null if none is. */
+export function outOfCashMonth(fan: readonly FanPoint[]): number | null {
+  return fan.find((f) => f.p50 < 0)?.month ?? null;
 }
 
 export interface SalesForecast {

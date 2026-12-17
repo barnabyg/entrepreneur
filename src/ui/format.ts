@@ -1,20 +1,18 @@
+import { range90, type Estimate } from '../engine/knowledge';
 import type { FactId } from '../engine/products';
 
-export const eur = (n: number): string =>
-  `${n < 0 ? '−' : ''}€${Math.round(Math.abs(n)).toLocaleString('en-GB')}`;
+import { num } from '../engine/format';
 
-export const eurK = (n: number): string => {
+export { capitalise, gbp, num, pct } from '../engine/format';
+
+export const gbpK = (n: number): string => {
   const abs = Math.abs(n);
   const sign = n < 0 ? '−' : '';
-  if (abs >= 1_000_000) return `${sign}€${(abs / 1_000_000).toFixed(1)}m`;
-  if (abs >= 10_000) return `${sign}€${Math.round(abs / 1000)}k`;
-  if (abs >= 1_000) return `${sign}€${(abs / 1000).toFixed(1)}k`;
-  return `${sign}€${Math.round(abs)}`;
+  if (abs >= 1_000_000) return `${sign}£${(abs / 1_000_000).toFixed(1)}m`;
+  if (abs >= 10_000) return `${sign}£${Math.round(abs / 1000)}k`;
+  if (abs >= 1_000) return `${sign}£${(abs / 1000).toFixed(1)}k`;
+  return `${sign}£${Math.round(abs)}`;
 };
-
-export const num = (n: number): string => Math.round(n).toLocaleString('en-GB');
-
-export const pct = (n: number): string => `${Math.round(n * 100)}%`;
 
 export function ordinal(n: number): string {
   const r = Math.round(n);
@@ -57,8 +55,23 @@ export function formatFact(fact: FactId, v: number): string {
     case 'defect':
       return `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%`;
     case 'unitCost':
-      return `€${v.toFixed(2)}`;
+      return `£${v.toFixed(2)}`;
     default:
-      return `€${Math.round(v)}`;
+      return `£${Math.round(v)}`;
   }
+}
+
+/** A maker's lead time as the player knows it: quoted exactly, or an estimated range. */
+export function leadTimeText(o: { low: number; high: number; known: boolean }): string {
+  const unit = (n: number) => (n === 1 ? 'month' : 'months');
+  return o.known
+    ? `${o.low} ${unit(o.low)}, quoted`
+    : `${o.low}–${o.high} ${unit(o.high)}, estimate`;
+}
+
+/** A monthly customs-hold risk estimate as a 9-in-10 range. */
+export function customsText(e: Estimate): string {
+  if (e.median <= 0) return 'None';
+  const [lo, hi] = range90(e);
+  return `${Math.round(lo * 100)}–${Math.round(Math.min(hi, 1) * 100)}% a month`;
 }

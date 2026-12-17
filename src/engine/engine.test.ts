@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { chooseMaterial } from './design';
 import { OVERHEAD_PRE_LAUNCH, priceMultiplier, unitCostFor } from './economics';
 import { forecastCash, forecastSellingMonth } from './forecast';
 import {
@@ -11,7 +12,9 @@ import {
   setAdBudget,
   STARTING_CASH,
 } from './game';
+import { askFamily, quitDayJob } from './funding';
 import { range90, refine } from './knowledge';
+import { chooseMethod } from './manufacturing';
 import { analyse } from './postmortem';
 import { normal, normalCdf, percentile, stream } from './rng';
 import type { GameState } from './state';
@@ -89,7 +92,7 @@ describe('game', () => {
   });
 
   it('charges only overhead in an idle pre-launch month', () => {
-    const { state } = endMonth(newGame('sprig', 1));
+    const { state } = endMonth(quitDayJob(newGame('sprig', 1)));
     expect(state.ops.cash).toBe(STARTING_CASH - OVERHEAD_PRE_LAUNCH);
     expect(state.ops.month).toBe(2);
   });
@@ -97,27 +100,36 @@ describe('game', () => {
   it('research narrows the estimate at month end', () => {
     const s = buyResearch(newGame('sprig', 5), 'survey');
     expect(s.ops.cash).toBe(STARTING_CASH - 2_500);
-    const after = endMonth(s).state;
+    // On the day job it takes two months.
+    const after = endMonth(endMonth(s).state).state;
     expect(after.knowledge.wtp.sigma).toBeLessThan(s.knowledge.wtp.sigma);
     expect(after.knowledge.wtp.source).toBe('Customer survey');
   });
 
   it('takes a deposit, delivers after the lead time and collects the balance', () => {
-    let s = advance(buildPrototype(newGame('sprig', 9)), 2);
+    let s = advance(
+      buildPrototype(
+        chooseMethod(
+          chooseMaterial(askFamily(quitDayJob(newGame('sprig', 9))), 'glass'),
+          'smallBatch',
+        ),
+      ),
+      2,
+    );
     expect(s.prototype.status).toBe('done');
-    const { unitCost, deposit } = orderQuote(s, 1000);
+    const { unitCost, deposit } = orderQuote(s, 500);
     const before = s.ops.cash;
     const orderMonth = s.ops.month;
-    s = placeOrder(s, 1000);
+    s = placeOrder(s, 500);
     expect(s.ops.cash).toBeCloseTo(before - deposit, 6);
     // A random customs delay may push delivery back, never earlier than the lead time.
     let report = endMonth(s).report;
     for (let i = 0; i < 4 && report.core.arrivedUnits === 0; i++) {
       ({ state: s, report } = endMonth(s));
     }
-    expect(report.month).toBeGreaterThanOrEqual(orderMonth + 2);
-    expect(report.core.arrivedUnits).toBe(1000);
-    expect(report.core.balancePaid).toBeCloseTo(1000 * unitCost - deposit, 6);
+    expect(report.month).toBeGreaterThanOrEqual(orderMonth + 1);
+    expect(report.core.arrivedUnits).toBe(500);
+    expect(report.core.balancePaid).toBeCloseTo(500 * unitCost - deposit, 6);
     expect(report.launch).not.toBeNull();
     expect(report.luck).toBeCloseTo(normalCdf(normal(stream(s.seed, 'sales', report.month))), 10);
   });

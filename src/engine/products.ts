@@ -9,6 +9,110 @@ export interface Prior {
   sigma: number;
 }
 
+/** Defect rates stay within these bounds whatever materials, methods and fixes do. */
+export const DEFECT_MIN = 0.005;
+export const DEFECT_MAX = 0.35;
+
+export function clampDefect(rate: number): number {
+  return Math.min(DEFECT_MAX, Math.max(DEFECT_MIN, rate));
+}
+
+/** Facts a material shifts. `shipping` scales the product's shipping cost per unit. */
+export type DesignFact = 'unitCost' | 'defect' | 'wtp' | 'shipping';
+
+/** A material the product can be made from. Each effect is a lognormal belief about a
+ * multiplier on the product's base fact; the hidden truth is drawn from the same belief. */
+export interface MaterialDef {
+  id: string;
+  name: string;
+  /** One line on the trade-off, shown on the material card. */
+  blurb: string;
+  /** Art style for the card illustration. */
+  finish: 'clear' | 'matte' | 'glazed' | 'metal' | 'soft' | 'woven';
+  effects: Record<DesignFact, Prior>;
+}
+
+function effects(unitCost: number, defect: number, wtp: number, shipping: number) {
+  return {
+    unitCost: { median: unitCost, sigma: 0.12 },
+    defect: { median: defect, sigma: 0.3 },
+    wtp: { median: wtp, sigma: 0.07 },
+    shipping: { median: shipping, sigma: 0.06 },
+  };
+}
+
+export type MethodId = 'smallBatch' | 'injection' | 'overseas';
+
+/** Facts a manufacturing method shifts, as multipliers on the material's truth. */
+export type MethodFact = 'unitCost' | 'defect';
+
+/** How the product is made. Unit cost and defect effects are hidden lognormal multipliers;
+ * lead time and customs risk are hidden too (see `methodLogistics`). Tooling and order sizes
+ * are quoted, known facts. */
+export interface MethodDef {
+  id: MethodId;
+  name: string;
+  blurb: string;
+  effects: Record<MethodFact, Prior>;
+  /** Paid up front before the first order with this method; 0 for none. */
+  toolingCost: number;
+  /** Months to make the tooling. The toolmaker's time, not yours. */
+  toolingMonths: number;
+  /** Months from order to delivery the maker quotes at best. */
+  leadTime: number;
+  /** Chance that this maker really takes a month longer than `leadTime`. */
+  leadTimeSlip: number;
+  /** Order sizes the maker accepts, smallest first. */
+  sizes: readonly number[];
+  /** Typical extra monthly chance that a shipment in transit is held at customs for a month.
+   * The truth for a run is drawn around it (`CUSTOMS_SIGMA`). */
+  customsRisk: number;
+}
+
+/** The three ways to make a product. `mould` is the injection mould price for this product. */
+function methods(mould: number): readonly MethodDef[] {
+  return [
+    {
+      id: 'smallBatch',
+      name: 'Small batch',
+      blurb: 'A local workshop and 3D printers. No tooling and quick, but every unit is dear.',
+      effects: { unitCost: { median: 1.3, sigma: 0.1 }, defect: { median: 1.15, sigma: 0.2 } },
+      toolingCost: 0,
+      toolingMonths: 0,
+      leadTime: 1,
+      leadTimeSlip: 0.15,
+      sizes: [100, 250, 500],
+      customsRisk: 0,
+    },
+    {
+      id: 'injection',
+      name: 'Injection moulding',
+      blurb:
+        'A steel mould up front, then cheap, consistent units. A design change means a new mould.',
+      effects: { unitCost: { median: 0.8, sigma: 0.08 }, defect: { median: 0.85, sigma: 0.2 } },
+      toolingCost: mould,
+      toolingMonths: 2,
+      leadTime: 2,
+      leadTimeSlip: 0.25,
+      sizes: [1000, 2500, 5000, 10000],
+      customsRisk: 0,
+    },
+    {
+      id: 'overseas',
+      name: 'Overseas factory',
+      blurb:
+        'The lowest unit cost, at volume only. Three months by sea, more defects, more customs trouble.',
+      effects: { unitCost: { median: 0.6, sigma: 0.1 }, defect: { median: 1.6, sigma: 0.3 } },
+      toolingCost: Math.round((mould * 0.6) / 500) * 500,
+      toolingMonths: 2,
+      leadTime: 3,
+      leadTimeSlip: 0.4,
+      sizes: [2500, 5000, 10000],
+      customsRisk: 0.15,
+    },
+  ];
+}
+
 export interface ProductDef {
   id: string;
   name: string;
@@ -21,6 +125,10 @@ export interface ProductDef {
   /** Warehouse cost per unit per month. */
   storagePerUnit: number;
   startingPrice: number;
+  /** Materials offered in the Design stage. The first is the plain default. */
+  materials: readonly MaterialDef[];
+  /** Manufacturing methods offered once the design is settled. */
+  methods: readonly MethodDef[];
 }
 
 export const PRODUCTS: readonly ProductDef[] = [
@@ -39,6 +147,30 @@ export const PRODUCTS: readonly ProductDef[] = [
     shippingPerUnit: 6,
     storagePerUnit: 0.15,
     startingPrice: 34,
+    methods: methods(15_000),
+    materials: [
+      {
+        id: 'recycledPlastic',
+        name: 'Recycled plastic',
+        blurb: 'Cheapest and light to ship, with a green story. Feels less special.',
+        finish: 'matte',
+        effects: effects(0.78, 0.8, 0.9, 0.85),
+      },
+      {
+        id: 'glass',
+        name: 'Glass',
+        blurb: 'Premium feel, so people pay more. Fragile in the post.',
+        finish: 'clear',
+        effects: effects(1.05, 1.5, 1.12, 1.15),
+      },
+      {
+        id: 'ceramic',
+        name: 'Ceramic',
+        blurb: 'Looks lovely on a worktop and sells high. Heavy to ship.',
+        finish: 'glazed',
+        effects: effects(1.2, 1.1, 1.2, 1.45),
+      },
+    ],
   },
   {
     id: 'lumo',
@@ -55,6 +187,30 @@ export const PRODUCTS: readonly ProductDef[] = [
     shippingPerUnit: 5,
     storagePerUnit: 0.1,
     startingPrice: 49,
+    methods: methods(18_000),
+    materials: [
+      {
+        id: 'abs',
+        name: 'ABS plastic',
+        blurb: 'Cheap and light. Cracks in the cold and looks like every other light.',
+        finish: 'matte',
+        effects: effects(0.8, 1.2, 0.9, 0.95),
+      },
+      {
+        id: 'aluminium',
+        name: 'Aluminium',
+        blurb: 'Tough and premium. Costs more per unit.',
+        finish: 'metal',
+        effects: effects(1.2, 0.7, 1.12, 1.0),
+      },
+      {
+        id: 'silicone',
+        name: 'Silicone',
+        blurb: 'Stretches onto any bike. Middle of the road on cost and price.',
+        finish: 'soft',
+        effects: effects(0.95, 0.95, 1.0, 0.9),
+      },
+    ],
   },
   {
     id: 'snug',
@@ -71,6 +227,30 @@ export const PRODUCTS: readonly ProductDef[] = [
     shippingPerUnit: 12,
     storagePerUnit: 0.4,
     startingPrice: 59,
+    methods: methods(14_000),
+    materials: [
+      {
+        id: 'gel',
+        name: 'Gel pad',
+        blurb: 'Cools best. Claws can puncture it.',
+        finish: 'soft',
+        effects: effects(1.0, 1.25, 1.05, 1.0),
+      },
+      {
+        id: 'bamboo',
+        name: 'Bamboo fibre',
+        blurb: 'Breathable, tough and eco. Costs more to make.',
+        finish: 'woven',
+        effects: effects(1.15, 0.75, 1.1, 0.95),
+      },
+      {
+        id: 'recycledMesh',
+        name: 'Recycled mesh',
+        blurb: 'Cheapest and lightest. Cools less, so people pay less.',
+        finish: 'matte',
+        effects: effects(0.8, 1.0, 0.88, 0.8),
+      },
+    ],
   },
 ];
 

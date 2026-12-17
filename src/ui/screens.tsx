@@ -1,11 +1,13 @@
 import { motion } from 'motion/react';
 import { useState } from 'react';
-import { STARTING_CASH } from '../engine/game';
+import { MAX_MONTHS, STARTING_CASH } from '../engine/game';
 import { analyse } from '../engine/postmortem';
 import { PRODUCTS, productById } from '../engine/products';
 import type { GameState } from '../engine/state';
 import { CashChart } from './charts';
-import { eur, formatFact, num, ordinal } from './format';
+import { DesignTruthCard } from './designTruth';
+import { ScoreReveal } from './score';
+import { gbp, formatFact, num, ordinal } from './format';
 import { ProductArt } from './widgets';
 
 export function StartScreen({
@@ -33,9 +35,11 @@ export function StartScreen({
           </span>
           <h1>Start a company. Try not to run out of money.</h1>
           <p>
-            You have {eur(STARTING_CASH)} of savings and an idea. Research, build, order, launch.
-            The market is real but hidden, and luck matters. Win by making a profit three months in
-            a row.
+            You have {gbp(STARTING_CASH)} of savings, a day job and an idea. The savings won't cover
+            a factory order, so you'll need to fund it. Research, build, order, launch. The market
+            is real but hidden, and luck matters. To win, reach the end of month {MAX_MONTHS} with
+            cash in the bank and your year 2 profit tax paid. Your score is your share of what the
+            company is worth.
           </p>
         </motion.div>
 
@@ -83,7 +87,7 @@ export function StartScreen({
                 <h3 style={{ fontSize: 22 }}>{p.name}</h3>
                 <p>{p.tagline}</p>
                 <p>
-                  Your hunch: people pay about €{p.priors.wtp.median}, and it costs about €
+                  Your hunch: people pay about £{p.priors.wtp.median}, and it costs about £
                   {p.priors.unitCost.median} to make.
                 </p>
               </motion.button>
@@ -152,9 +156,6 @@ export function EndScreen({
   const pm = analyse(state);
   const product = productById(state.productId);
   const won = state.status === 'won';
-  const valuation = won
-    ? Math.max(0, state.history.slice(-3).reduce((a, h) => a + h.operatingProfit, 0) * 4 * 4)
-    : 0;
   return (
     <div className="night">
       <main className="night-main">
@@ -166,6 +167,8 @@ export function EndScreen({
           <h1 style={{ fontSize: 'clamp(32px, 5vw, 48px)' }}>{pm.headline}</h1>
         </motion.div>
 
+        {won && <ScoreReveal state={state} />}
+
         <div className="stat-tiles">
           <div className="tile">
             <span>Units sold</span>
@@ -173,18 +176,18 @@ export function EndScreen({
           </div>
           <div className="tile">
             <span>Revenue</span>
-            <span>{eur(state.stats.revenue)}</span>
+            <span>{gbp(state.stats.revenue)}</span>
           </div>
           <div className="tile">
             <span>Cash at the end</span>
-            <span>{eur(state.ops.cash)}</span>
+            <span>{gbp(state.ops.cash)}</span>
           </div>
-          <div className="tile">
-            <span>{won ? 'Your share is worth about' : 'You own'}</span>
-            <span>
-              {won ? eur(valuation * state.ownership) : `${Math.round(state.ownership * 100)}%`}
-            </span>
-          </div>
+          {!won && (
+            <div className="tile">
+              <span>You own</span>
+              <span>{Math.round(state.ownership * 100)}%</span>
+            </div>
+          )}
         </div>
 
         <section style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -291,6 +294,8 @@ export function EndScreen({
             );
           })}
         </section>
+
+        <DesignTruthCard state={state} />
 
         <section className="card" style={{ color: 'var(--ink)' }}>
           <h2>Your cash, month by month</h2>

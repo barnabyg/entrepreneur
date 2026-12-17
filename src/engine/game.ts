@@ -1,22 +1,24 @@
 /** Game setup, player actions and the monthly turn. All functions return new state. */
 
+import { initialDesign } from './design';
 import { applyChoice, checkOffers, drawEvent } from './events';
-import {
-  ORDER_LEAD_TIME,
-  ORDER_SIZES,
-  OVERHEAD_PRE_LAUNCH,
-  simulateMonth,
-  unitCostFor,
-  type Facts,
-} from './economics';
+import { OVERHEAD_PRE_LAUNCH, simulateMonth, unitCostFor, type Facts } from './economics';
 import { forecastSellingMonth } from './forecast';
+import { DAY_JOB_INCOME, initialFunding } from './funding';
+import { stageMonths } from './pace';
 import { FACT_IDS, initialKnowledge, refine } from './knowledge';
-import { productById, type FactId } from './products';
+import { leadTime, manufacturingBlock, orderSizes } from './manufacturing';
+import { clampDefect, productById, type FactId } from './products';
 import { normal, normalCdf, stream } from './rng';
+import { applyPopupBudget } from './popups';
+import { resolveStatus } from './status';
+import { initialTax } from './tax';
+import { monthSteps, systemEvents, type MonthContext } from './systems';
 import {
   addFeed,
   emptyLedger,
   isLaunched,
+  type GameEvent,
   type GameState,
   type LaunchResult,
   type MonthReport,
@@ -24,12 +26,13 @@ import {
   type ResearchResult,
 } from './state';
 
-export const STARTING_CASH = 60_000;
+export const STARTING_CASH = 15_000;
 export const PROTOTYPE_COST = 8_000;
 export const PROTOTYPE_MONTHS = 2;
+/** Months a piece of research takes at full pace. */
+export const RESEARCH_MONTHS = 1;
 export const CROWDFUNDING_FEE = 1_000;
-export const MAX_MONTHS = 36;
-export const WIN_STREAK = 3;
+export { MAX_MONTHS } from './status';
 
 export interface ResearchDef {
   label: string;
@@ -74,7 +77,7 @@ export function newGame(productId: string, seed: number): GameState {
     const prior = product.priors[id];
     world[id] = prior.median * Math.exp(prior.sigma * normal(stream(seed, 'world', productId, id)));
   }
-  world.defect = Math.min(0.35, Math.max(0.005, world.defect));
+  world.defect = clampDefect(world.defect);
   return {
     seed,
     productId,
@@ -99,18 +102,30 @@ export function newGame(productId: string, seed: number): GameState {
       owedUnits: 0,
       shippingPerUnit: product.shippingPerUnit,
       storagePerUnit: product.storagePerUnit,
+      salary: DAY_JOB_INCOME,
+      vatRate: 0,
+      vatCollected: 0,
     },
     ownership: 1,
     status: 'playing',
     history: [],
     inbox: [],
-    feed: [{ month: 1, text: `You quit your job to build the ${product.name}.`, tone: 'neutral' }],
+    feed: [
+      {
+        month: 1,
+        text: `You start building the ${product.name} in the evenings, around your day job.`,
+        tone: 'neutral',
+      },
+    ],
     ledger: emptyLedger(),
     monthStartCash: STARTING_CASH,
     pendingResearch: [],
+    design: initialDesign(),
     prototype: { status: 'none', readyMonth: 0, iterating: false },
     crowdfunding: { status: 'none', goalUnits: 0, pledgedUnits: 0, success: false },
     offersMade: [],
+    funding: initialFunding(),
+    tax: initialTax(),
     stats: {
       firstOrder: null,
       unitsOrdered: 0,
@@ -122,7 +137,6 @@ export function newGame(productId: string, seed: number): GameState {
       defectIgnored: false,
       loanTaken: false,
       investorTaken: false,
-      profitableStreak: 0,
       launchMonth: null,
       lucks: [],
       researchSpend: 0,
@@ -152,7 +166,7 @@ export function setAdBudget(state: GameState, budget: number): GameState {
 
 export function canResearch(state: GameState, kind: ResearchKind): string | null {
   const def = RESEARCH[kind];
-  if (state.pendingResearch.includes(kind)) return 'Already under way';
+  if (state.pendingResearch.some((p) => p.kind === kind)) return 'Already under way';
   if (def.needsPrototype && state.prototype.status !== 'done') return 'Needs a prototype';
   if (state.knowledge[def.fact].sigma <= def.sigma) return 'Already done';
   if (state.ops.cash < def.cost) return 'Not enough cash';
@@ -166,12 +180,13 @@ export function buyResearch(state: GameState, kind: ResearchKind): GameState {
   s.ops.cash -= cost;
   s.ledger.research += cost;
   s.stats.researchSpend += cost;
-  s.pendingResearch.push(kind);
+  s.pendingResearch.push({ kind, readyMonth: s.ops.month + stageMonths(s, RESEARCH_MONTHS) - 1 });
   return s;
 }
 
 export function canBuildPrototype(state: GameState): string | null {
   if (state.prototype.status !== 'none') return 'Already started';
+  if (state.design.material === null) return 'Choose a material first';
   if (state.ops.cash < PROTOTYPE_COST) return 'Not enough cash';
   return null;
 }
@@ -183,7 +198,7 @@ export function buildPrototype(state: GameState): GameState {
   s.ledger.prototype += PROTOTYPE_COST;
   s.prototype = {
     status: 'building',
-    readyMonth: s.ops.month + PROTOTYPE_MONTHS - 1,
+    readyMonth: s.ops.month + stageMonths(s, PROTOTYPE_MONTHS) - 1,
     iterating: false,
   };
   return s;
@@ -201,7 +216,9 @@ export function estimatedUnitCost(state: GameState, qty: number): number {
 
 export function canOrder(state: GameState, qty: number): string | null {
   if (state.prototype.status !== 'done') return 'Needs a finished prototype';
-  if (!ORDER_SIZES.includes(qty as (typeof ORDER_SIZES)[number])) return 'Invalid size';
+  const blocked = manufacturingBlock(state);
+  if (blocked) return blocked;
+  if (!orderSizes(state).includes(qty)) return 'The maker does not take orders of that size';
   if (state.ops.cash < orderQuote(state, qty).deposit) return 'Not enough cash for the deposit';
   return null;
 }
@@ -215,7 +232,7 @@ export function placeOrder(state: GameState, qty: number): GameState {
   s.ops.orders.push({
     qty,
     unitCost,
-    arrivesMonth: s.ops.month + ORDER_LEAD_TIME,
+    arrivesMonth: s.ops.month + leadTime(s),
     balanceDue: qty * unitCost - deposit,
   });
   s.stats.unitsOrdered += qty;
@@ -226,7 +243,7 @@ export function placeOrder(state: GameState, qty: number): GameState {
   }
   addFeed(
     s,
-    `Ordered ${qty.toLocaleString('en-GB')} units. Arriving in month ${s.ops.month + ORDER_LEAD_TIME}.`,
+    `Ordered ${qty.toLocaleString('en-GB')} units. Arriving in month ${s.ops.month + leadTime(s)}.`,
   );
   return s;
 }
@@ -249,13 +266,13 @@ export function startCrowdfunding(state: GameState, goalUnits: number): GameStat
 
 export function respond(state: GameState, eventId: number, choiceId: string): GameState {
   const s = draft(state);
-  applyChoice(s, eventId, choiceId);
+  applyChoice(s, eventId, choiceId, systemEvents());
   return s;
 }
 
-/** Events that must be answered before the month can end. */
+/** Events that must be answered (or, for moments, acknowledged) before the month can end. */
 export function blockingEvents(state: GameState) {
-  return state.inbox.filter((e) => e.tier === 'modal' && e.choices.length > 0);
+  return state.inbox.filter((e) => e.tier === 'modal');
 }
 
 // ---------- The monthly turn ----------
@@ -291,6 +308,10 @@ export function endMonth(state: GameState): { state: GameState; report: MonthRep
   const core = simulateMonth(s.ops, s.world, zWeb, zRetail);
   const sold = core.unitsWeb + core.unitsRetail;
   const sellingMonth = sold > 0 || core.unitsBackers > 0;
+  const research: ResearchResult[] = [];
+  const events: GameEvent[] = [];
+  const ctx: MonthContext = { month, core, sellingMonth, research, events };
+  const steps = monthSteps();
   if (core.arrivedUnits > 0) {
     addFeed(s, `${core.arrivedUnits.toLocaleString('en-GB')} units arrived from the factory.`);
   }
@@ -333,9 +354,12 @@ export function endMonth(state: GameState): { state: GameState; report: MonthRep
     s.ops.reputation = Math.min(5, Math.max(1, s.ops.reputation));
   }
 
+  for (const step of steps.afterSales) step(s, ctx);
+
   // Research lands at the end of the month.
-  const research: ResearchResult[] = [];
-  for (const kind of s.pendingResearch) {
+  const landing = s.pendingResearch.filter((p) => p.readyMonth <= month);
+  s.pendingResearch = s.pendingResearch.filter((p) => p.readyMonth > month);
+  for (const { kind } of landing) {
     const def = RESEARCH[kind];
     const before = s.knowledge[def.fact];
     const after = refine(
@@ -349,7 +373,6 @@ export function endMonth(state: GameState): { state: GameState; report: MonthRep
     research.push({ fact: def.fact, before, after });
     addFeed(s, `${def.label} results are in.`, 'good');
   }
-  s.pendingResearch = [];
 
   if (s.prototype.status === 'building' && month >= s.prototype.readyMonth) {
     s.prototype.status = 'done';
@@ -387,7 +410,7 @@ export function endMonth(state: GameState): { state: GameState; report: MonthRep
       s.ops.owedUnits += pledged;
       addFeed(
         s,
-        `Crowdfunding hit its goal: ${pledged} backers paid €${Math.round(raised).toLocaleString('en-GB')}.`,
+        `Crowdfunding hit its goal: ${pledged} backers paid £${Math.round(raised).toLocaleString('en-GB')}.`,
         'good',
       );
     } else {
@@ -411,14 +434,15 @@ export function endMonth(state: GameState): { state: GameState; report: MonthRep
     }
   }
 
-  const events = [];
+  for (const step of steps.afterBuilds) step(s, ctx);
+
   const dice = drawEvent(s, stream(s.seed, 'events', month));
   if (dice) events.push(dice);
   events.push(...checkOffers(s, stream(s.seed, 'offers', month)));
 
-  if (sellingMonth) {
-    s.stats.profitableStreak = core.operatingProfit > 0 ? s.stats.profitableStreak + 1 : 0;
-  }
+  for (const step of steps.afterEvents) step(s, ctx);
+  applyPopupBudget(s, events);
+
   s.history.push({
     month,
     cash: s.ops.cash,
@@ -430,9 +454,7 @@ export function endMonth(state: GameState): { state: GameState; report: MonthRep
     luck,
   });
 
-  if (s.ops.cash < 0) s.status = 'lost';
-  else if (s.stats.profitableStreak >= WIN_STREAK) s.status = 'won';
-  else if (s.ops.month > MAX_MONTHS) s.status = 'timeout';
+  s.status = resolveStatus(s);
 
   const report: MonthReport = {
     month,
@@ -458,7 +480,7 @@ export function runway(state: GameState): number {
   const burn =
     recent.length > 0
       ? -recent.reduce((sum, h) => sum + h.recurringCashFlow, 0) / recent.length
-      : OVERHEAD_PRE_LAUNCH;
+      : OVERHEAD_PRE_LAUNCH - state.ops.salary;
   if (burn <= 0) return Infinity;
   return state.ops.cash / burn;
 }

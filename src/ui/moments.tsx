@@ -1,0 +1,37 @@
+import type { ReactNode } from 'react';
+import type { GameEvent } from '../engine/state';
+import { BankDecision } from './bank';
+import { RivalDetail } from './funding';
+import { ToolingReveal } from './manufacturing';
+import { GrantReveal } from './businessCase';
+import { TaxBillDetail, TaxPaidDetail } from './tax';
+import { VatChoiceDetail } from './vat';
+
+/**
+ * Extra content for a full pop-up, shown under the event's body in `EventModal`: a chart,
+ * a reveal, a spec sheet. Add one case per event kind that needs more than words; put the
+ * component itself in its system's UI file.
+ */
+export function MomentDetail({ event }: { event: GameEvent }): ReactNode {
+  switch (event.kind) {
+    case 'toolingReady':
+      return <ToolingReveal event={event} />;
+    case 'grantApproved':
+    case 'grantRejected':
+      return <GrantReveal event={event} />;
+    case 'bankOffer':
+    case 'bankRejected':
+      return <BankDecision event={event} />;
+    case 'taxDue':
+    case 'taxPlan':
+      return <TaxBillDetail event={event} />;
+    case 'taxPaid':
+      return <TaxPaidDetail event={event} />;
+    case 'rivalLaunch':
+      return <RivalDetail event={event} />;
+    case 'vatRegistered':
+      return <VatChoiceDetail event={event} />;
+    default:
+      return null;
+  }
+}

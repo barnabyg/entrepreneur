@@ -1,18 +1,20 @@
 import { motion } from 'motion/react';
 import { useMemo, useState, type ReactNode } from 'react';
-import { ORDER_SIZES } from '../engine/economics';
 import { forecastSellingMonth } from '../engine/forecast';
+import { ACKNOWLEDGE } from '../engine/events';
 import { canOrder, estimatedUnitCost, RESEARCH } from '../engine/game';
+import { chosenMethod, leadTime, orderSizes } from '../engine/manufacturing';
 import type { Knowledge } from '../engine/knowledge';
 import { percentile } from '../engine/rng';
 import type { GameEvent, GameState, LaunchResult } from '../engine/state';
 import { shareAtLeast } from './chartMath';
 import { CHARACTERS } from './characters';
 import { Distribution } from './charts';
-import { eur, luckPhrase, luckWord, num, ordinal, pct } from './format';
+import { gbp, luckPhrase, luckWord, num, ordinal, pct } from './format';
+import { MomentDetail } from './moments';
 import { Avatar } from './widgets';
 
-function Modal({
+export function Modal({
   label,
   narrow,
   children,
@@ -49,7 +51,9 @@ export function OrderModal({
   onOrder: (qty: number) => void;
   onClose: () => void;
 }) {
-  const [qty, setQty] = useState<number>(ORDER_SIZES[1]);
+  const sizes = orderSizes(state);
+  const lead = leadTime(state);
+  const [qty, setQty] = useState<number>(sizes[1] ?? sizes[0] ?? 0);
   const unitCost = estimatedUnitCost(state, qty);
   const deposit = (qty * unitCost) / 2;
   const block = canOrder(state, qty);
@@ -82,14 +86,15 @@ export function OrderModal({
           <span className="kicker">{firstOrder ? 'LAUNCH DECISION' : 'REORDER'}</span>
           <h1>How many do you make?</h1>
           <span style={{ color: 'var(--night-text)', maxWidth: 560 }}>
-            Bigger orders are cheaper per unit, but every unsold unit is cash stuck in a warehouse.
-            Stock arrives in 2 months; you pay half now and half on delivery.
+            Bigger orders are cheaper per unit, but every unsold unit is cash stuck in a warehouse.{' '}
+            {chosenMethod(state)?.name ?? 'The maker'}: stock arrives in{' '}
+            {lead === 1 ? '1 month' : `${lead} months`}; you pay half now and half on delivery.
           </span>
         </div>
       </div>
       <div className="modal-body">
         <div className="pill-row" role="group" aria-label="Order size">
-          {ORDER_SIZES.map((size) => (
+          {sizes.map((size) => (
             <button
               key={size}
               type="button"
@@ -99,7 +104,7 @@ export function OrderModal({
                 setQty(size);
               }}
             >
-              {num(size)} at €{estimatedUnitCost(state, size).toFixed(2)}
+              {num(size)} at £{estimatedUnitCost(state, size).toFixed(2)}
             </button>
           ))}
         </div>
@@ -156,11 +161,11 @@ export function OrderModal({
                 Cost
               </span>
               <span>
-                {num(qty)} × €{unitCost.toFixed(2)} = <strong>{eur(qty * unitCost)}</strong>
+                {num(qty)} × £{unitCost.toFixed(2)} = <strong>{gbp(qty * unitCost)}</strong>
               </span>
               <span style={{ color: 'var(--night-text)' }}>
-                {eur(deposit)} now, {eur(qty * unitCost - deposit)} on delivery. You have{' '}
-                {eur(state.ops.cash)}.
+                {gbp(deposit)} now, {gbp(qty * unitCost - deposit)} on delivery. You have{' '}
+                {gbp(state.ops.cash)}.
               </span>
             </div>
             {untested.length > 0 && (
@@ -183,7 +188,7 @@ export function OrderModal({
                       (f) =>
                         ({ wtp: RESEARCH.survey, market: RESEARCH.desk, cac: RESEARCH.testAds })[f],
                     )
-                    .map((d) => `${d.label} ${eur(d.cost)}`)
+                    .map((d) => `${d.label} ${gbp(d.cost)}`)
                     .join(', ')}
                   .
                 </span>
@@ -204,7 +209,7 @@ export function OrderModal({
               onOrder(qty);
             }}
           >
-            Order {num(qty)} units · pay {eur(deposit)} now
+            Order {num(qty)} units · pay {gbp(deposit)} now
           </button>
         </div>
       </div>
@@ -232,7 +237,7 @@ export function CrowdfundModal({
           <span className="kicker">CROWDFUNDING</span>
           <h1>Sell it before you make it</h1>
           <span style={{ color: 'var(--night-text)' }}>
-            Backers pay {eur(state.ops.price)} now and get theirs from your first batch. Hit the
+            Backers pay {gbp(state.ops.price)} now and get theirs from your first batch. Hit the
             goal and you keep the money (minus 8%). Miss it and you get nothing, but you still learn
             a lot about demand.
           </span>
@@ -251,11 +256,11 @@ export function CrowdfundModal({
               }}
             >
               <strong>Goal: {g} backers</strong>
-              <span>Raises {eur(g * state.ops.price * 0.92)} if it works.</span>
+              <span>Raises {gbp(g * state.ops.price * 0.92)} if it works.</span>
             </button>
           ))}
         </div>
-        <span className="hint">Costs €1,000 to set up. Results at the end of the month.</span>
+        <span className="hint">Costs £1,000 to set up. Results at the end of the month.</span>
         <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end' }}>
           <button type="button" className="btn btn-big" onClick={onClose}>
             Cancel
@@ -285,8 +290,20 @@ export function EventModal({
   onChoose: (choiceId: string) => void;
 }) {
   const who = CHARACTERS[event.character];
+  // A moment has no choices: the player just acknowledges it.
+  const moment = event.choices.length === 0;
   const kicker =
-    event.tone === 'offer' ? 'AN OFFER' : event.luck === 'unlucky' ? 'BAD LUCK' : 'DECISION';
+    event.character === 'tax'
+      ? 'TAX OFFICE'
+      : event.tone === 'offer'
+        ? 'AN OFFER'
+        : event.luck === 'unlucky'
+          ? 'BAD LUCK'
+          : moment
+            ? event.tone === 'good'
+              ? 'GOOD NEWS'
+              : 'NEWS'
+            : 'DECISION';
   return (
     <Modal label={event.title} narrow>
       <div className="modal-head" style={{ alignItems: 'center', justifyContent: 'flex-start' }}>
@@ -301,7 +318,19 @@ export function EventModal({
       </div>
       <div className="modal-body">
         <p style={{ margin: 0, fontSize: 16, lineHeight: 1.6 }}>{event.body}</p>
+        <MomentDetail event={event} />
         <div className="choices">
+          {moment && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                onChoose(ACKNOWLEDGE);
+              }}
+            >
+              Continue
+            </button>
+          )}
           {event.choices.map((c) => (
             <button
               key={c.id}

@@ -1,9 +1,10 @@
 import { MotionConfig } from 'motion/react';
 import { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
-import { forecastCash } from '../engine/forecast';
+import { scheduledBills } from '../engine/bills';
+import { chooseMaterial } from '../engine/design';
+import { forecastCash, outOfCashMonth } from '../engine/forecast';
 import {
   blockingEvents,
-  buildPrototype,
   buyResearch,
   endMonth,
   newGame,
@@ -14,14 +15,16 @@ import {
   setPrice,
   startCrowdfunding,
   STARTING_CASH,
-  WIN_STREAK,
 } from '../engine/game';
 import { range90 } from '../engine/knowledge';
+import { chooseMethod } from '../engine/manufacturing';
 import { mentorTip } from '../engine/mentor';
 import { FACT_LABELS, PRODUCTS, productById } from '../engine/products';
 import type { GameState, LaunchResult, MonthReport } from '../engine/state';
 import { CashChart, SalesChart } from './charts';
-import { eur, formatFact, months } from './format';
+import { gbp, formatFact, months } from './format';
+import { DesignModal, SpecSheet } from './design';
+import { MethodModal } from './manufacturing';
 import { CrowdfundModal, EventModal, OrderModal, ResultReveal } from './modals';
 import { Playback, Toasts, type ToastItem } from './overlays';
 import {
@@ -32,8 +35,11 @@ import {
   Pipeline,
   WarehousePanel,
 } from './panels';
+import { MonthProgress, OwnershipStat } from './score';
 import { EndScreen, StartScreen } from './screens';
+import { NextTaxStat, TaxCalendar } from './tax';
 import { AnimatedNumber } from './widgets';
+import type { Update } from './update';
 
 function readSetup(): { seed: number; productId: string } {
   const params = new URLSearchParams(window.location.search);
@@ -81,7 +87,7 @@ export function App() {
   );
 }
 
-const eurFormat = (n: number) => eur(n);
+const gbpFormat = (n: number) => gbp(n);
 
 function Game({
   game,
@@ -91,29 +97,34 @@ function Game({
   onNew,
 }: {
   game: GameState;
-  update: (fn: (g: GameState) => GameState) => void;
+  update: Update;
   replace: (g: GameState) => void;
   onReplay: () => void;
   onNew: () => void;
 }) {
-  const [modal, setModal] = useState<'order' | 'crowdfund' | null>(null);
+  const [modal, setModal] = useState<'order' | 'crowdfund' | 'design' | 'method' | null>(null);
   const [playback, setPlayback] = useState<{ report: MonthReport; next: GameState } | null>(null);
   const [reveal, setReveal] = useState<LaunchResult | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const toastId = useRef(1);
   const product = productById(game.productId);
 
-  const deferredOps = useDeferredValue(game.ops);
+  const deferredGame = useDeferredValue(game);
+  const bills = useMemo(() => scheduledBills(deferredGame), [deferredGame]);
   const fan = useMemo(
-    () => forecastCash(deferredOps, game.knowledge, game.seed, 6, 140),
-    [deferredOps, game.knowledge, game.seed],
+    () => forecastCash(deferredGame.ops, deferredGame.knowledge, deferredGame.seed, 12, 140, bills),
+    [deferredGame, bills],
   );
 
   const blocking = blockingEvents(game);
   const busy = playback !== null || reveal !== null;
   const activeEvent = !busy && modal === null ? blocking[0] : undefined;
-  const runwayMonths = runway(game);
-  const streak = game.stats.profitableStreak;
+  const outMonth = outOfCashMonth(fan);
+  // Known bills can empty the account sooner than the average burn suggests.
+  const runwayMonths = Math.min(
+    runway(game),
+    outMonth === null ? Infinity : Math.max(0, outMonth - game.ops.month),
+  );
 
   const dismissToast = useCallback((id: number) => {
     setToasts((t) => t.filter((x) => x.id !== id));
@@ -169,27 +180,20 @@ function Game({
         <div className="stat">
           <span className="stat-label">Cash</span>
           <span className={`stat-value ${game.ops.cash < 10_000 ? 'warn' : ''}`}>
-            <AnimatedNumber value={game.ops.cash} format={eurFormat} />
+            <AnimatedNumber value={game.ops.cash} format={gbpFormat} />
           </span>
         </div>
         <div className="stat">
           <span className="stat-label">Runway</span>
-          <span className={`stat-value ${runwayMonths < 4 ? 'warn' : ''}`}>
+          <span
+            className={`stat-value ${runwayMonths < 3 ? 'warn pulse' : runwayMonths < 4 ? 'warn' : ''}`}
+          >
             {months(runwayMonths)}
           </span>
         </div>
-        <div className="stat">
-          <span className="stat-label">You own</span>
-          <span className="stat-value">{Math.round(game.ownership * 100)}%</span>
-        </div>
-        <div className="stat" title={`Win: an operating profit ${WIN_STREAK} months in a row`}>
-          <span className="stat-label">Profitable months in a row</span>
-          <div className="pips" aria-label={`${streak} of ${WIN_STREAK}`}>
-            {Array.from({ length: WIN_STREAK }, (_, i) => (
-              <span key={i} className={`pip ${i < streak ? 'on' : ''}`} />
-            ))}
-          </div>
-        </div>
+        <OwnershipStat ownership={game.ownership} />
+        <NextTaxStat state={game} />
+        <MonthProgress month={game.ops.month} />
         <button
           type="button"
           className="btn btn-primary btn-big"
@@ -208,14 +212,27 @@ function Game({
         <div className="sidebar">
           <Pipeline
             state={game}
-            onPrototype={() => {
-              update((g) => buildPrototype(g));
-            }}
+            update={update}
             onOrder={() => {
               setModal('order');
             }}
             onCrowdfund={() => {
               setModal('crowdfund');
+            }}
+            onDesign={() => {
+              setModal('design');
+            }}
+            onMethod={() => {
+              setModal('method');
+            }}
+          />
+          <SpecSheet
+            state={game}
+            onOpen={() => {
+              setModal('design');
+            }}
+            onMethod={() => {
+              setModal('method');
             }}
           />
           <MentorCard tip={mentorTip(game)} />
@@ -225,7 +242,10 @@ function Game({
             <section className="card grow-2" aria-label="Cash forecast">
               <div className="card-head">
                 <h2>Cash: where it's been, where it might go</h2>
-                <span className="hint">Shaded: likely futures with your current plan</span>
+                <span className="hint">
+                  Shaded: likely futures with your current plan. Red arrows: bills you know are
+                  coming
+                </span>
               </div>
               <CashChart
                 history={game.history}
@@ -233,7 +253,11 @@ function Game({
                 currentMonth={game.ops.month}
                 currentCash={game.ops.cash}
                 fan={fan}
+                bills={bills}
+                outOfCashMonth={outMonth}
+                maxMonths={24}
               />
+              <TaxCalendar state={game} />
             </section>
             <KnowledgePanel
               state={game}
@@ -281,6 +305,30 @@ function Game({
           }}
           onOrder={(qty) => {
             update((g) => placeOrder(g, qty));
+            setModal(null);
+          }}
+        />
+      )}
+      {modal === 'design' && (
+        <DesignModal
+          state={game}
+          onClose={() => {
+            setModal(null);
+          }}
+          onChoose={(material) => {
+            update((g) => chooseMaterial(g, material));
+            setModal(null);
+          }}
+        />
+      )}
+      {modal === 'method' && (
+        <MethodModal
+          state={game}
+          onClose={() => {
+            setModal(null);
+          }}
+          onChoose={(method) => {
+            update((g) => chooseMethod(g, method));
             setModal(null);
           }}
         />
