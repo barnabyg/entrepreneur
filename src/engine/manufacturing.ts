@@ -11,7 +11,7 @@
 import { eur } from './format';
 import { ORDER_LEAD_TIME, unitCostFor } from './economics';
 import { raiseEvent, type EventDef } from './events';
-import { stageMonths } from './funding';
+import { stageMonths } from './pace';
 import { drawTruth, range90, refine, type Estimate } from './knowledge';
 import {
   clampDefect,

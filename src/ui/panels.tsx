@@ -11,7 +11,7 @@ import {
   RESEARCH,
   RESEARCH_MONTHS,
 } from '../engine/game';
-import { stageMonths } from '../engine/funding';
+import { stageMonths } from '../engine/pace';
 import { confidence, range90, type Estimate } from '../engine/knowledge';
 import { currentStage, STAGES, stagesDone, type StageId } from '../engine/roadmap';
 import { FACT_LABELS, productById, type FactId } from '../engine/products';

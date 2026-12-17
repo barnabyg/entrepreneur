@@ -1,7 +1,7 @@
 /** Dev, the mentor: one short, situational tip at a time. */
 
 import { fundingTip } from './funding';
-import { runway } from './game';
+import { PROTOTYPE_COST, runway } from './game';
 import { leadTime, manufacturingTip } from './manufacturing';
 import { taxTip } from './tax';
 import { isLaunched, type GameState } from './state';
@@ -15,7 +15,7 @@ export function mentorTip(s: GameState): string {
   }
   const tax = taxTip(s);
   if (tax) return tax;
-  const early = fundingTip(s);
+  const early = fundingTip(s, PROTOTYPE_COST);
   if (early) return early;
   if (s.prototype.status === 'none') {
     if (s.knowledge.market.sigma > 0.3) {

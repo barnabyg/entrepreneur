@@ -6,7 +6,7 @@
 import { capitalise, eur, num, pct } from './format';
 import type { Application } from './applications';
 import { loanPayment, unitCostFor } from './economics';
-import { PROTOTYPE_COST } from './game';
+import { DAY_JOB_SLOWDOWN } from './pace';
 import { methodOutlook, toolingDue } from './manufacturing';
 import { productById } from './products';
 import { raiseEvent, type EventDef } from './events';
@@ -19,8 +19,6 @@ import { addFeed, isLaunched, type GameState } from './state';
 /** What the founder can spare from the day job's pay each month, paid into the company. With
  * €3,000 of pre-launch costs, savings last about nine months on the job and five without. */
 export const DAY_JOB_INCOME = 1_300;
-/** Stage times multiply by this while the founder keeps the day job. */
-export const DAY_JOB_SLOWDOWN = 2;
 /** Monthly chance that a rival launches first while you work part-time, before launch. */
 export const RIVAL_CHANCE = 0.08;
 /** Share of word-of-mouth customers the rival takes for the rest of the run. */
@@ -69,10 +67,7 @@ export function initialFunding(): FundingState {
   return { dayJob: true, family: null, applications: [], rivalMonth: null };
 }
 
-/** How long a stage of `base` months takes at the founder's current pace. */
-export function stageMonths(s: GameState, base: number): number {
-  return s.funding.dayJob ? base * DAY_JOB_SLOWDOWN : base;
-}
+export { DAY_JOB_SLOWDOWN, stageMonths } from './pace';
 
 export function canQuitDayJob(s: GameState): string | null {
   return s.funding.dayJob ? null : 'You already quit';
@@ -170,11 +165,11 @@ export function fundingNeed(s: GameState): { units: number; method: string; upFr
 }
 
 /** Mentor's early warning: savings won't reach a factory order. */
-export function fundingTip(s: GameState): string | null {
+export function fundingTip(s: GameState, prototypeCost: number): string | null {
   if (s.ops.month > 2 || s.funding.family || s.stats.investorTaken) return null;
   const need = fundingNeed(s);
   const prototype =
-    s.prototype.status === 'none' ? `A prototype is ${eur(PROTOTYPE_COST)}, and e` : 'E';
+    s.prototype.status === 'none' ? `A prototype is ${eur(prototypeCost)}, and e` : 'E';
   return `${eur(s.ops.cash)} won't get you to a factory order. ${prototype}ven the smallest batch, ${num(need.units)} units (${need.method.toLowerCase()}), needs about ${eur(need.upFront)} up front, plus the rest on delivery and months of running costs. Decide now how you'll fund it.`;
 }
 

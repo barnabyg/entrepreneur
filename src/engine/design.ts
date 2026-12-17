@@ -11,7 +11,7 @@
  */
 
 import type { Facts } from './economics';
-import { stageMonths } from './funding';
+import { stageMonths } from './pace';
 import { PROTOTYPE_MONTHS } from './game';
 import { drawTruth, type Estimate } from './knowledge';
 import { chosenMethod } from './manufacturing';

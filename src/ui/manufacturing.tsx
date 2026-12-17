@@ -18,7 +18,7 @@ import {
   customsOutlook,
   leadTimeOutlook,
 } from '../engine/manufacturing';
-import { stageMonths } from '../engine/funding';
+import { stageMonths } from '../engine/pace';
 import { productById, type MethodDef, type MethodId } from '../engine/products';
 import type { GameEvent, GameState } from '../engine/state';
 import { niceTicks } from './chartMath';
