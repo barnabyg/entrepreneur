@@ -10,7 +10,7 @@ import { OVERHEAD_SELLING } from './economics';
 import { canOrder, orderQuote, placeOrder } from './game';
 import { leadTime } from './manufacturing';
 import { gbp, num } from './format';
-import { recentSales, type AutoReorderSettings } from './growth';
+import type { AutoReorderSettings } from './growth';
 import { addFeed, isLaunched, type GameState } from './state';
 
 export const COVER_CHOICES = [1, 2, 3, 4, 6] as const;
@@ -22,7 +22,7 @@ export const COVER_CHOICES = [1, 2, 3, 4, 6] as const;
 export function autoReorderBuffer(s: GameState): number {
   const lead = leadTime(s);
   const lands = s.ops.month + lead;
-  const monthly = recentSales(s);
+  const monthly = salesRate(s);
   const arriving = s.ops.orders
     .filter((o) => o.arrivesMonth < lands)
     .reduce((n, o) => n + o.qty, 0);
@@ -58,10 +58,22 @@ export function setAutoReorder(state: GameState, settings: AutoReorderSettings |
   return s;
 }
 
+/**
+ * Average units sold a month over the last three months played since launch. Pre-launch months
+ * sold nothing because there was nothing to sell, so counting them would make stock look like it
+ * lasts far longer than it will right after launch.
+ */
+export function salesRate(s: GameState): number {
+  const launch = s.stats.launchMonth;
+  if (launch === null) return 0;
+  const recent = s.history.filter((h) => h.month >= launch).slice(-3);
+  return recent.reduce((sum, h) => sum + h.unitsSold, 0) / Math.max(1, recent.length);
+}
+
 /** Months of recent sales that stock and orders on the way would cover. */
 export function monthsOfCover(s: GameState): number {
   const onOrder = s.ops.orders.reduce((n, o) => n + o.qty, 0);
-  const monthly = recentSales(s);
+  const monthly = salesRate(s);
   if (monthly <= 0) return s.ops.stock + onOrder > 0 ? Infinity : 0;
   return (s.ops.stock + onOrder) / monthly;
 }
@@ -100,7 +112,7 @@ export function stockOutlook(s: GameState): StockOutlook | null {
   const onOrder = ops.orders
     .map((o) => ({ qty: o.qty, month: o.arrivesMonth }))
     .sort((a, b) => a.month - b.month);
-  const monthlySales = recentSales(s);
+  const monthlySales = salesRate(s);
   let stockoutMonth: number | null = null;
   if (monthlySales > 0) {
     // Deliveries land before the month's sales, as in the month step.

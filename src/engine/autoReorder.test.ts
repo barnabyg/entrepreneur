@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   autoReorderBuffer,
   monthsOfCover,
+  salesRate,
   setAutoReorder,
   stockOutlook,
   stockRunsShort,
@@ -52,6 +53,29 @@ describe('monthsOfCover', () => {
     expect(monthsOfCover(shop(0, 0, [[500, 12]]))).toBe(Infinity);
     expect(monthsOfCover(shop(0, 0))).toBe(0);
     expect(monthsOfCover(shop(0, 200))).toBe(0);
+  });
+});
+
+describe('salesRate', () => {
+  it('averages only the months since launch, so pre-launch months do not dilute it', () => {
+    const s = shop(600, 0);
+    s.stats.launchMonth = 9;
+    s.history = [point(7, 0), point(8, 0), point(9, 600)];
+    expect(salesRate(s)).toBe(600);
+    expect(monthsOfCover(s)).toBe(1);
+  });
+
+  it('uses the last three months once more have been played since launch', () => {
+    const s = shop(0, 0);
+    s.history = [point(6, 900), point(7, 300), point(8, 300), point(9, 300)];
+    expect(salesRate(s)).toBe(300);
+  });
+
+  it('is zero before launch', () => {
+    const s = shop(0, 0);
+    s.stats.launchMonth = null;
+    s.history = [point(9, 50)];
+    expect(salesRate(s)).toBe(0);
   });
 });
 
