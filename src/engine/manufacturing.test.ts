@@ -140,6 +140,17 @@ describe('manufacturing methods', () => {
     expect(ordered.ops.cash).toBeCloseTo(acked.ops.cash - orderQuote(acked, 1000).deposit, 6);
   });
 
+  it('cuts a mould only for a finished prototype', () => {
+    let s = withCash(
+      chooseMethod(chooseMaterial(newGame('sprig', 2), 'glass'), 'injection'),
+      50_000,
+    );
+    expect(canCommissionTooling(s)).toBe('Needs a finished prototype');
+    expect(commissionTooling(s)).toBe(s);
+    s = advance(buildPrototype(quitDayJob(s)), 2);
+    expect(canCommissionTooling(s)).toBeNull();
+  });
+
   it('needs a new mould after a design change', () => {
     let s = commissionTooling(chooseMethod(prototyped(8), 'injection'));
     expect(chooseMaterial(s, 'ceramic')).toBe(s); // locked while the mould is cut

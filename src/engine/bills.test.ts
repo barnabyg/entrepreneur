@@ -13,14 +13,14 @@ function advance(s: GameState, months: number): GameState {
   return state;
 }
 
-/** A full-time founder at month 3 with a finished prototype, a mould and €60,000, ready to order. */
+/** A full-time founder at month 5 with a finished prototype, a mould and €60,000, ready to order. */
 function readyToOrder(seed: number): GameState {
   const start = chooseMethod(
     chooseMaterial(quitDayJob(newGame('sprig', seed)), 'glass'),
     'injection',
   );
   const funded = { ...start, ops: { ...start.ops, cash: 60_000 } };
-  const s = advance(commissionTooling(buildPrototype(funded)), 2);
+  const s = advance(commissionTooling(advance(buildPrototype(funded), 2)), 2);
   expect(s.prototype.status).toBe('done');
   expect(s.design.tooling.status).toBe('done');
   return { ...s, ops: { ...s.ops, cash: 60_000 } };

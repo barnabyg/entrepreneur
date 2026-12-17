@@ -135,6 +135,8 @@ export function canCommissionTooling(s: GameState): string | null {
   const method = chosenMethod(s);
   if (!method) return 'Choose how it is made first';
   if (method.toolingCost === 0) return 'No tooling needed';
+  // Test the design before cutting steel: a mould fixes it for good.
+  if (s.prototype.status !== 'done') return 'Needs a finished prototype';
   const t = s.design.tooling;
   if (t.method === method.id && t.status === 'building') return 'The mould is being made';
   if (t.method === method.id && t.status === 'done') return 'The mould is ready';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { careful, reckless } from './bots';
+import { careful } from './bots';
 import { applyGrant } from './grant';
 import { buildPrototype, endMonth, newGame } from './game';
 import { quitDayJob } from './funding';
@@ -16,11 +16,23 @@ function playOut(s: GameState, strategy: (s: GameState) => GameState = (x) => x)
   return state;
 }
 
+function advance(s: GameState, months: number): GameState {
+  let state = s;
+  for (let i = 0; i < months; i++) state = endMonth(state).state;
+  return state;
+}
+
 const titles = (s: GameState) => findLessons(s).map((l) => l.title);
 
 describe('lesson: tooling before demand was proven', () => {
   it('fires when a mould bought on guesses goes down with the company', () => {
-    const end = playOut(newGame('sprig', 4), reckless);
+    let s = quitDayJob(newGame('sprig', 4));
+    s = buildPrototype(chooseMaterial(s, 'glass'));
+    s.ops.cash += 20_000;
+    // A mould straight after the prototype, on nothing but gut feeling about demand.
+    s = commissionTooling(chooseMethod(advance(s, 2), 'injection'));
+    expect(s.design.firstTooling?.demandUntested).toBe(true);
+    const end = playOut(s);
     expect(end.status).toBe('lost');
     expect(titles(end)).toContain('on tooling before anyone had bought one');
   });
@@ -29,6 +41,7 @@ describe('lesson: tooling before demand was proven', () => {
     let s = quitDayJob(newGame('sprig', 4));
     s = buildPrototype(chooseMaterial(s, 'glass'));
     s.ops.cash += 50_000;
+    s = advance(s, 2);
     // Pretend the research is in: every demand estimate is tight.
     for (const f of ['wtp', 'market', 'cac'] as const) s.knowledge[f].sigma = 0.1;
     s = commissionTooling(chooseMethod(s, 'injection'));
