@@ -351,15 +351,7 @@ export function stepTax(s: GameState, ctx: MonthContext): void {
     if (bill.status !== 'due' || bill.amount <= 0) continue;
     // Raised now, read at the start of next month: three months, then one month, to go.
     if (bill.dueMonth - (m + 1) === WARNING_MONTHS) raise(s, ctx, 'taxWarning', bill);
-    if (bill.dueMonth - (m + 1) === POPUP_MONTHS) {
-      const busy = ctx.events.filter((e) => e.tier === 'modal').length >= 2;
-      const event = raise(s, ctx, 'taxDue', bill);
-      // Keep to two full pop-ups a month: demote to a notification when the month is busy.
-      if (busy) {
-        event.tier = 'toast';
-        s.inbox = s.inbox.filter((e) => e.id !== event.id);
-      }
-    }
+    if (bill.dueMonth - (m + 1) === POPUP_MONTHS) raise(s, ctx, 'taxDue', bill);
   }
 }
 

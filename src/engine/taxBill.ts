@@ -101,15 +101,20 @@ export function billEvent<B extends TaxBill>(
   kind: BillEventKind,
   bill: B,
   copy: BillCopy<B>,
+  tier?: GameEvent['tier'],
 ): EventDef {
   return {
     kind,
     weight: () => 0,
-    create: (s) => ({
-      ...billEventText(kind, bill, copy, s),
-      data: { ...baseData(bill, s), ...copy.data(bill) },
-      luck: null,
-    }),
+    create: (s) => {
+      const text = billEventText(kind, bill, copy, s);
+      return {
+        ...text,
+        tier: tier ?? text.tier,
+        data: { ...baseData(bill, s), ...copy.data(bill) },
+        luck: null,
+      };
+    },
   };
 }
 

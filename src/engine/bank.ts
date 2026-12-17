@@ -121,8 +121,6 @@ export const BANK_REJECTED: EventDef = {
 
 /** Month step (after builds): decide a due application and show the offer or the letter. */
 export function stepBank(s: GameState, ctx: MonthContext): void {
-  // Keep to two full pop-ups a month: a busy month pushes the decision to the next.
-  if (ctx.events.filter((e) => e.tier === 'modal').length >= 2) return;
   for (const app of decideDue(s, 'bank', ctx.month)) {
     const def = app.status === 'approved' ? BANK_OFFER : BANK_REJECTED;
     ctx.events.push(raiseEvent(s, def, stream(s.seed, 'bank', 'event', ctx.month)));

@@ -152,8 +152,6 @@ export const RIVAL_LAUNCH: EventDef = {
 /** Month step (after events): a slow, part-time founder may be beaten to market. */
 export function stepRival(s: GameState, ctx: MonthContext): void {
   if (!s.funding.dayJob || isLaunched(s) || s.offersMade.includes(RIVAL_LAUNCH.kind)) return;
-  // Keep to two full pop-ups a month.
-  if (ctx.events.filter((e) => e.tier === 'modal').length >= 2) return;
   const rng = stream(s.seed, 'rival', ctx.month);
   if (rng() >= RIVAL_CHANCE) return;
   s.offersMade.push(RIVAL_LAUNCH.kind);

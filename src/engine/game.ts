@@ -9,6 +9,7 @@ import { FACT_IDS, initialKnowledge, refine } from './knowledge';
 import { leadTime, manufacturingBlock, orderSizes } from './manufacturing';
 import { clampDefect, productById, type FactId } from './products';
 import { normal, normalCdf, stream } from './rng';
+import { applyPopupBudget } from './popups';
 import { resolveStatus } from './status';
 import { initialTax } from './tax';
 import { monthSteps, systemEvents, type MonthContext } from './systems';
@@ -436,6 +437,7 @@ export function endMonth(state: GameState): { state: GameState; report: MonthRep
   events.push(...checkOffers(s, stream(s.seed, 'offers', month)));
 
   for (const step of steps.afterEvents) step(s, ctx);
+  applyPopupBudget(s, events);
 
   s.history.push({
     month,

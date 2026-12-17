@@ -143,19 +143,10 @@ function closeQuarter(s: GameState, ctx: MonthContext, quarter: number): void {
     lastMonth: quarterEnd(quarter),
   };
   s.tax.bills.push(bill);
-  const short = s.ops.cash < amount;
-  const busy = ctx.events.filter((e) => e.tier === 'modal').length >= 2;
-  const event = raiseEvent(
-    s,
-    billEvent('taxDue', bill, VAT_COPY),
-    stream(s.seed, 'vat', 'bill', ctx.month),
-  );
-  // A full pop-up only when the cash will not cover it, and only in a quiet month.
-  if (!short || busy) {
-    event.tier = 'toast';
-    s.inbox = s.inbox.filter((e) => e.id !== event.id);
-  }
-  ctx.events.push(event);
+  // Quarterly VAT is routine: a full pop-up only when the cash will not cover it.
+  const tier = s.ops.cash < amount ? 'modal' : 'toast';
+  const def = billEvent('taxDue', bill, VAT_COPY, tier);
+  ctx.events.push(raiseEvent(s, def, stream(s.seed, 'vat', 'bill', ctx.month)));
 }
 
 /**
