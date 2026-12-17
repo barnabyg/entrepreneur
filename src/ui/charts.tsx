@@ -3,7 +3,7 @@ import type { ScheduledBill } from '../engine/bills';
 import type { FanPoint } from '../engine/forecast';
 import type { HistoryPoint } from '../engine/state';
 import { percentile } from '../engine/rng';
-import { density, niceTicks } from './chartMath';
+import { density, labelRuns, niceTicks } from './chartMath';
 import { gbpK, num, ordinal } from './format';
 
 const W = 640;
@@ -92,7 +92,10 @@ export function CashChart({
         y0,
         y1: Math.min(bottom, y0 + Math.max(6, amount * pxPerPound)),
       };
-    });
+    })
+    .sort((a, b) => a.month - b.month);
+  // A run of identical monthly bills (loan payments) gets one label with a count, not a smudge.
+  const runs = labelRuns(cliffs.map((c) => ({ month: c.month, text: gbpK(c.amount) })));
   const outX = outOfCashMonth !== null && outOfCashMonth <= lastMonth ? x(outOfCashMonth) : null;
   const outLabel = outOfCashMonth !== null ? ` Likely out of cash in month ${outOfCashMonth}.` : '';
   const billsLabel =
@@ -150,7 +153,7 @@ export function CashChart({
         />
       </g>
       <line x1={left} x2={right} y1={y(0)} y2={y(0)} stroke="#C2410C" strokeWidth="2" />
-      {cliffs.map((c) => (
+      {cliffs.map((c, i) => (
         <g key={c.month}>
           <title>{c.title}</title>
           <line x1={c.x} x2={c.x} y1={c.y0} y2={c.y1 - 5} stroke={RED} strokeWidth="2.5" />
@@ -158,16 +161,18 @@ export function CashChart({
             points={`${c.x - 5},${c.y1 - 7} ${c.x + 5},${c.y1 - 7} ${c.x},${c.y1}`}
             fill={RED}
           />
-          <text
-            x={c.x - 6}
-            textAnchor="end"
-            y={Math.max(top + 10, c.y0 - 4)}
-            fontSize="11"
-            fontWeight="700"
-            fill={RED}
-          >
-            {`−${gbpK(c.amount)}`}
-          </text>
+          {(runs[i] ?? 1) > 0 && (
+            <text
+              x={(runs[i] ?? 1) > 1 ? c.x + 6 : c.x - 6}
+              textAnchor={(runs[i] ?? 1) > 1 ? 'start' : 'end'}
+              y={Math.max(top + 10, c.y0 - 4)}
+              fontSize="11"
+              fontWeight="700"
+              fill={RED}
+            >
+              {(runs[i] ?? 1) > 1 ? `−${gbpK(c.amount)}/mo ×${runs[i] ?? 1}` : `−${gbpK(c.amount)}`}
+            </text>
+          )}
         </g>
       ))}
       {outX !== null && outOfCashMonth !== null && (

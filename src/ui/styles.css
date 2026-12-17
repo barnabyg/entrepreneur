@@ -120,20 +120,54 @@ h3 {
   position: sticky;
   top: 0;
   z-index: 20;
-  display: flex;
-  flex-wrap: wrap;
+  /* Fixed columns: when a figure grows a digit nothing moves, End month least of all. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 136px 150px 104px 96px 190px auto;
   align-items: center;
-  gap: 20px 28px;
+  gap: 12px 24px;
   padding: 12px 28px;
   background: var(--ink);
   color: var(--paper);
+}
+
+.topbar > .stat {
+  min-width: 0;
+  white-space: nowrap;
 }
 
 .brand {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin-right: auto;
+  min-width: 0;
+}
+
+.brand > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 1180px) {
+  .topbar {
+    grid-template-columns: minmax(0, 1fr) 124px 136px 100px 84px 132px auto;
+    column-gap: 14px;
+    padding: 10px 20px;
+  }
+
+  .topbar .stat-value {
+    font-size: 20px;
+  }
+
+  .topbar .month-progress {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 860px) {
+  .topbar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .brand-name {
@@ -256,6 +290,7 @@ h3 {
 
 .sidebar {
   flex: 1 1 280px;
+  min-width: 0;
   max-width: 330px;
   display: flex;
   flex-direction: column;
@@ -263,7 +298,7 @@ h3 {
 }
 
 .main {
-  flex: 999 1 640px;
+  flex: 999 1 560px;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -531,6 +566,51 @@ h3 {
   font-size: 20px;
 }
 
+.price-stepper {
+  gap: 6px;
+}
+
+.price-stepper .price-step {
+  width: auto;
+  min-width: 40px;
+  padding: 0 8px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.price-box {
+  display: flex;
+  align-items: center;
+  font-family: var(--display);
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.price-box input {
+  width: 3.2em;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+}
+
+.price-box input:focus {
+  outline: 2px solid var(--teal);
+  outline-offset: 1px;
+}
+
+.block-reason {
+  align-self: flex-end;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fff7ed;
+  color: #9a3412;
+  font-size: 14px;
+  font-weight: 600;
+}
+
 .big-number {
   font-family: var(--display);
   font-size: 26px;
@@ -762,7 +842,8 @@ input[type='range'] {
   position: fixed;
   right: 20px;
   bottom: 20px;
-  z-index: 60;
+  /* Under the dialog overlay (50 is the overlay): a toast never covers a dialog's buttons. */
+  z-index: 45;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -936,6 +1017,18 @@ input[type='range'] {
 
 .level.active {
   outline: 2px solid var(--teal);
+  color: var(--paper);
+}
+
+.hero p.score-rule {
+  font-size: 15px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--amber);
+  background: var(--night-2);
+  border-radius: 0 10px 10px 0;
+}
+
+.hero p.score-rule strong {
   color: var(--paper);
 }
 
@@ -2364,7 +2457,8 @@ input[type='range'] {
   width: 34%;
 }
 
-.design-truth td.margin-col {
+/* A flex wrapper inside the cell: a flex <td> stops being a table cell and its bar spills left. */
+.design-truth .margin-cell {
   display: flex;
   align-items: center;
   gap: 10px;

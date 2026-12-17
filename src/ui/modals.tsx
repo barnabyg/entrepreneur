@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { forecastSellingMonth } from '../engine/forecast';
+import { crowdfundChance } from '../engine/crowdfunding';
 import { ACKNOWLEDGE } from '../engine/events';
 import { canOrder, estimatedUnitCost, orderQuote, RESEARCH } from '../engine/game';
 import { chosenMethod, leadTime, orderSizes } from '../engine/manufacturing';
@@ -12,7 +13,7 @@ import { CHARACTERS } from './characters';
 import { Distribution } from './charts';
 import { gbp, luckPhrase, luckWord, num, ordinal, pct } from './format';
 import { MomentDetail } from './moments';
-import { Avatar } from './widgets';
+import { Avatar, ChanceGauge } from './widgets';
 
 export function Modal({
   label,
@@ -209,6 +210,11 @@ export function OrderModal({
             )}
           </section>
         </div>
+        {block !== null && (
+          <span className="block-reason" role="status">
+            {block}
+          </span>
+        )}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'flex-end' }}>
           <button type="button" className="btn btn-big" onClick={onClose}>
             Not yet
@@ -243,6 +249,8 @@ export function CrowdfundModal({
 }) {
   const goals = [150, 300, 600];
   const [goal, setGoal] = useState(300);
+  const chances = goals.map((g) => crowdfundChance(state, g));
+  const chance = crowdfundChance(state, goal);
   return (
     <Modal label="Crowdfunding campaign" narrow>
       <div className="modal-head">
@@ -255,10 +263,11 @@ export function CrowdfundModal({
             a lot about demand.
           </span>
         </div>
+        <ChanceGauge chance={chance} caption="chance of hitting the goal" />
       </div>
       <div className="modal-body">
         <div className="choices">
-          {goals.map((g) => (
+          {goals.map((g, i) => (
             <button
               key={g}
               type="button"
@@ -270,10 +279,15 @@ export function CrowdfundModal({
             >
               <strong>Goal: {g} backers</strong>
               <span>Raises {gbp(g * state.ops.price * 0.92)} if it works.</span>
+              <span>{pct(chances[i] ?? 0)} chance on your estimates</span>
             </button>
           ))}
         </div>
-        <span className="hint">Costs £1,000 to set up. Results at the end of the month.</span>
+        <span className="hint">
+          Costs £1,000 to set up. Results at the end of the month. The odds come from your own
+          estimates of market size and price, at today's price of {gbp(state.ops.price)}, plus the
+          campaign's luck: research makes them more trustworthy.
+        </span>
         <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end' }}>
           <button type="button" className="btn btn-big" onClick={onClose}>
             Cancel
@@ -285,7 +299,7 @@ export function CrowdfundModal({
               onStart(goal);
             }}
           >
-            Launch campaign
+            Launch campaign · {pct(chance)} chance
           </button>
         </div>
       </div>

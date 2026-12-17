@@ -10,12 +10,14 @@ import {
   RESEARCH,
   RESEARCH_MONTHS,
 } from '../engine/game';
+import { manufacturingBlock } from '../engine/manufacturing';
 import { stageMonths } from '../engine/pace';
 import { confidence, range90, type Estimate } from '../engine/knowledge';
 import { currentStage, STAGES, stagesDone, type StageId } from '../engine/roadmap';
 import { FACT_LABELS, productById, type FactId } from '../engine/products';
 import type { FeedItem, GameState, ResearchKind } from '../engine/state';
 import { factoryCost, unitEconomics, type FactorySource } from '../engine/unitEconomics';
+import { PriceStepper } from './price';
 import { DesignStage } from './design';
 import { ManufacturingStage } from './manufacturing';
 import { gbp, formatFact, num } from './format';
@@ -111,22 +113,21 @@ export function Pipeline({
               {num(first.qty)} units ordered in month {first.month}.
             </span>
           );
+        const orderBlock =
+          proto.status !== 'done' ? 'Needs a finished prototype' : manufacturingBlock(state);
         return (
-          <button
-            type="button"
-            className="btn btn-primary btn-small"
-            disabled={proto.status !== 'done' || !done.manufacturing}
-            title={
-              proto.status !== 'done'
-                ? 'Needs a finished prototype'
-                : !done.manufacturing
-                  ? 'Decide how it is made first'
-                  : undefined
-            }
-            onClick={onOrder}
-          >
-            Plan a factory order…
-          </button>
+          <>
+            <button
+              type="button"
+              className="btn btn-primary btn-small"
+              disabled={orderBlock !== null}
+              title={orderBlock ?? undefined}
+              onClick={onOrder}
+            >
+              Plan a factory order…
+            </button>
+            {orderBlock && <span className="hint">{orderBlock}.</span>}
+          </>
         );
       },
     },
@@ -363,29 +364,7 @@ export function EconomicsPanel({
       <div className="row" style={{ gap: 24 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <span className="hint">Price</span>
-          <div className="stepper">
-            <button
-              type="button"
-              className="btn"
-              aria-label="Lower price by £1"
-              onClick={() => {
-                onPrice(ops.price - 1);
-              }}
-            >
-              −
-            </button>
-            <span className="big-number">£{ops.price}</span>
-            <button
-              type="button"
-              className="btn"
-              aria-label="Raise price by £1"
-              onClick={() => {
-                onPrice(ops.price + 1);
-              }}
-            >
-              +
-            </button>
-          </div>
+          <PriceStepper price={ops.price} onPrice={onPrice} />
         </div>
         <div style={{ flex: '1 1 200px', display: 'flex', flexDirection: 'column', gap: 6 }}>
           <label className="hint" htmlFor="ad-budget">

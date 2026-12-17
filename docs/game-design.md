@@ -98,7 +98,7 @@ Each option has a different cost and changes how the rest of the game plays:
 
 - **Bank loan.** Fixed monthly repayments regardless of results. Early-stage companies need a personal guarantee, so a failure leaves personal debt.
 - **Angel or venture investment.** No repayments, but the player gives up ownership, shares control of big decisions, and takes on the investor's growth expectations. Investors have personalities and push the player in their preferred direction.
-- **Crowdfunded pre-orders.** Customers pay before the product exists. It's funding and research at once: hitting the target narrows the demand forecast. It also creates a delivery obligation and reputational risk.
+- **Crowdfunded pre-orders.** Customers pay before the product exists. It's funding and research at once: hitting the target narrows the demand forecast. It also creates a delivery obligation and reputational risk. Before you commit, the campaign dialog shows the chance of hitting each goal, like the grant and bank approval gauges. It is computed from your own estimates of market size and willingness to pay plus the campaign's luck, never from the hidden truth.
 - **Bootstrapping.** Keeping a day job lets the founder put in about £1,300 a month (savings then last about nine months instead of five) but halves founder time, so every stage takes roughly twice as long and a rival may get to market first.
 - **Friends and family.** £10,000–20,000 for a small stake or as a loan. Cheap money with non-financial costs: if the company fails, the post-mortem notes whose savings were lost.
 - **Grants.** An innovation grant of around £25,000 with no equity or repayment, but it takes three months to decide and needs a business case. Only some applications succeed.
@@ -106,6 +106,8 @@ Each option has a different cost and changes how the rest of the game plays:
 **Business cases.** Grants and bank loans need a one-page business case, generated from the player's current estimates: market size, price, unit cost, cash forecast. Approval odds depend on how precise those estimates are, so a plan built on gut feeling is usually rejected. Research therefore pays twice: it improves decisions and it unlocks money. The applicant sees their business case as the lender sees it, with weak assumptions highlighted.
 
 Ownership is shown as a pie or bar that shrinks with each investment round.
+
+Turning down an investor or the bank is a real choice, but when the company then runs out of cash and the declined money would have covered the gap (loan repayments included), the post-mortem leads with that decision, naming the amount and the month.
 
 ### 6.3 Founder time and energy
 
@@ -226,7 +228,7 @@ The fixed-versus-variable cost trade-off is the point. The cheapest unit cost ne
 ### 8.4 Win and lose conditions
 
 - **Lose**: the company can't pay its bills (cash below zero with no funding available), including a missed tax payment plan. Personal debt from guaranteed loans is shown in the post-mortem.
-- **Win**: the company reaches the end of month 36 solvent, having paid its year 2 profit tax (due in month 33). Any profitable run therefore has to survive at least one big tax bill. The score is the founder's share of the company's value at the end, so dilution matters. A short streak of profitable months is not enough on its own.
+- **Win**: the company reaches the end of month 36 solvent, having paid its year 2 profit tax (due in month 33). Any profitable run therefore has to survive at least one big tax bill. The score is the founder's share of the company's value at the end, so dilution matters. A short streak of profitable months is not enough on its own. The start screen and the ownership tooltip say how the value is set: 4× the last twelve months' operating profit, with net assets (cash, stock and receivables less loans) only as a floor, so cash in the bank adds nothing to a profitable company's score.
 
 ## 9. Presentation and UI
 
@@ -254,7 +256,7 @@ Pop-ups lose impact if overused. Three tiers:
 
 ### 9.3 Screens in the mockup
 
-1. Level select, with locked future levels and the world seed.
+1. Level select, with future levels marked "Coming soon" (they are not built yet), the world seed and a plain statement of how the score works. Each idea card states the founder's hunch honestly at the volumes they can afford: the unit cost in a first small batch (250) before the cost at scale (5,000), with a small cost-by-batch-size chart (make plus ship) against the price people pay. Being punished for skipping research is intended; being misled by the game's own hint is not.
 2. Monthly dashboard.
 3. Launch decision, with research options and the forecast distribution.
 4. Result reveal.
