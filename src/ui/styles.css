@@ -359,7 +359,7 @@ h3 {
 
 .step {
   display: grid;
-  grid-template-columns: 28px 1fr;
+  grid-template-columns: 28px minmax(0, 1fr);
   gap: 12px;
   padding-bottom: 14px;
   position: relative;
@@ -1522,7 +1522,7 @@ input[type='range'] {
 
 .route-head {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   column-gap: 10px;
   align-items: center;
   width: 100%;
@@ -1586,6 +1586,7 @@ input[type='range'] {
 
 .route-top {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
   gap: 8px;
