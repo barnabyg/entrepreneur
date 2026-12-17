@@ -1,4 +1,5 @@
 import { motion } from 'motion/react';
+import { useEffect, useRef, useState } from 'react';
 import { MAX_MONTHS } from '../engine/game';
 import {
   companyValue,
@@ -35,6 +36,56 @@ export function MonthProgress({ month }: { month: number }) {
         {[12, 24].map((m) => (
           <span key={m} className="month-mark" style={{ left: `${(m / MAX_MONTHS) * 100}%` }} />
         ))}
+      </div>
+    </div>
+  );
+}
+
+const pctFormat = (n: number) => `${Math.round(n * 100)}%`;
+
+/**
+ * Top-bar ownership: your share as a bar that visibly shrinks, with a flash of the slice
+ * given away, whenever you sell equity.
+ */
+export function OwnershipStat({ ownership }: { ownership: number }) {
+  const previous = useRef(ownership);
+  const [given, setGiven] = useState<{ from: number; key: number } | null>(null);
+  useEffect(() => {
+    if (ownership < previous.current) {
+      setGiven({ from: previous.current, key: Date.now() });
+    }
+    previous.current = ownership;
+  }, [ownership]);
+  return (
+    <div className="stat ownership-stat" title="Your share of the company">
+      <span className="stat-label">You own</span>
+      <span className="stat-value">
+        <AnimatedNumber value={ownership} format={pctFormat} duration={1.2} />
+      </span>
+      <div
+        className="own-track"
+        role="meter"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(ownership * 100)}
+        aria-label={`You own ${pctFormat(ownership)} of the company`}
+      >
+        <motion.div
+          className="own-fill"
+          initial={false}
+          animate={{ width: `${ownership * 100}%` }}
+          transition={{ duration: 1.2, ease: 'easeInOut' }}
+        />
+        {given && (
+          <motion.div
+            key={given.key}
+            className="own-given"
+            style={{ left: `${ownership * 100}%`, width: `${(given.from - ownership) * 100}%` }}
+            initial={{ opacity: 1 }}
+            animate={{ opacity: 0 }}
+            transition={{ delay: 1.2, duration: 1.6 }}
+          />
+        )}
       </div>
     </div>
   );

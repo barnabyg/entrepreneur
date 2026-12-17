@@ -35,7 +35,7 @@ import {
   Pipeline,
   WarehousePanel,
 } from './panels';
-import { MonthProgress } from './score';
+import { MonthProgress, OwnershipStat } from './score';
 import { EndScreen, StartScreen } from './screens';
 import { NextTaxStat, TaxCalendar } from './tax';
 import { AnimatedNumber } from './widgets';
@@ -191,10 +191,7 @@ function Game({
             {months(runwayMonths)}
           </span>
         </div>
-        <div className="stat">
-          <span className="stat-label">You own</span>
-          <span className="stat-value">{Math.round(game.ownership * 100)}%</span>
-        </div>
+        <OwnershipStat ownership={game.ownership} />
         <NextTaxStat state={game} />
         <MonthProgress month={game.ops.month} />
         <button
