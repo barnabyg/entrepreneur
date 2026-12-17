@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { stockOutlook, stockRunsShort } from '../engine/autoReorder';
 import { expectedDemand } from '../engine/economics';
 import {
   buildPrototype,
@@ -21,7 +22,7 @@ import { MARKETPLACE_NAME } from '../engine/marketplace';
 import { PriceStepper } from './price';
 import { DesignStage } from './design';
 import { ManufacturingStage } from './manufacturing';
-import { gbp, formatFact, num, poundsPence } from './format';
+import { coverText, gbp, formatFact, num, poundsPence, stockLines } from './format';
 import { PendingApplications } from './businessCase';
 import { FundingStage } from './funding';
 import { VAT_COLOUR } from './vat';
@@ -440,6 +441,8 @@ export function WarehousePanel({ state }: { state: GameState }) {
   const owed = Math.ceil(Math.min(ops.owedUnits, ops.stock) / scale);
   const owedTotal = ops.receivables.reduce((n, r) => n + r.amount, 0);
   const avg = factoryCost(state).perUnit;
+  const outlook = stockOutlook(state);
+  const short = outlook !== null && stockRunsShort(state);
   return (
     <section className="card grow-1" aria-label="Warehouse">
       <div className="card-head">
@@ -456,6 +459,12 @@ export function WarehousePanel({ state }: { state: GameState }) {
           <strong>{num(ops.stock)}</strong> in stock
           {ops.stock > 0 ? ` at ${poundsPence(avg)} each (${gbp(ops.stock * avg)} of cash)` : ''}
         </span>
+        {outlook && (
+          <span title={stockLines(outlook).join('\n')}>
+            Lasts <strong className={short ? 'warn-text' : undefined}>{coverText(outlook)}</strong>
+            {outlook.stockoutMonth !== null ? `, runs out in month ${outlook.stockoutMonth}` : ''}
+          </span>
+        )}
         {ops.owedUnits > 0 && (
           <span style={{ color: '#6D28D9' }}>
             <strong>{num(ops.owedUnits)}</strong> owed to backers

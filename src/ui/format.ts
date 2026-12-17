@@ -1,3 +1,4 @@
+import type { StockOutlook } from '../engine/autoReorder';
 import { range90, type Estimate } from '../engine/knowledge';
 import type { FactId } from '../engine/products';
 
@@ -74,4 +75,30 @@ export function customsText(e: Estimate): string {
   if (e.median <= 0) return 'None';
   const [lo, hi] = range90(e);
   return `${Math.round(lo * 100)}–${Math.round(Math.min(hi, 1) * 100)}% a month`;
+}
+
+/** Months of cover as the top bar and the warehouse show it. */
+export function coverText(o: StockOutlook): string {
+  if (!Number.isFinite(o.cover)) return 'no sales yet';
+  return `~${o.cover.toFixed(1)} mo`;
+}
+
+/** Shelf, orders on the way and the expected stockout, one line each, for a tooltip. */
+export function stockLines(o: StockOutlook): string[] {
+  const lines = [`On the shelf: ${num(o.shelf)} units`];
+  for (const order of o.onOrder) {
+    lines.push(`On the way: ${num(order.qty)} units, arriving at the end of month ${order.month}`);
+  }
+  if (o.onOrder.length === 0) lines.push('Nothing on order');
+  lines.push(
+    o.monthlySales > 0
+      ? `Selling about ${num(Math.round(o.monthlySales))} a month`
+      : 'No sales yet to measure cover by',
+  );
+  if (o.stockoutMonth !== null) {
+    lines.push(
+      `Runs out in month ${o.stockoutMonth} at that rate${o.gapBeforeDelivery ? ', before the next delivery' : ''}`,
+    );
+  }
+  return lines;
 }

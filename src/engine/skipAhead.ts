@@ -6,12 +6,11 @@
  */
 
 import { scheduledBills } from './bills';
-import { autoReorderBlock, monthsOfCover } from './autoReorder';
+import { stockRunsShort } from './autoReorder';
 import { MAX_MONTHS } from './calendar';
 import { gbp } from './format';
 import { blockingEvents, endMonth } from './game';
 import { deferredDecisions } from './popups';
-import { leadTime } from './manufacturing';
 import { isLaunched, type EventKind, type GameState, type MonthReport } from './state';
 
 /** Below this much cash, skipping stops: the same level the header shows in orange. */
@@ -36,7 +35,7 @@ export function canSkip(s: GameState): string | null {
   if (s.ops.stock === 0 && s.ops.orders.length === 0) return 'You are out of stock';
   // The last month a batch ordered now still lands in time (the auto-reorder default), unless
   // the standing order will place it this month.
-  if (monthsOfCover(s) < leadTime(s) + 1 && autoReorderBlock(s) !== null) {
+  if (stockRunsShort(s)) {
     return 'Reorder now: next month a new batch may arrive after the stock runs out';
   }
   return null;

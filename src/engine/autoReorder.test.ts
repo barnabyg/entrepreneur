@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+import { monthsOfCover, setAutoReorder, stockOutlook, stockRunsShort } from './autoReorder';
+import { careful } from './bots';
+import { endMonth, newGame } from './game';
+import { recentSales } from './growth';
+import { leadTime, orderSizes } from './manufacturing';
+import type { GameState, HistoryPoint } from './state';
+
+const point = (month: number, unitsSold: number): HistoryPoint => ({
+  month,
+  cash: 0,
+  revenue: 0,
+  operatingProfit: 0,
+  recurringCashFlow: 0,
+  unitsSold,
+  stock: 0,
+  luck: null,
+});
+
+/** A shop in month 10 that has sold `monthly` units in each of the last three months. */
+function shop(stock: number, monthly: number, orders: [qty: number, month: number][] = []) {
+  const s: GameState = newGame('sprig', 1);
+  s.ops.month = 10;
+  s.stats.launchMonth = 5;
+  s.stats.unitsOrdered = 1_000;
+  s.ops.stock = stock;
+  s.history = [point(7, monthly), point(8, monthly), point(9, monthly)];
+  s.ops.orders = orders.map(([qty, arrivesMonth]) => ({
+    qty,
+    unitCost: 5,
+    arrivesMonth,
+    balanceDue: 0,
+  }));
+  return s;
+}
+
+describe('monthsOfCover', () => {
+  it('counts stock and orders on the way against recent monthly sales', () => {
+    expect(monthsOfCover(shop(300, 200))).toBe(1.5);
+    expect(monthsOfCover(shop(300, 200, [[500, 12]]))).toBe(4);
+  });
+
+  it('is unlimited with stock but no sales, and nothing with no stock and nothing on order', () => {
+    expect(monthsOfCover(shop(300, 0))).toBe(Infinity);
+    expect(monthsOfCover(shop(0, 0, [[500, 12]]))).toBe(Infinity);
+    expect(monthsOfCover(shop(0, 0))).toBe(0);
+    expect(monthsOfCover(shop(0, 200))).toBe(0);
+  });
+});
+
+describe('stockOutlook', () => {
+  it('is null before any stock is ordered', () => {
+    expect(stockOutlook(newGame('sprig', 1))).toBeNull();
+  });
+
+  it('gives shelf units, the cover and the month the shelf runs dry', () => {
+    const o = stockOutlook(shop(300, 200));
+    expect(o).toMatchObject({ shelf: 300, onOrder: [], cover: 1.5, monthlySales: 200 });
+    // 200 sell in month 10, the last 100 in month 11.
+    expect(o?.stockoutMonth).toBe(11);
+  });
+
+  it('lists orders on the way by arrival month and counts them towards the stockout', () => {
+    const o = stockOutlook(
+      shop(300, 200, [
+        [400, 13],
+        [500, 11],
+      ]),
+    );
+    expect(o?.onOrder).toEqual([
+      { qty: 500, month: 11 },
+      { qty: 400, month: 13 },
+    ]);
+    // 1,200 units at 200 a month, all arrived in time: they last six months, months 10 to 15.
+    expect(o?.stockoutMonth).toBe(15);
+    expect(o?.gapBeforeDelivery).toBe(false);
+  });
+
+  it('marks a stockout that comes before the next delivery', () => {
+    const o = stockOutlook(shop(100, 200, [[1_000, 13]]));
+    expect(o?.stockoutMonth).toBe(10);
+    expect(o?.gapBeforeDelivery).toBe(true);
+  });
+
+  it('has no stockout month with no sales yet', () => {
+    const o = stockOutlook(shop(300, 0));
+    expect(o?.cover).toBe(Infinity);
+    expect(o?.stockoutMonth).toBeNull();
+  });
+
+  it('runs out this month with an empty shelf and nothing on order', () => {
+    const o = stockOutlook(shop(0, 200));
+    expect(o?.cover).toBe(0);
+    expect(o?.stockoutMonth).toBe(10);
+  });
+});
+
+describe('stockRunsShort', () => {
+  it('warns when cover is under lead time plus a month and auto-reorder will not order', () => {
+    const lead = leadTime(shop(0, 200));
+    const low = shop(200 * lead, 200);
+    expect(stockRunsShort(low)).toBe(true);
+    expect(stockRunsShort(shop(200 * (lead + 2), 200))).toBe(false);
+  });
+
+  it('stays quiet when the standing order will place the batch this month', () => {
+    let s = newGame('sprig', 3);
+    while (s.status === 'playing' && s.ops.month < 18) s = endMonth(careful(s)).state;
+    s = careful(s);
+    s.ops.orders = [];
+    s.ops.stock = Math.floor(recentSales(s) * leadTime(s));
+    s.ops.cash = 1_000_000;
+    s.growth.autoReorder = null;
+    expect(stockRunsShort(s)).toBe(true);
+    s = setAutoReorder(s, { qty: orderSizes(s)[0] ?? 0, belowMonths: leadTime(s) + 1 });
+    expect(stockRunsShort(s)).toBe(false);
+  });
+});

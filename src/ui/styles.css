@@ -209,6 +209,11 @@ h3 {
   color: var(--amber);
 }
 
+/* Amber is too pale on a white card: a darker orange for warnings in body text. */
+.warn-text {
+  color: #b45309;
+}
+
 .stat-value.pulse {
   display: inline-block;
   color: #fca5a5;

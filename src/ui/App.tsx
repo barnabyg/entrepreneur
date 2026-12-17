@@ -38,6 +38,7 @@ import {
 } from './panels';
 import { MonthProgress, OwnershipStat } from './score';
 import { EndScreen, StartScreen } from './screens';
+import { StockStat } from './stock';
 import { NextTaxStat, TaxCalendar } from './tax';
 import { AnimatedNumber } from './widgets';
 import { SkipControls } from './autopilot';
@@ -184,6 +185,7 @@ function Game({
             {months(runwayMonths)}
           </span>
         </div>
+        <StockStat state={game} />
         <OwnershipStat ownership={game.ownership} />
         <NextTaxStat state={game} />
         <MonthProgress month={game.ops.month} />
