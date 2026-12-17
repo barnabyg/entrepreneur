@@ -28,9 +28,9 @@ export const CHARACTERS: Record<CharacterId, Character> = {
   factory: { name: 'Mei Lin', role: 'Your factory', initials: 'ML', bg: '#A16207', fg: '#FFFFFF' },
   press: { name: 'The press', role: 'News', initials: 'PR', bg: '#BE185D', fg: '#FFFFFF' },
   grant: {
-    name: 'Ines Okafor',
+    name: 'Ines Duarte',
     role: 'Innovation Fund',
-    initials: 'IO',
+    initials: 'ID',
     bg: '#0E7490',
     fg: '#FFFFFF',
   },
