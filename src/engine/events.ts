@@ -270,7 +270,11 @@ const OFFERS: EventDef[] = [
         tier: 'modal',
         choices: [
           { id: 'accept', label: 'Take the money', detail: `Give up ${Math.round(share * 100)}%.` },
-          { id: 'decline', label: 'Not now', detail: 'Keep 100%. She may not ask again.' },
+          {
+            id: 'decline',
+            label: 'Not now',
+            detail: `Keep ${Math.round(s.ownership * 100)}%. She may not ask again.`,
+          },
         ],
         data: { amount, share },
         luck: null,
