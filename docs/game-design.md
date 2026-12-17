@@ -97,7 +97,7 @@ Funding is an early decision, not a late bonus. Starting savings are deliberatel
 Each option has a different cost and changes how the rest of the game plays:
 
 - **Bank loan.** Fixed monthly repayments regardless of results. Early-stage companies need a personal guarantee, so a failure leaves personal debt.
-- **Angel or venture investment.** No repayments, but the player gives up ownership, shares control of big decisions, and takes on the investor's growth expectations. Investors have personalities and push the player in their preferred direction.
+- **Angel or venture investment.** No repayments, but the player gives up ownership, shares control of big decisions, and takes on the investor's growth expectations: the angel sets revenue targets with real consequences (below). Investors have personalities and push the player in their preferred direction.
 - **Crowdfunded pre-orders.** Customers pay before the product exists. It's funding and research at once: hitting the target narrows the demand forecast. It also creates a delivery obligation and reputational risk. Before you commit, the campaign dialog shows the chance of hitting each goal, like the grant and bank approval gauges. It is computed from your own estimates of market size and willingness to pay plus the campaign's luck, never from the hidden truth.
 - **Bootstrapping.** Keeping a day job lets the founder put in about £1,300 a month (savings then last about nine months instead of five) but halves founder time, so every stage takes roughly twice as long and a rival may get to market first.
 - **Friends and family.** £10,000–20,000 for a small stake or as a loan. Cheap money with non-financial costs: if the company fails, the post-mortem notes whose savings were lost.
@@ -106,6 +106,14 @@ Each option has a different cost and changes how the rest of the game plays:
 **Business cases.** Grants and bank loans need a one-page business case, generated from the player's current estimates: market size, price, unit cost, cash forecast. Approval odds depend on how precise those estimates are, so a plan built on gut feeling is usually rejected. Research therefore pays twice: it improves decisions and it unlocks money. The applicant sees their business case as the lender sees it, with weak assumptions highlighted. Its "cash still needed" budgets the prototype, a first batch at the chosen maker's default order size (one it actually takes) and that size's estimated price, and three months of selling costs.
 
 Ownership is shown as a pie or bar that shrinks with each investment round.
+
+**The angel's growth targets.** Marta Voss offers £80,000 (£120,000 with 300 sales behind you) once the prototype is done and there is enough evidence. Her money commits the founder to three monthly revenue checkpoints, 6, 12 and 18 months after the investment month (fewer if the run ends first: checkpoints after month 36 are dropped). If she invests before launch, the first checkpoint is at least 3 months after the planned launch month (the first batch's arrival, or one lead time out if nothing is ordered) and the others follow 6 months apart. The targets rise: £3,000, £8,000 and £15,000 a month (`ANGEL_TARGETS`), each measured as the average revenue of the three months ending at the checkpoint, so one bad month doesn't decide it. A competent launch meets the first comfortably; the third needs real scaling. The offer states the targets before the choice; after accepting, the Funding route shows each checkpoint with the current 3-month average against its target, and each checkpoint is a pop-up with Marta's portrait that also stops skip-ahead.
+
+- **First miss: pressure.** Marta insists on growth spending: the ad budget cannot go below £2,000 a month (`ANGEL_AD_FLOOR`) for the next 3 months, and the ad control says why.
+- **Second and later misses: down-round dilution.** Her anti-dilution clause takes 5% of what the founder holds (`ANGEL_PENALTY_SHARE`), noted in the news feed and the ownership tooltip.
+- **Meeting a target** after a miss lifts any active ad floor.
+
+If the player missed targets, the post-mortem names the equity lost and the extra ad spend the floor forced. Balance check: over the same seeds, careful play that always takes her money must not beat always declining on every run, and declining must still win some runs.
 
 Turning down an investor or the bank is a real choice, but when the company then runs out of cash, or cannot pay a tax or VAT bill or plan instalment, and the declined money would have covered the gap (loan repayments included; for a tax failure, the bill on top of the cash in the bank), the post-mortem leads with that decision, naming the amount and the month.
 

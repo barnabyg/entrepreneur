@@ -18,6 +18,7 @@ import { stepUpgrade, UPGRADE_OFFER, UPGRADE_READY } from './upgrade';
 import { HELPER_OFFER, stepHelper } from './helper';
 import { MARKETPLACE_OFFER, stepMarketplace } from './marketplace';
 import { stepAutoReorder } from './autoReorder';
+import { stepInvestor } from './investorTargets';
 import type { GameEvent, GameState, ResearchResult } from './state';
 
 /** What a monthly step can see and add to. Push to `events`/`research` to report them. */
@@ -54,6 +55,7 @@ export function monthSteps(): Record<MonthPhase, MonthStep[]> {
       stepHelper,
       stepMarketplace,
       stepAutoReorder,
+      stepInvestor,
     ],
   };
 }

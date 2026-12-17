@@ -52,7 +52,8 @@ export interface SkipResult {
 /** Why the month just played should hand control back to the player, or null. */
 function stopAfter(report: MonthReport, s: GameState): string | null {
   if (report.launch) return 'Your launch results are in';
-  const modal = report.events.find((e) => e.tier === 'modal');
+  // Marta's checkpoints always stop, even when the pop-up budget made one a notification.
+  const modal = report.events.find((e) => e.tier === 'modal' || e.kind === 'angelCheckpoint');
   if (modal) return modal.title;
   const bad = report.events.find((e) => e.tone === 'bad');
   if (bad) return bad.title;

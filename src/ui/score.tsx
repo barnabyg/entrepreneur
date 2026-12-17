@@ -55,7 +55,7 @@ const pctFormat = (n: number) => `${Math.round(n * 100)}%`;
  * Top-bar ownership: your share as a bar that visibly shrinks, with a flash of the slice
  * given away, whenever you sell equity.
  */
-export function OwnershipStat({ ownership }: { ownership: number }) {
+export function OwnershipStat({ ownership, note }: { ownership: number; note?: string | null }) {
   const previous = useRef(ownership);
   const [given, setGiven] = useState<{ from: number; key: number } | null>(null);
   useEffect(() => {
@@ -65,7 +65,10 @@ export function OwnershipStat({ ownership }: { ownership: number }) {
     previous.current = ownership;
   }, [ownership]);
   return (
-    <div className="stat ownership-stat" title={`Your share of the company. ${SCORE_RULE}`}>
+    <div
+      className="stat ownership-stat"
+      title={`Your share of the company.${note ? ` ${note}` : ''} ${SCORE_RULE}`}
+    >
       <span className="stat-label">
         You own <span aria-hidden="true">ⓘ</span>
       </span>

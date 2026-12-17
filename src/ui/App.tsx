@@ -18,6 +18,7 @@ import {
 } from '../engine/game';
 import { chooseMethod } from '../engine/manufacturing';
 import { mentorTip } from '../engine/mentor';
+import { ownershipNote } from '../engine/investorTargets';
 import { PRODUCTS, productById } from '../engine/products';
 import { CASH_WARNING } from '../engine/skipAhead';
 import type { GameState, LaunchResult, MonthReport } from '../engine/state';
@@ -187,7 +188,7 @@ function Game({
           </span>
         </div>
         <StockStat state={game} />
-        <OwnershipStat ownership={game.ownership} />
+        <OwnershipStat ownership={game.ownership} note={ownershipNote(game)} />
         <NextTaxStat state={game} />
         <MonthProgress month={game.ops.month} />
         <div className="end-month">

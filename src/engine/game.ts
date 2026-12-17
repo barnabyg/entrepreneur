@@ -17,6 +17,7 @@ import { applyPopupBudget } from './popups';
 import { resolveStatus } from './status';
 import { initialTax } from './tax';
 import { initialGrowth } from './growth';
+import { adFloor } from './investorTargets';
 import { monthSteps, systemEvents, type MonthContext } from './systems';
 import {
   addFeed,
@@ -133,6 +134,7 @@ export function newGame(productId: string, seed: number): GameState {
     offersMade: [],
     eventHistory: {},
     funding: initialFunding(),
+    investor: null,
     tax: initialTax(),
     growth: initialGrowth(),
     stats: {
@@ -169,7 +171,8 @@ export function setPrice(state: GameState, price: number): GameState {
 
 export function setAdBudget(state: GameState, budget: number): GameState {
   const s = draft(state);
-  s.ops.adBudget = Math.max(0, Math.round(budget / 250) * 250);
+  // Marta's minimum ad budget after a missed target holds the budget up.
+  s.ops.adBudget = Math.max(adFloor(s), Math.round(budget / 250) * 250);
   return s;
 }
 

@@ -34,6 +34,7 @@ import { applyGrant } from './grant';
 import { productById } from './products';
 import { percentile } from './rng';
 import { recentSales } from './growth';
+import { founderScore } from './score';
 import type { GameEvent, GameState } from './state';
 import { taxCalendar } from './tax';
 import { PRICE_SHARE_OF_WTP } from './upgrade';
@@ -135,11 +136,18 @@ function borrowIfSound(s: GameState): GameState {
   return approvalChance(buildBusinessCase(s), BANK_APPETITE) >= 0.5 ? applyBankLoan(s) : s;
 }
 
+/** How the careful player answers Marta: on need (the default), always, or never. */
+export type AngelPolicy = 'onNeed' | 'accept' | 'decline';
+
 /**
  * The careful player. With `autopilot`, after launch it leaves restocking to auto-reorder
  * (the order dialog's default: cover under lead time + 1 months) and never reorders by hand.
  */
-function carefulPlay(input: GameState, autopilot: boolean): GameState {
+function carefulPlay(
+  input: GameState,
+  autopilot: boolean,
+  angel: AngelPolicy = 'onNeed',
+): GameState {
   let s = answerAll(input, (kind, e) => {
     if (kind === 'defectFound') return 'fix';
     // An upgrade only pays with the sales and the months to earn it back, and spare cash.
@@ -162,6 +170,7 @@ function carefulPlay(input: GameState, autopilot: boolean): GameState {
     if (kind === 'competitorCut') return 'hold';
     // Raise while there is no revenue yet, or when cash is running short.
     if (kind === 'angelOffer') {
+      if (angel !== 'onNeed') return angel;
       return input.stats.launchMonth === null || runway(input) < 12 ? 'accept' : 'decline';
     }
     if (kind === 'retailOffer') return 'accept';
@@ -235,6 +244,10 @@ function carefulPlay(input: GameState, autopilot: boolean): GameState {
 export const careful: Strategy = (s) => carefulPlay(s, false);
 /** The careful player who turns auto-reorder on at launch and leaves restocking to it. */
 export const carefulOnAutopilot: Strategy = (s) => carefulPlay(s, true);
+/** Careful play that always takes the angel's money, growth targets and all. */
+export const alwaysAcceptAngel: Strategy = (s) => carefulPlay(s, false, 'accept');
+/** Careful play that always turns the angel down. */
+export const alwaysDeclineAngel: Strategy = (s) => carefulPlay(s, false, 'decline');
 
 export const reckless: Strategy = (input) => {
   let s = answerAll(input, (kind) => {
@@ -273,6 +286,8 @@ export interface RunResult {
   months: number;
   finalCash: number;
   luck: number | null;
+  /** The founder's share of the company value at the end. */
+  score: number;
 }
 
 export function play(strategy: Strategy, productId: string, seed: number): RunResult {
@@ -287,6 +302,7 @@ export function play(strategy: Strategy, productId: string, seed: number): RunRe
     months: s.history.length,
     finalCash: s.ops.cash,
     luck: lucks.length ? lucks.reduce((a, b) => a + b, 0) / lucks.length : null,
+    score: founderScore(s),
   };
 }
 

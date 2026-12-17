@@ -12,6 +12,7 @@ import {
   RESEARCH_MONTHS,
 } from '../engine/game';
 import { manufacturingBlock } from '../engine/manufacturing';
+import { adFloor } from '../engine/investorTargets';
 import { stageMonths } from '../engine/pace';
 import { believedFacts, confidence, range90, type Estimate } from '../engine/knowledge';
 import { currentStage, STAGES, stagesDone, type StageId } from '../engine/roadmap';
@@ -342,6 +343,7 @@ export function EconomicsPanel({
   onAds: (budget: number) => void;
 }) {
   const { ops, knowledge } = state;
+  const floor = adFloor(state);
   const demand = expectedDemand(ops, believedFacts(knowledge));
   const units = Math.max(1, demand.web);
   // The same per-unit figures as the business case and the warehouse.
@@ -386,7 +388,7 @@ export function EconomicsPanel({
           <input
             id="ad-budget"
             type="range"
-            min={0}
+            min={floor}
             max={10000}
             step={250}
             value={ops.adBudget}
@@ -394,6 +396,12 @@ export function EconomicsPanel({
               onAds(Number(e.target.value));
             }}
           />
+          {floor > 0 && (
+            <span className="hint">
+              Marta insists on at least {gbp(floor)} a month after a missed target, until the end of
+              month {state.investor?.adFloor?.untilMonth}.
+            </span>
+          )}
         </div>
       </div>
       <span className="hint">
