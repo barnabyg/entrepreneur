@@ -5,7 +5,7 @@
  */
 
 import { MAX_MONTHS } from './calendar';
-import { expectedDemand, type Facts } from './economics';
+import { expectedDemand, REST_OF_RUN, type Facts } from './economics';
 import { raiseEvent, type EventDef } from './events';
 import { gbp, num, pct } from './format';
 import { recentSales } from './growth';
@@ -129,7 +129,7 @@ export const HELPER_OFFER: EventDef = {
       label: `${HELPER_NAME} on the team`,
       organicMult: 1 + HELPER_BOOST,
       appealMult: 1,
-      monthsLeft: 999,
+      monthsLeft: REST_OF_RUN,
     });
     addFeed(s, `${HELPER_NAME} joined: ${gbp(HELPER_MONTHLY_COST)} a month.`, 'good');
   },

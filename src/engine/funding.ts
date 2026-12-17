@@ -7,7 +7,7 @@ import { moveCash } from './cashflow';
 import { capitalise, gbp, num, pct } from './format';
 import type { Application } from './applications';
 import type { DeclinedOffer } from './declinedFunding';
-import { loanPayment, unitCostFor } from './economics';
+import { loanPayment, REST_OF_RUN, unitCostFor } from './economics';
 import { DAY_JOB_SLOWDOWN } from './pace';
 import { methodOutlook, toolingDue } from './manufacturing';
 import { productById } from './products';
@@ -196,7 +196,7 @@ export const RIVAL_LAUNCH: EventDef = {
       label: 'Rival on the market',
       organicMult: 1 - RIVAL_SHARE,
       appealMult: 1,
-      monthsLeft: 999,
+      monthsLeft: REST_OF_RUN,
     });
   },
 };

@@ -35,10 +35,14 @@ export interface Loan {
   personalGuarantee: boolean;
 }
 
+/** `Modifier.monthsLeft` for an effect that lasts to the end of the run. */
+export const REST_OF_RUN = Infinity;
+
 export interface Modifier {
   label: string;
   organicMult: number;
   appealMult: number;
+  /** Months it still applies, or `REST_OF_RUN`. */
   monthsLeft: number;
 }
 
