@@ -47,6 +47,8 @@ export const PROFIT_TAX_RATE = 0.25;
 export const PROFIT_TAX_DELAY = 9;
 /** Earlier losses can cut at most this share of a year's profit: a profitable year pays. */
 export const LOSS_RELIEF_SHARE = 0.5;
+/** A profit-tax bill at least this big is a moment to survive: paying it gets a full pop-up. */
+export const BIG_TAX_BILL = 5_000;
 /** Share of next year's expected tax paid in advance alongside the first bill. */
 export const PAYMENT_ON_ACCOUNT = 0.5;
 
@@ -227,6 +229,7 @@ const PROFIT_COPY: BillCopy<ProfitBill> = {
           title: `Tax paid: ${eur(bill.amount)}`,
           body: `Year ${bill.period} is settled with the tax office. You survived it.`,
         },
+  celebrate: (bill) => bill.amount >= BIG_TAX_BILL,
   data: (bill) => {
     const { profit, lossesUsed, tax, onAccountDue, credit } = bill.breakdown;
     return { profit, lossesUsed, tax, onAccountDue, credit };
@@ -345,6 +348,7 @@ export function stepTax(s: GameState, ctx: MonthContext): void {
         bill.status = 'paid';
         s.tax.plan = null;
         addFeed(s, `${bill.label} is paid off.`, 'good');
+        raise(s, ctx, 'taxPaid', bill);
       }
     } else if (bill) {
       bill.status = 'missed';

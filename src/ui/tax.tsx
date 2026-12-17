@@ -215,3 +215,59 @@ export function TaxBillDetail({ event }: { event: GameEvent }) {
     </div>
   );
 }
+
+/**
+ * Surviving a big tax bill: the bill comes out of the cash before your eyes, a PAID stamp
+ * lands, and what is left is yours to keep building with.
+ */
+export function TaxPaidDetail({ event }: { event: GameEvent }) {
+  const d = readBillEvent(event);
+  const after = Math.max(0, d.cash);
+  const before = after + d.amount;
+  const scale = Math.max(before, 1);
+  return (
+    <div className="tax-paid" aria-label={`Paid ${eur(d.amount)}. ${eur(after)} left in the bank.`}>
+      <div className="tax-paid-track" aria-hidden="true">
+        <motion.div
+          className="tax-paid-cash"
+          initial={{ width: `${(before / scale) * 100}%` }}
+          animate={{ width: `${(after / scale) * 100}%` }}
+          transition={{ delay: 0.4, duration: 1, ease: 'easeInOut' }}
+        />
+        <motion.div
+          className="tax-paid-bill"
+          initial={{
+            left: `${(after / scale) * 100}%`,
+            width: `${(d.amount / scale) * 100}%`,
+            opacity: 1,
+          }}
+          animate={{ opacity: 0.25 }}
+          transition={{ delay: 0.4, duration: 1 }}
+        >
+          <span>{eurK(d.amount)}</span>
+        </motion.div>
+      </div>
+      <div className="tax-paid-figures">
+        <span>
+          Before <strong>{eurK(before)}</strong>
+        </span>
+        <span>
+          Left <strong>{eurK(after)}</strong>
+        </span>
+      </div>
+      <motion.div
+        className="tax-paid-stamp"
+        initial={{ scale: 2.4, rotate: -24, opacity: 0 }}
+        animate={{ scale: 1, rotate: -8, opacity: 1 }}
+        transition={{ delay: 1.3, type: 'spring', stiffness: 260, damping: 14 }}
+      >
+        Paid
+      </motion.div>
+      <p className="tax-paid-note">
+        {d.kind === 'profit'
+          ? `Year ${d.period} is behind you. Plenty of profitable companies never get this far.`
+          : 'Settled.'}
+      </p>
+    </div>
+  );
+}

@@ -112,6 +112,8 @@ export const VAT_COPY: BillCopy<VatBill> = {
     title: `VAT paid: ${eur(bill.amount)}`,
     body: `${bill.label} is settled with the tax office.`,
   }),
+  // Quarterly VAT is routine: a notification, not a moment.
+  celebrate: () => false,
   data: (bill) => ({ sales: bill.sales, vatFrom: bill.firstMonth, vatTo: bill.lastMonth }),
   failedLesson: (bill) => ({
     big: eur(bill.amount),

@@ -89,6 +89,8 @@ export interface BillCopy<B extends TaxBill> {
   /** The pop-up a month before the bill; `short` when the cash will not cover it. */
   due: (bill: B, s: GameState, short: boolean) => Copy;
   paid: (bill: B) => Copy;
+  /** Whether paying this bill is a moment worth a full, celebratory pop-up. */
+  celebrate: (bill: B) => boolean;
   /** Kind-specific numbers for the pop-up, read back with `readBillEvent`. */
   data: (bill: B) => Record<string, number>;
   /** The post-mortem lesson when this bill ended the run. */
@@ -170,7 +172,12 @@ function billEventText<B extends TaxBill>(
       };
     }
     case 'taxPaid':
-      return { ...base, ...copy.paid(bill), tone: 'good', tier: 'toast' };
+      return {
+        ...base,
+        ...copy.paid(bill),
+        tone: 'good',
+        tier: copy.celebrate(bill) ? 'modal' : 'toast',
+      };
   }
 }
 

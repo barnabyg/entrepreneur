@@ -139,7 +139,11 @@ describe('profit tax', () => {
     const r = endMonth(state);
     const amount = state.tax.bills[0]?.amount ?? 0;
     expect(r.state.tax.bills[0]?.status).toBe('paid');
-    expect(r.report.events.some((e) => e.kind === 'taxPaid')).toBe(true);
+    // Surviving a big bill is a moment: a full pop-up, counted in the pop-up budget.
+    const paid = r.report.events.find((e) => e.kind === 'taxPaid');
+    expect(paid).toMatchObject({ tier: 'modal', tone: 'good' });
+    expect(paid?.data.amount).toBeCloseTo(amount, 6);
+    expect(blockingEvents(r.state).some((e) => e.kind === 'taxPaid')).toBe(true);
     expect(before + r.report.core.cashFlow - amount).toBeCloseTo(r.state.ops.cash, 6);
   });
 

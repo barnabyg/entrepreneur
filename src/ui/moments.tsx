@@ -3,7 +3,7 @@ import type { GameEvent } from '../engine/state';
 import { BankDecision } from './bank';
 import { ToolingReveal } from './manufacturing';
 import { GrantReveal } from './businessCase';
-import { TaxBillDetail } from './tax';
+import { TaxBillDetail, TaxPaidDetail } from './tax';
 import { VatChoiceDetail } from './vat';
 
 /**
@@ -24,6 +24,8 @@ export function MomentDetail({ event }: { event: GameEvent }): ReactNode {
     case 'taxDue':
     case 'taxPlan':
       return <TaxBillDetail event={event} />;
+    case 'taxPaid':
+      return <TaxPaidDetail event={event} />;
     case 'vatRegistered':
       return <VatChoiceDetail event={event} />;
     default:

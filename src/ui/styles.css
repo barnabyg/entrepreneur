@@ -1996,6 +1996,82 @@ input[type='range'] {
   font-weight: 600;
 }
 
+.tax-paid {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tax-paid-track {
+  position: relative;
+  height: 28px;
+  border-radius: 7px;
+  background: var(--sand);
+  overflow: hidden;
+}
+
+.tax-paid-cash {
+  height: 100%;
+  border-radius: 7px;
+  background: var(--teal);
+}
+
+.tax-paid-bill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--orange),
+    var(--orange) 6px,
+    var(--orange-dark) 6px,
+    var(--orange-dark) 12px
+  );
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.tax-paid-figures {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--night-text);
+}
+
+.tax-paid-figures strong {
+  font-family: var(--display);
+  color: var(--ink);
+}
+
+.tax-paid-stamp {
+  position: absolute;
+  top: -14px;
+  right: 8px;
+  padding: 4px 14px;
+  border: 3px solid var(--teal-dark);
+  border-radius: 8px;
+  color: var(--teal-dark);
+  font-family: var(--display);
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, 0.85);
+  pointer-events: none;
+}
+
+.tax-paid-note {
+  margin: 4px 0 0;
+  font-size: 15px;
+  color: var(--teal-dark);
+  font-weight: 600;
+}
+
 .tax-plan {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
