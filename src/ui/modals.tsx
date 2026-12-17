@@ -293,15 +293,17 @@ export function EventModal({
   // A moment has no choices: the player just acknowledges it.
   const moment = event.choices.length === 0;
   const kicker =
-    event.tone === 'offer'
-      ? 'AN OFFER'
-      : event.luck === 'unlucky'
-        ? 'BAD LUCK'
-        : moment
-          ? event.tone === 'good'
-            ? 'GOOD NEWS'
-            : 'NEWS'
-          : 'DECISION';
+    event.character === 'tax'
+      ? 'TAX OFFICE'
+      : event.tone === 'offer'
+        ? 'AN OFFER'
+        : event.luck === 'unlucky'
+          ? 'BAD LUCK'
+          : moment
+            ? event.tone === 'good'
+              ? 'GOOD NEWS'
+              : 'NEWS'
+            : 'DECISION';
   return (
     <Modal label={event.title} narrow>
       <div className="modal-head" style={{ alignItems: 'center', justifyContent: 'flex-start' }}>
