@@ -29,12 +29,15 @@ export type EventKind =
   | 'bankOffer'
   | 'retailOffer'
   | 'rivalLaunch'
+  | 'toolingReady'
+  | 'customsHold'
   | 'grantApproved'
   | 'grantRejected'
   | 'taxWarning'
   | 'taxDue'
   | 'taxPlan'
   | 'taxPaid'
+  | 'bankRejected'
   | 'vatRegistered';
 
 export interface GameEvent {

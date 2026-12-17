@@ -40,7 +40,7 @@ export interface FamilyMoney {
 export interface FundingState {
   dayJob: boolean;
   family: FamilyMoney | null;
-  /** Grant (and later loan) applications, pending and decided. */
+  /** Grant and bank loan applications, pending and decided. */
   applications: Application[];
 }
 

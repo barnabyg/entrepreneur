@@ -1,9 +1,9 @@
 import { motion } from 'motion/react';
 import { useMemo, useState, type ReactNode } from 'react';
-import { ORDER_SIZES } from '../engine/economics';
 import { forecastSellingMonth } from '../engine/forecast';
 import { ACKNOWLEDGE } from '../engine/events';
 import { canOrder, estimatedUnitCost, RESEARCH } from '../engine/game';
+import { chosenMethod, leadTime, orderSizes } from '../engine/manufacturing';
 import type { Knowledge } from '../engine/knowledge';
 import { percentile } from '../engine/rng';
 import type { GameEvent, GameState, LaunchResult } from '../engine/state';
@@ -51,7 +51,9 @@ export function OrderModal({
   onOrder: (qty: number) => void;
   onClose: () => void;
 }) {
-  const [qty, setQty] = useState<number>(ORDER_SIZES[1]);
+  const sizes = orderSizes(state);
+  const lead = leadTime(state);
+  const [qty, setQty] = useState<number>(sizes[1] ?? sizes[0] ?? 0);
   const unitCost = estimatedUnitCost(state, qty);
   const deposit = (qty * unitCost) / 2;
   const block = canOrder(state, qty);
@@ -84,14 +86,15 @@ export function OrderModal({
           <span className="kicker">{firstOrder ? 'LAUNCH DECISION' : 'REORDER'}</span>
           <h1>How many do you make?</h1>
           <span style={{ color: 'var(--night-text)', maxWidth: 560 }}>
-            Bigger orders are cheaper per unit, but every unsold unit is cash stuck in a warehouse.
-            Stock arrives in 2 months; you pay half now and half on delivery.
+            Bigger orders are cheaper per unit, but every unsold unit is cash stuck in a warehouse.{' '}
+            {chosenMethod(state)?.name ?? 'The maker'}: stock arrives in{' '}
+            {lead === 1 ? '1 month' : `${lead} months`}; you pay half now and half on delivery.
           </span>
         </div>
       </div>
       <div className="modal-body">
         <div className="pill-row" role="group" aria-label="Order size">
-          {ORDER_SIZES.map((size) => (
+          {sizes.map((size) => (
             <button
               key={size}
               type="button"

@@ -2,6 +2,7 @@
 
 import { fundingTip } from './funding';
 import { runway } from './game';
+import { leadTime, manufacturingTip } from './manufacturing';
 import { taxTip } from './tax';
 import { isLaunched, type GameState } from './state';
 
@@ -32,7 +33,7 @@ export function mentorTip(s: GameState): string {
     if (s.knowledge.cac.sigma > 0.3) {
       return 'Your ad-cost estimate is a guess. A €1,500 test campaign is cheap compared with a factory order.';
     }
-    return 'Time to order. Order for the likely case, not the best case.';
+    return manufacturingTip(s) ?? 'Time to order. Order for the likely case, not the best case.';
   }
   if (!isLaunched(s)) {
     return 'Stock is on its way. Set your launch price and ad budget before it lands.';
@@ -47,7 +48,8 @@ export function mentorTip(s: GameState): string {
     return 'Your ads probably cost more per customer than you make per sale. Volume will not fix that.';
   }
   if (s.ops.stock < lastSold * 1.5 && s.ops.orders.length === 0) {
-    return "You'll run out of stock soon, and a factory order takes two months. Plan the next batch.";
+    const lead = leadTime(s);
+    return `You'll run out of stock soon, and an order takes ${lead === 1 ? 'a month' : `${lead} months`}. Plan the next batch.`;
   }
   return 'Steady. Watch the cash line, not the sales line.';
 }

@@ -1,6 +1,5 @@
 /** The event deck (dice) and offers (earned by progress). */
 
-import { loanPayment } from './economics';
 import { productById } from './products';
 import { weightedPick, type Rng } from './rng';
 import {
@@ -279,44 +278,6 @@ const OFFERS: EventDef[] = [
       s.ownership *= 1 - (e.data.share ?? 0);
       s.stats.investorTaken = true;
       addFeed(s, `Marta invested €${fmt(amount)}.`, 'good');
-    },
-  },
-  {
-    kind: 'bankOffer',
-    // Banks lend against a track record: three months of sales.
-    weight: (s) => (s.history.filter((h) => h.unitsSold > 0).length >= 3 ? 1 : 0),
-    create: () => {
-      const amount = 25_000;
-      const payment = Math.round(loanPayment(amount, 0.085, 60));
-      return {
-        title: 'The bank will lend to you',
-        body: `Harbour Bank offers €${fmt(amount)} at 8.5% over 5 years: €${fmt(payment)} a month from next month, whatever happens. You'd have to guarantee it personally.`,
-        character: 'bank',
-        tone: 'offer',
-        tier: 'modal',
-        choices: [
-          { id: 'accept', label: 'Take the loan', detail: 'Cash now, fixed repayments.' },
-          { id: 'decline', label: 'No thanks', detail: 'No debt, no guarantee.' },
-        ],
-        data: { amount, payment },
-        luck: null,
-      };
-    },
-    apply: (s, e, choice) => {
-      if (choice !== 'accept') return;
-      const amount = e.data.amount ?? 0;
-      s.ops.cash += amount;
-      s.ledger.funding += amount;
-      s.ops.loans.push({
-        name: 'Harbour Bank',
-        balance: amount,
-        annualRate: 0.085,
-        monthlyPayment: e.data.payment ?? 0,
-        monthsLeft: 60,
-        personalGuarantee: true,
-      });
-      s.stats.loanTaken = true;
-      addFeed(s, `Borrowed €${fmt(amount)} from Harbour Bank.`, 'neutral');
     },
   },
   {

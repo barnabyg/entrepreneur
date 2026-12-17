@@ -1290,6 +1290,76 @@ input[type='range'] {
   color: var(--teal);
 }
 
+.spec-link {
+  border: none;
+  background: none;
+  padding: 0;
+  font-weight: 600;
+  color: var(--teal-dark);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+/* ---------- Manufacturing ---------- */
+
+.effect-row dd.effect-bad {
+  color: var(--orange-dark);
+}
+
+.cost-chart {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px 10px;
+  color: var(--ink);
+}
+
+.cost-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  align-items: center;
+}
+
+.cost-legend i {
+  display: inline-block;
+  width: 14px;
+  height: 4px;
+  border-radius: 2px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.cost-legend .hint {
+  font-weight: 400;
+}
+
+.mould-reveal {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--teal-soft);
+}
+
+.mould-facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 24px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.mould-facts strong {
+  font-family: var(--display);
+  font-size: 20px;
+  color: var(--teal-dark);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .stat-value.pulse {
     animation: none;
@@ -1613,6 +1683,76 @@ input[type='range'] {
 
 .grant-stamp.no {
   color: var(--orange);
+}
+
+/* ---------- Bank loan ---------- */
+
+.loan-terms {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.loan-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.loan-figures strong {
+  font-family: var(--display);
+  font-size: 18px;
+  color: var(--ink);
+}
+
+.loan-chart {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.loan-tick {
+  font-size: 10px;
+  fill: var(--muted);
+}
+
+.loan-label {
+  font-size: 11px;
+  font-weight: 600;
+  fill: #9a3412;
+}
+
+.guarantee {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 2px dashed var(--orange);
+  border-radius: 10px;
+  background: var(--orange-soft);
+  color: var(--orange-dark);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.guarantee strong {
+  font-family: var(--display);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.guarantee-sign {
+  align-self: flex-end;
+  font-style: italic;
+  border-top: 1px solid currentColor;
+  padding-top: 2px;
+  min-width: 160px;
+  text-align: right;
 }
 
 @media (max-width: 640px) {

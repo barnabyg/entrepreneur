@@ -5,6 +5,7 @@ import {
   approvalChance,
   buildBusinessCase,
   GRANT_APPETITE,
+  type Appetite,
   type Assumption,
 } from '../engine/businessCase';
 import { applyGrant, canApplyGrant, GRANT_AMOUNT, GRANT_MONTHS } from '../engine/grant';
@@ -59,6 +60,7 @@ export function GrantRoute({ state, update }: { state: GameState; update: Update
       {open && (
         <BusinessCaseModal
           state={state}
+          funder={GRANT_FUNDER}
           onClose={() => {
             setOpen(false);
           }}
@@ -72,6 +74,23 @@ export function GrantRoute({ state, update }: { state: GameState; update: Update
   );
 }
 
+/** Who reads the business case, and on what terms. */
+export interface Funder {
+  /** Shown in the kicker: "AS {audience} SEES IT". */
+  audience: string;
+  appetite: Appetite;
+  amount: number;
+  /** Why applying is blocked, or null. */
+  block: (s: GameState) => string | null;
+}
+
+const GRANT_FUNDER: Funder = {
+  audience: 'THE GRANT PANEL',
+  appetite: GRANT_APPETITE,
+  amount: GRANT_AMOUNT,
+  block: canApplyGrant,
+};
+
 // ---------- Pending applications beside the roadmap ----------
 
 export function PendingApplications({ state }: { state: GameState }) {
@@ -79,16 +98,19 @@ export function PendingApplications({ state }: { state: GameState }) {
   if (pending.length === 0) return null;
   return (
     <span className="pending-apps">
-      {pending.map((a) => (
-        <span
-          key={`${a.kind}-${a.appliedMonth}`}
-          className="pending-app"
-          title={`Grant application: decision at the end of month ${a.decideMonth}`}
-        >
-          <Hourglass />
-          Grant · m{a.decideMonth}
-        </span>
-      ))}
+      {pending.map((a) => {
+        const name = a.kind === 'bank' ? 'Bank loan' : 'Grant';
+        return (
+          <span
+            key={`${a.kind}-${a.appliedMonth}`}
+            className="pending-app"
+            title={`${name} application: decision at the end of month ${a.decideMonth}`}
+          >
+            <Hourglass />
+            {a.kind === 'bank' ? 'Bank' : 'Grant'} · m{a.decideMonth}
+          </span>
+        );
+      })}
     </span>
   );
 }
@@ -111,27 +133,29 @@ function Hourglass() {
 
 export function BusinessCaseModal({
   state,
+  funder,
   onApply,
   onClose,
 }: {
   state: GameState;
+  funder: Funder;
   onApply: () => void;
   onClose: () => void;
 }) {
   const c = useMemo(() => buildBusinessCase(state), [state]);
-  const chance = approvalChance(c, GRANT_APPETITE);
-  const block = canApplyGrant(state);
+  const chance = approvalChance(c, funder.appetite);
+  const block = funder.block(state);
   const product = productById(state.productId);
   const weak = c.assumptions.filter((a) => a.weak).length;
   return (
     <Modal label="Business case">
       <div className="modal-head">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 560 }}>
-          <span className="kicker">BUSINESS CASE · AS THE GRANT PANEL SEES IT</span>
+          <span className="kicker">BUSINESS CASE · AS {funder.audience} SEES IT</span>
           <h1>{product.name}: the one-page plan</h1>
           <span style={{ color: 'var(--night-text)' }}>
-            Built from your own estimates, not the truth. The panel funds plans it can believe:
-            every guess you have not tested counts against you.
+            Built from your own estimates, not the truth. Funders back plans they can believe: every
+            guess you have not tested counts against you.
           </span>
         </div>
         <ChanceGauge chance={chance} />
@@ -178,7 +202,7 @@ export function BusinessCaseModal({
             title={block ?? undefined}
             onClick={onApply}
           >
-            Apply for {eur(GRANT_AMOUNT)} · {pct(chance)} chance
+            Apply for {eur(funder.amount)} · {pct(chance)} chance
           </button>
         </div>
       </div>
@@ -275,18 +299,25 @@ function ChanceGauge({ chance }: { chance: number }) {
  * The panel's decision: the approval zone, then the panel's draw sweeping across and
  * settling inside it (approved) or beyond it (rejected), then the stamp.
  */
-export function GrantReveal({ event }: { event: GameEvent }) {
+export function GrantReveal({
+  event,
+  judge = 'The panel',
+}: {
+  event: GameEvent;
+  /** Who decided, as the subject of a sentence. */
+  judge?: string;
+}) {
   const reduce = useReducedMotion() ?? false;
   const chance = event.data.chance ?? 0;
   const roll = event.data.roll ?? 0;
-  const approved = event.kind === 'grantApproved';
+  const approved = event.kind === 'grantApproved' || event.kind === 'bankOffer';
   const settle = reduce ? 0 : 1.6;
   return (
     <div className="grant-reveal">
       <div className="grant-reveal-head">
-        <Avatar id="grant" size={36} />
+        <Avatar id={event.character} size={36} />
         <span className="hint">
-          Your case gave a {pct(chance)} chance. The panel's verdict landed at {pct(roll)}.
+          Your case gave a {pct(chance)} chance. {judge}'s verdict landed at {pct(roll)}.
         </span>
       </div>
       <div className="grant-track" aria-hidden="true">

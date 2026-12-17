@@ -6,15 +6,22 @@
  * choice applies the material's effect once, as a ratio against the previous material, so
  * edits other systems made to the truth (a supplier price rise) survive a change.
  *
- * Manufacturing methods (#13) extend `DesignState` and add their own choice next to the
- * material one.
+ * Manufacturing methods (`manufacturing.ts`) extend `DesignState` with the method, its
+ * tooling and prototype refinement rounds.
  */
 
 import type { Facts } from './economics';
 import { stageMonths } from './funding';
 import { PROTOTYPE_MONTHS } from './game';
 import type { Estimate } from './knowledge';
-import { productById, type DesignFact, type MaterialDef, type ProductDef } from './products';
+import { chosenMethod } from './manufacturing';
+import {
+  productById,
+  type DesignFact,
+  type MaterialDef,
+  type MethodId,
+  type ProductDef,
+} from './products';
 import { normal, stream } from './rng';
 import { addFeed, type GameState } from './state';
 
@@ -23,6 +30,14 @@ export interface DesignState {
   material: string | null;
   /** Material changes made after a prototype. */
   changes: number;
+  /** Chosen manufacturing method, or null until decided. */
+  method: MethodId | null;
+  /** The mould (or factory tooling) for one method and the current design. */
+  tooling: { status: 'none' | 'building' | 'done'; method: MethodId | null; readyMonth: number };
+  /** Tooling paid for over the run (a second one means the first was scrapped). */
+  toolingBought: number;
+  /** Extra prototype rounds run to lower the defect rate. */
+  iterations: number;
 }
 
 /** Rebuilding the prototype in a new material. Takes as long as a prototype. */
@@ -33,7 +48,14 @@ export const DESIGN_FACTS: readonly DesignFact[] = ['unitCost', 'defect', 'wtp',
 const NEUTRAL: Record<DesignFact, number> = { unitCost: 1, defect: 1, wtp: 1, shipping: 1 };
 
 export function initialDesign(): DesignState {
-  return { material: null, changes: 0 };
+  return {
+    material: null,
+    changes: 0,
+    method: null,
+    tooling: { status: 'none', method: null, readyMonth: 0 },
+    toolingBought: 0,
+    iterations: 0,
+  };
 }
 
 export function materialById(product: ProductDef, id: string): MaterialDef | undefined {
@@ -81,19 +103,24 @@ export function materialOutlook(s: GameState, materialId: string): Record<Design
   const widen = (a: number, b: number) => Math.sqrt(a * a + b * b);
   const fx = material.effects;
   const source = 'Design estimate';
+  // The chosen manufacturing method shifts cost and defects on top of the material.
+  const mx = chosenMethod(s)?.effects ?? {
+    unitCost: { median: 1, sigma: 0 },
+    defect: { median: 1, sigma: 0 },
+  };
 
   const wtpNow = s.knowledge.wtp;
   const oldFx = current?.effects.wtp ?? { median: 1, sigma: 0 };
   const baseWtpSigma = Math.sqrt(Math.max(0, wtpNow.sigma ** 2 - oldFx.sigma ** 2));
   return {
     unitCost: {
-      median: product.priors.unitCost.median * fx.unitCost.median,
-      sigma: widen(product.priors.unitCost.sigma, fx.unitCost.sigma),
+      median: product.priors.unitCost.median * fx.unitCost.median * mx.unitCost.median,
+      sigma: widen(widen(product.priors.unitCost.sigma, fx.unitCost.sigma), mx.unitCost.sigma),
       source,
     },
     defect: {
-      median: product.priors.defect.median * fx.defect.median,
-      sigma: widen(product.priors.defect.sigma, fx.defect.sigma),
+      median: product.priors.defect.median * fx.defect.median * mx.defect.median,
+      sigma: widen(widen(product.priors.defect.sigma, fx.defect.sigma), mx.defect.sigma),
       source,
     },
     wtp: {
@@ -118,6 +145,7 @@ export function canChooseMaterial(s: GameState, materialId: string): string | nu
   if (!materialById(productById(s.productId), materialId)) return 'Unknown material';
   if (s.design.material === materialId) return 'Already your material';
   if (s.prototype.status === 'building') return 'The prototype is being built';
+  if (s.design.tooling.status === 'building') return 'The mould is being made for this design';
   if (s.stats.unitsOrdered > 0) return 'The factory has your order in this material';
   if (isChange(s) && s.ops.cash < MATERIAL_CHANGE_COST) return 'Not enough cash';
   return null;
@@ -167,6 +195,11 @@ export function chooseMaterial(state: GameState, materialId: string): GameState 
     addFeed(s, `Switched to ${material.name.toLowerCase()}. The prototype is being rebuilt.`);
   } else {
     addFeed(s, `Design settled: ${product.name} in ${material.name.toLowerCase()}.`);
+  }
+  if (s.design.tooling.status === 'done') {
+    // A mould is cut for one design: a new material needs a new one.
+    s.design.tooling = { status: 'none', method: null, readyMonth: 0 };
+    addFeed(s, 'Your old mould does not fit the new design. You will need a new one.', 'bad');
   }
   s.design.material = material.id;
   return s;

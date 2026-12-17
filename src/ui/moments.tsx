@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import type { GameEvent } from '../engine/state';
+import { BankDecision } from './bank';
+import { ToolingReveal } from './manufacturing';
 import { GrantReveal } from './businessCase';
 import { TaxBillDetail } from './tax';
 import { VatChoiceDetail } from './vat';
@@ -11,9 +13,14 @@ import { VatChoiceDetail } from './vat';
  */
 export function MomentDetail({ event }: { event: GameEvent }): ReactNode {
   switch (event.kind) {
+    case 'toolingReady':
+      return <ToolingReveal event={event} />;
     case 'grantApproved':
     case 'grantRejected':
       return <GrantReveal event={event} />;
+    case 'bankOffer':
+    case 'bankRejected':
+      return <BankDecision event={event} />;
     case 'taxDue':
     case 'taxPlan':
       return <TaxBillDetail event={event} />;
