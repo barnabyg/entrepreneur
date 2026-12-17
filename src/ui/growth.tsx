@@ -1,7 +1,6 @@
 import { motion } from 'motion/react';
 import type { GameEvent } from '../engine/state';
-import { gbp, num, pct } from './format';
-import { pence } from '../engine/upgrade';
+import { gbp, num, pct, pence } from './format';
 import './growth.css';
 
 /** Highest uplift the range bar shows. */

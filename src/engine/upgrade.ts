@@ -8,7 +8,7 @@
 import { MAX_MONTHS } from './calendar';
 import { moveCash } from './cashflow';
 import { raiseEvent, type EventDef } from './events';
-import { gbp, num, pct } from './format';
+import { gbp, num, pct, pence } from './format';
 import { recentSales } from './growth';
 import { range90, refine, Z90, type Estimate } from './knowledge';
 import { stageMonths } from './pace';
@@ -50,9 +50,6 @@ const VERSIONS: Record<string, { name: string; feature: string }> = {
 function version(s: GameState) {
   return VERSIONS[s.productId] ?? { name: 'Version 2', feature: 'the features customers ask for' };
 }
-
-/** Pounds with pence for small sums: `£0.55`; whole pounds from £10. */
-export const pence = (n: number): string => (Math.abs(n) < 10 ? `£${n.toFixed(2)}` : gbp(n));
 
 export interface UpgradeOutlook {
   cost: number;

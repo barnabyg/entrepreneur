@@ -4,6 +4,12 @@
 export const gbp = (n: number): string =>
   `${n < 0 ? '−' : ''}£${Math.round(Math.abs(n)).toLocaleString('en-GB')}`;
 
+/** Pounds and pence: `£20.82`, `−£0.55`. For unit costs and other per-unit sums. */
+export const poundsPence = (n: number): string => `${n < 0 ? '−' : ''}£${Math.abs(n).toFixed(2)}`;
+
+/** Pounds with pence for small sums: `£0.55`; whole pounds from £10. */
+export const pence = (n: number): string => (Math.abs(n) < 10 ? poundsPence(n) : gbp(n));
+
 /** A rounded number with thousands separators: `12,345`. */
 export const num = (n: number): string => Math.round(n).toLocaleString('en-GB');
 

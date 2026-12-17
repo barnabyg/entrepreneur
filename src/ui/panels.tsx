@@ -20,7 +20,7 @@ import { factoryCost, unitEconomics, type FactorySource } from '../engine/unitEc
 import { PriceStepper } from './price';
 import { DesignStage } from './design';
 import { ManufacturingStage } from './manufacturing';
-import { gbp, formatFact, num } from './format';
+import { gbp, formatFact, num, poundsPence } from './format';
 import { PendingApplications } from './businessCase';
 import { FundingStage } from './funding';
 import { VAT_COLOUR } from './vat';
@@ -454,7 +454,7 @@ export function WarehousePanel({ state }: { state: GameState }) {
       <div className="row" style={{ gap: 18, fontSize: 14 }}>
         <span>
           <strong>{num(ops.stock)}</strong> in stock
-          {ops.stock > 0 ? ` at £${avg.toFixed(2)} each (${gbp(ops.stock * avg)} of cash)` : ''}
+          {ops.stock > 0 ? ` at ${poundsPence(avg)} each (${gbp(ops.stock * avg)} of cash)` : ''}
         </span>
         {ops.owedUnits > 0 && (
           <span style={{ color: '#6D28D9' }}>
@@ -478,8 +478,8 @@ export function WarehousePanel({ state }: { state: GameState }) {
             <circle cx="17" cy="18" r="2" />
           </svg>
           <span>
-            {num(o.qty)} units at £{o.unitCost.toFixed(2)}, arriving month {o.arrivesMonth}. Balance
-            due then: <strong>{gbp(o.balanceDue)}</strong>
+            {num(o.qty)} units at {poundsPence(o.unitCost)}, arriving month {o.arrivesMonth}.
+            Balance due then: <strong>{gbp(o.balanceDue)}</strong>
           </span>
         </div>
       ))}
