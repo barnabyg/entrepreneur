@@ -1,6 +1,6 @@
 import { motion } from 'motion/react';
 import type { GameEvent } from '../engine/state';
-import { gbp, num, pct, pence } from './format';
+import { endOfMonth, gbp, num, pct, pence } from './format';
 import './growth.css';
 
 /** Highest uplift the range bar shows. */
@@ -92,7 +92,8 @@ export function UpgradeDetail({ event }: { event: GameEvent }) {
         <div className="panel-soft dark">
           <span className="label">Up front</span>
           <strong>{gbp(d.cost ?? 0)}</strong>
-          <span>Ready in {num(d.months ?? 0)} months</span>
+          {/* Accepted in the month it is offered, it is ready `months` later, that month included. */}
+          <span>Ready at the {endOfMonth(event.month + (d.months ?? 1) - 1, event.month)}</span>
         </div>
         <div className="panel-soft">
           <span className="label">Per unit, middle estimate</span>

@@ -195,6 +195,8 @@ The example product in the mockups is the **Sprig herb keeper**, a container tha
 
 The pipeline is shown as a roadmap down the left of the dashboard, with the current stage highlighted and pending applications (grants, loans) shown as small icons beside it.
 
+Above the roadmap, a **Coming up** card lists every pending timed item, grouped by the month it resolves and sorted earliest first: grant and bank decisions, research results, the prototype, the mould or tooling, stock deliveries, the product upgrade, a crowdfunding campaign closing, temporary sales boosts wearing off, tax and VAT bills, and each loan's last repayment. An item leaves the list once the month it resolves has been played. Every end time in the game is written the same way, by one shared formatter: "end of month N (in K months)", or "(this month)" for the current one. Everything timed resolves when a month ends, so the absolute month and the relative count always agree.
+
 | Stage         | Typical cost and time                        | Reduces uncertainty about                                       |
 | ------------- | -------------------------------------------- | --------------------------------------------------------------- |
 | Idea          | Founder time                                 | Nothing yet: the player chooses a product and a target customer |

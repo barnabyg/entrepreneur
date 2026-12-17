@@ -23,6 +23,7 @@ import { CASH_WARNING } from '../engine/skipAhead';
 import type { GameState, LaunchResult, MonthReport } from '../engine/state';
 import { CashBreakdown } from './cashBreakdown';
 import { CashChart, SalesChart } from './charts';
+import { ComingUp } from './comingUp';
 import { gbp, months } from './format';
 import { DesignModal, SpecSheet } from './design';
 import { MethodModal } from './manufacturing';
@@ -224,6 +225,7 @@ function Game({
 
       <div className="layout">
         <div className="sidebar">
+          <ComingUp state={game} />
           <Pipeline
             state={game}
             update={update}

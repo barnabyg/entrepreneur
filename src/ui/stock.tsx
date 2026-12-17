@@ -9,7 +9,7 @@ export function StockStat({ state }: { state: GameState }) {
   const pulse = short && o.gapBeforeDelivery;
   const title = o
     ? [
-        ...stockLines(o),
+        ...stockLines(o, state.ops.month),
         ...(short ? ['Order more now: a batch ordered next month may land too late'] : []),
       ].join('\n')
     : 'No stock ordered yet';

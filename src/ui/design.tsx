@@ -10,7 +10,7 @@ import { confidence, range90, type Estimate } from '../engine/knowledge';
 import { chosenMethod, leadTimeOutlook, toolingName, toolingReady } from '../engine/manufacturing';
 import { productById, type DesignFact, type MaterialDef } from '../engine/products';
 import type { GameState } from '../engine/state';
-import { capitalise, gbp, formatFact, leadTimeText } from './format';
+import { capitalise, endOfMonth, gbp, formatFact, leadTimeText } from './format';
 import { Modal } from './modals';
 import { ProductArt } from './widgets';
 
@@ -242,7 +242,7 @@ export function SpecSheet({
       : toolingReady(state)
         ? `${capitalise(toolingName(method))} ready`
         : t.method === method.id && t.status === 'building'
-          ? `Ready end of month ${t.readyMonth}`
+          ? `Ready at the ${endOfMonth(t.readyMonth, state.ops.month)}`
           : `${gbp(method.toolingCost)} to pay`;
   const k = state.knowledge;
   return (
@@ -313,7 +313,7 @@ export function SpecSheet({
                     ? 'Built, refined'
                     : 'Built'
                   : state.prototype.status === 'building'
-                    ? `Ready end of month ${state.prototype.readyMonth}`
+                    ? `Ready at the ${endOfMonth(state.prototype.readyMonth, state.ops.month)}`
                     : 'Not started'}
               </dd>
             </div>
