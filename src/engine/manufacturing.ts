@@ -106,7 +106,7 @@ export function chooseMethod(state: GameState, methodId: string): GameState {
       outlook.unitCost,
       s.world.unitCost,
       0.05,
-      normal(stream(s.seed, 'research', 'unitCost', 'quote', method.id)),
+      normal(stream(s.seed, 'manufacturing', 'quote', method.id)),
       `${method.name} quote`,
     );
   }
@@ -246,7 +246,7 @@ export function stepCustoms(s: GameState, ctx: MonthContext): void {
   const risk = chosenMethod(s)?.customsRisk ?? 0;
   if (risk <= 0 || s.ops.orders.length === 0) return;
   if (ctx.events.some((e) => e.kind === 'customsDelay')) return;
-  const rng = stream(s.seed, 'customs', ctx.month);
+  const rng = stream(s.seed, 'manufacturing', 'customs', ctx.month);
   if (rng() >= risk) return;
   ctx.events.push(raiseEvent(s, CUSTOMS_HOLD, rng));
 }
@@ -314,7 +314,9 @@ export function stepManufacturing(s: GameState, ctx: MonthContext): void {
   const t = s.design.tooling;
   if (t.status === 'building' && ctx.month >= t.readyMonth) {
     t.status = 'done';
-    ctx.events.push(raiseEvent(s, TOOLING_READY, stream(s.seed, 'tooling', ctx.month)));
+    ctx.events.push(
+      raiseEvent(s, TOOLING_READY, stream(s.seed, 'manufacturing', 'tooling', ctx.month)),
+    );
   }
   if (s.prototype.iterating && s.prototype.status === 'done') {
     s.prototype.iterating = false;
@@ -323,7 +325,7 @@ export function stepManufacturing(s: GameState, ctx: MonthContext): void {
       before,
       s.world.defect,
       0.3,
-      normal(stream(s.seed, 'research', 'defect', 'iteration')),
+      normal(stream(s.seed, 'manufacturing', 'iteration', 'defect')),
       'Second prototype',
     );
     ctx.research.push({ fact: 'defect', before, after: s.knowledge.defect });

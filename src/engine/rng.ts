@@ -23,7 +23,13 @@ export function hashString(text: string): number {
   return h >>> 0;
 }
 
-/** A deterministic stream for one system, e.g. stream(seed, 'sales', month). */
+/**
+ * A deterministic stream for one system, e.g. stream(seed, 'sales', month). The first key is
+ * the system's own namespace, so no two systems ever share a stream: `world`, `sales`,
+ * `retail`, `events`, `offers`, `research` (learning a fact: fact, source), `crowdfunding`,
+ * `forecast`, `launchForecast`, `design`, `manufacturing`, `family`, `rival`, `application`,
+ * `grant`, `bank`, `tax`, `vat`. A new system takes a new first key.
+ */
 export function stream(seed: number, ...keys: (string | number)[]): Rng {
   return mulberry32(hashString(`${seed}|${keys.join('|')}`));
 }

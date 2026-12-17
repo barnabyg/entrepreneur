@@ -60,7 +60,7 @@ export function submitApplication(
 export function decideDue(s: GameState, kind: ApplicationKind, month: number): Application[] {
   const due = pendingApplications(s).filter((a) => a.kind === kind && a.decideMonth <= month);
   for (const app of due) {
-    app.roll = stream(s.seed, kind, app.appliedMonth)();
+    app.roll = stream(s.seed, 'application', kind, app.appliedMonth)();
     app.status = app.roll < app.chance ? 'approved' : 'rejected';
   }
   return due;

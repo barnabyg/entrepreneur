@@ -84,6 +84,6 @@ export function stepGrant(s: GameState, ctx: MonthContext): void {
       s.ledger.funding += app.amount;
     }
     const def = app.status === 'approved' ? GRANT_APPROVED : GRANT_REJECTED;
-    ctx.events.push(raiseEvent(s, def, stream(s.seed, 'grant', ctx.month)));
+    ctx.events.push(raiseEvent(s, def, stream(s.seed, 'grant', 'event', ctx.month)));
   }
 }

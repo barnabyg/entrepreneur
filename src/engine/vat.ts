@@ -148,7 +148,7 @@ function closeQuarter(s: GameState, ctx: MonthContext, quarter: number): void {
   const event = raiseEvent(
     s,
     billEvent('taxDue', bill, VAT_COPY),
-    stream(s.seed, 'vat', ctx.month),
+    stream(s.seed, 'vat', 'bill', ctx.month),
   );
   // A full pop-up only when the cash will not cover it, and only in a quiet month.
   if (!short || busy) {
@@ -172,7 +172,7 @@ export function stepVat(s: GameState, ctx: MonthContext): void {
   if (vat.registeredMonth === null && annualSales(s) >= VAT_THRESHOLD) {
     vat.registeredMonth = m + 1;
     s.ops.vatRate = VAT_RATE;
-    ctx.events.push(raiseEvent(s, VAT_REGISTERED, stream(s.seed, 'vat', m)));
+    ctx.events.push(raiseEvent(s, VAT_REGISTERED, stream(s.seed, 'vat', 'registered', m)));
   }
 }
 

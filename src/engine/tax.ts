@@ -247,7 +247,7 @@ function copyOf<R>(bill: TaxBill, read: <B extends TaxBill>(b: B, copy: BillCopy
 
 function raise(s: GameState, ctx: MonthContext, kind: BillEventKind, bill: TaxBill): GameEvent {
   const def = copyOf(bill, (b, copy) => billEvent(kind, b, copy));
-  const event = raiseEvent(s, def, stream(s.seed, 'tax', ctx.month));
+  const event = raiseEvent(s, def, stream(s.seed, 'tax', kind, bill.id, ctx.month));
   ctx.events.push(event);
   return event;
 }
