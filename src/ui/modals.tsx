@@ -2,7 +2,7 @@ import { motion } from 'motion/react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { forecastSellingMonth } from '../engine/forecast';
 import { ACKNOWLEDGE } from '../engine/events';
-import { canOrder, estimatedUnitCost, RESEARCH } from '../engine/game';
+import { canOrder, estimatedUnitCost, orderQuote, RESEARCH } from '../engine/game';
 import { chosenMethod, leadTime, orderSizes } from '../engine/manufacturing';
 import type { Knowledge } from '../engine/knowledge';
 import { percentile } from '../engine/rng';
@@ -54,12 +54,15 @@ export function OrderModal({
   const sizes = orderSizes(state);
   const lead = leadTime(state);
   const [qty, setQty] = useState<number>(sizes[1] ?? sizes[0] ?? 0);
-  const unitCost = estimatedUnitCost(state, qty);
-  const deposit = (qty * unitCost) / 2;
+  // The maker's firm quote is what you pay; your own estimate is shown beside it.
+  const quote = orderQuote(state, qty);
+  // The sales forecast stays on what the player believes the unit cost is.
+  const estimate = estimatedUnitCost(state, qty);
+  const gap = quote.unitCost - estimate;
   const block = canOrder(state, qty);
   const fc = useMemo(
-    () => forecastSellingMonth(state.ops, state.knowledge, state.seed, qty, unitCost, 400),
-    [state.ops, state.knowledge, state.seed, qty, unitCost],
+    () => forecastSellingMonth(state.ops, state.knowledge, state.seed, qty, estimate, 400),
+    [state.ops, state.knowledge, state.seed, qty, estimate],
   );
   // Preview: what the forecast would look like if every untested estimate were researched.
   const untested = useMemo(
@@ -70,8 +73,8 @@ export function OrderModal({
     if (untested.length === 0) return null;
     const k: Knowledge = structuredClone(state.knowledge);
     for (const f of untested) k[f] = { ...k[f], sigma: 0.12 };
-    return forecastSellingMonth(state.ops, k, state.seed, qty, unitCost, 400);
-  }, [state.ops, state.knowledge, state.seed, qty, unitCost, untested]);
+    return forecastSellingMonth(state.ops, k, state.seed, qty, estimate, 400);
+  }, [state.ops, state.knowledge, state.seed, qty, estimate, untested]);
   const p5 = percentile(fc.samples, 0.05);
   const p50 = percentile(fc.samples, 0.5);
   const p95 = percentile(fc.samples, 0.95);
@@ -104,7 +107,7 @@ export function OrderModal({
                 setQty(size);
               }}
             >
-              {num(size)} at £{estimatedUnitCost(state, size).toFixed(2)}
+              {num(size)} at £{orderQuote(state, size).unitCost.toFixed(2)}
             </button>
           ))}
         </div>
@@ -158,14 +161,20 @@ export function OrderModal({
             </div>
             <div className="panel-soft dark">
               <span className="label" style={{ color: 'var(--night-text)' }}>
-                Cost
+                The maker&apos;s quote
               </span>
               <span>
-                {num(qty)} × £{unitCost.toFixed(2)} = <strong>{gbp(qty * unitCost)}</strong>
+                {num(qty)} × £{quote.unitCost.toFixed(2)} = <strong>{gbp(quote.total)}</strong>
               </span>
               <span style={{ color: 'var(--night-text)' }}>
-                {gbp(deposit)} now, {gbp(qty * unitCost - deposit)} on delivery. You have{' '}
+                {gbp(quote.deposit)} now, {gbp(quote.balance)} on delivery. You have{' '}
                 {gbp(state.ops.cash)}.
+              </span>
+              <span style={{ color: 'var(--night-text)' }}>
+                You estimated £{estimate.toFixed(2)} a unit
+                {Math.abs(gap) < 0.005
+                  ? ', spot on.'
+                  : `, so the quote is £${Math.abs(gap).toFixed(2)} a unit ${gap > 0 ? 'more' : 'less'} (${gbp(Math.abs(gap) * qty)} on this order).`}
               </span>
             </div>
             {untested.length > 0 && (
@@ -209,7 +218,7 @@ export function OrderModal({
               onOrder(qty);
             }}
           >
-            Order {num(qty)} units · pay {gbp(deposit)} now
+            Order {num(qty)} units · pay {gbp(quote.deposit)} now
           </button>
         </div>
       </div>

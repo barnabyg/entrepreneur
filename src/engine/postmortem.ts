@@ -36,13 +36,43 @@ export interface PostMortem {
   truth: TruthRow[];
 }
 
+/** One set of luck bands, shared by the label and the verdict so they never disagree. */
+export type LuckBand = 'none' | 'unlucky' | 'bitUnlucky' | 'average' | 'bitLucky' | 'lucky';
+
+export function luckBand(p: number | null): LuckBand {
+  if (p === null) return 'none';
+  if (p < 0.3) return 'unlucky';
+  if (p < 0.45) return 'bitUnlucky';
+  if (p <= 0.55) return 'average';
+  if (p <= 0.7) return 'bitLucky';
+  return 'lucky';
+}
+
+const LUCK_LABELS: Record<LuckBand, string> = {
+  none: 'No sales yet',
+  unlucky: 'Unlucky',
+  bitUnlucky: 'A bit unlucky',
+  average: 'About average',
+  bitLucky: 'A bit lucky',
+  lucky: 'Lucky',
+};
+
 export function luckLabel(p: number | null): string {
-  if (p === null) return 'No sales yet';
-  if (p < 0.3) return 'Unlucky';
-  if (p < 0.45) return 'A bit unlucky';
-  if (p <= 0.55) return 'About average';
-  if (p <= 0.7) return 'A bit lucky';
-  return 'Lucky';
+  return LUCK_LABELS[luckBand(p)];
+}
+
+function luckVerdict(band: LuckBand, won: boolean): string {
+  if (band === 'none') return 'Luck never came into it: you never got to sell.';
+  if (won) {
+    return band === 'bitLucky' || band === 'lucky'
+      ? 'Good decisions, and the dice were kind too.'
+      : 'You earned this one: your luck was no better than average.';
+  }
+  if (band === 'unlucky') {
+    return 'Bad luck played a real part. Check the lessons for what you could control.';
+  }
+  if (band === 'bitUnlucky') return 'A little unlucky, but the decisions mattered more.';
+  return "Your luck was average or better. The dice didn't sink you. The plan did.";
 }
 
 /** Every lesson the run teaches, most important first. `analyse` shows the top three. */
@@ -197,22 +227,9 @@ export function analyse(s: GameState): PostMortem {
     headline = 'You ran out of cash.';
   }
 
-  let verdict: string;
-  const label = luckLabel(luckAverage);
-  if (luckAverage === null) {
-    verdict = 'Luck never came into it: you never got to sell.';
-  } else if (s.status === 'won') {
-    verdict =
-      luckAverage > 0.62
-        ? 'Good decisions, and the dice were kind too.'
-        : 'You earned this one: your luck was no better than average.';
-  } else if (luckAverage >= 0.45) {
-    verdict = "Your luck was average or better. The dice didn't sink you. The plan did.";
-  } else if (luckAverage < 0.3) {
-    verdict = 'Bad luck played a real part. Check the lessons for what you could control.';
-  } else {
-    verdict = 'A little unlucky, but the decisions mattered more.';
-  }
+  const band = luckBand(luckAverage);
+  const label = LUCK_LABELS[band];
+  const verdict = luckVerdict(band, s.status === 'won');
 
   const truth: TruthRow[] = (['wtp', 'market', 'cac', 'unitCost', 'defect'] as const).map(
     (fact) => {

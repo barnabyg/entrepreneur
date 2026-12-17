@@ -17,7 +17,9 @@ import {
   quitDayJob,
 } from './funding';
 import { mentorTip } from './mentor';
+import { checkOffers } from './events';
 import { analyse } from './postmortem';
+import { stream } from './rng';
 import { currentStage, STAGES, stagesDone } from './roadmap';
 import type { GameState } from './state';
 
@@ -229,5 +231,19 @@ describe('roadmap and mentor', () => {
     expect(mentorTip(advance(newGame('sprig', 1), 3))).not.toMatch(
       /won't get you to a factory order/,
     );
+  });
+});
+
+describe('the angel offer', () => {
+  it('shows current ownership on the decline option after an earlier stake was sold', () => {
+    const s = askFamily(newGame('snug', 11));
+    s.prototype.status = 'done';
+    for (const f of ['wtp', 'market', 'cac'] as const) s.knowledge[f].sigma = 0.1;
+    const [offer] = checkOffers(s, stream(1, 'angel'));
+    expect(offer?.kind).toBe('angelOffer');
+    const kept = Math.round(s.ownership * 100);
+    expect(kept).toBeLessThan(100);
+    const decline = offer?.choices.find((c) => c.id === 'decline');
+    expect(decline?.detail).toBe(`Keep ${kept}%. She may not ask again.`);
   });
 });

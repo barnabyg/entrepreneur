@@ -134,6 +134,31 @@ describe('game', () => {
     expect(report.luck).toBeCloseTo(normalCdf(normal(stream(s.seed, 'sales', report.month))), 10);
   });
 
+  it('charges exactly the firm quote the order dialog shows', () => {
+    let s = advance(
+      buildPrototype(
+        chooseMethod(
+          chooseMaterial(askFamily(quitDayJob(newGame('sprig', 87067))), 'glass'),
+          'smallBatch',
+        ),
+      ),
+      2,
+    );
+    expect(s.prototype.status).toBe('done');
+    const quote = orderQuote(s, 500);
+    // The quote is the maker's real price, not the player's estimate, which it reports alongside.
+    expect(quote.unitCost).toBeCloseTo(unitCostFor(500, s.world.unitCost), 9);
+    expect(quote.estimatedUnitCost).toBeCloseTo(unitCostFor(500, s.knowledge.unitCost.median), 9);
+    expect(quote.total).toBeCloseTo(500 * quote.unitCost, 9);
+    expect(quote.deposit + quote.balance).toBeCloseTo(quote.total, 9);
+    const before = s.ops.cash;
+    s = placeOrder(s, 500);
+    expect(before - s.ops.cash).toBeCloseTo(quote.deposit, 9);
+    const order = s.ops.orders.at(-1);
+    expect(order?.unitCost).toBeCloseTo(quote.unitCost, 9);
+    expect(order?.balanceDue).toBeCloseTo(quote.balance, 9);
+  });
+
   it('keeps event luck independent of unrelated decisions', () => {
     const base = advance(newGame('sprig', 21), 1);
     const a = endMonth(setAdBudget(base, 0)).report.events.map((e) => e.kind);
