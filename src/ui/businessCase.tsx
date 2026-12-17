@@ -14,7 +14,7 @@ import type { GameEvent, GameState } from '../engine/state';
 import { gbp, formatFact, num, pct } from './format';
 import { Modal } from './modals';
 import type { Update } from './update';
-import { Avatar, RouteHead } from './widgets';
+import { Avatar, ChanceGauge, RouteHead } from './widgets';
 
 // ---------- Funding route card ----------
 
@@ -265,32 +265,6 @@ function AssumptionRow({ a }: { a: Assumption }) {
         </span>
       )}
     </li>
-  );
-}
-
-/** Half-dial showing the approval chance, sweeping up to its value. */
-function ChanceGauge({ chance }: { chance: number }) {
-  const reduce = useReducedMotion();
-  const colour = chance >= 0.5 ? '#5EEAD4' : chance >= 0.25 ? '#FDBA74' : '#FCA5A5';
-  const arc = 'M 12 70 A 58 58 0 0 1 128 70';
-  return (
-    <div className="case-gauge" aria-label={`Approval chance ${pct(chance)}`} role="img">
-      <svg width="140" height="82" viewBox="0 0 140 82" aria-hidden="true">
-        <path d={arc} fill="none" stroke="#3A3F45" strokeWidth="12" strokeLinecap="round" />
-        <motion.path
-          d={arc}
-          fill="none"
-          stroke={colour}
-          strokeWidth="12"
-          strokeLinecap="round"
-          initial={{ pathLength: reduce ? chance : 0 }}
-          animate={{ pathLength: Math.max(0.01, chance) }}
-          transition={{ duration: reduce ? 0 : 0.9, ease: 'easeOut' }}
-        />
-      </svg>
-      <strong style={{ color: colour }}>{pct(chance)}</strong>
-      <span>approval chance</span>
-    </div>
   );
 }
 

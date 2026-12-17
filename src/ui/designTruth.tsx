@@ -56,15 +56,17 @@ function OptionTable({
               <td>{formatFact('wtp', o.wtp)}</td>
               {showTooling && <td>{o.tooling > 0 ? gbp(o.tooling) : 'None'}</td>}
               <td className="margin-col">
-                <div className="margin-bar" aria-hidden="true">
-                  <motion.span
-                    className={o.margin >= 0 ? 'pos' : 'neg'}
-                    initial={still ? false : { width: 0 }}
-                    animate={{ width: `${width}%` }}
-                    transition={{ delay: 0.1 * i, duration: 0.6 }}
-                  />
+                <div className="margin-cell">
+                  <div className="margin-bar" aria-hidden="true">
+                    <motion.span
+                      className={o.margin >= 0 ? 'pos' : 'neg'}
+                      initial={still ? false : { width: 0 }}
+                      animate={{ width: `${width}%` }}
+                      transition={{ delay: 0.1 * i, duration: 0.6 }}
+                    />
+                  </div>
+                  <strong>{gbp(o.margin)}</strong>
                 </div>
-                <strong>{gbp(o.margin)}</strong>
               </td>
             </tr>
           );

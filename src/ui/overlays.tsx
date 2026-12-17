@@ -151,13 +151,19 @@ export function Toasts({
   items: readonly ToastItem[];
   onDismiss: (id: number) => void;
 }) {
-  // The oldest toast leaves first, one every few seconds.
+  // The oldest toast leaves first, one every few seconds. Toasts sit under the dialog overlay
+  // (never over a dialog's buttons) and wait there until the dialog closes.
   const oldest = items[items.length - 1];
   useEffect(() => {
     if (!oldest) return;
-    const t = window.setTimeout(() => {
-      onDismiss(oldest.id);
-    }, 6000);
+    let t = 0;
+    const arm = () => {
+      t = window.setTimeout(() => {
+        if (document.querySelector('[role="dialog"]')) arm();
+        else onDismiss(oldest.id);
+      }, 6000);
+    };
+    arm();
     return () => {
       window.clearTimeout(t);
     };

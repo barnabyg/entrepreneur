@@ -7,6 +7,7 @@ import {
   netAssets,
   PROFIT_MULTIPLE,
   trailingProfit,
+  TRAILING_MONTHS,
 } from '../engine/score';
 import type { GameState } from '../engine/state';
 import { gbp } from './format';
@@ -41,6 +42,13 @@ export function MonthProgress({ month }: { month: number }) {
   );
 }
 
+/** How the score works, in plain words: on the start screen and in the top-bar tooltip. */
+export const SCORE_RULE =
+  `Your score is your share of what the company is worth at the end: ${PROFIT_MULTIPLE}× its ` +
+  `operating profit over the last ${TRAILING_MONTHS} months. ` +
+  'Cash in the bank does not add to that. It only counts as a floor: if profit is small, the ' +
+  'company is worth its net assets instead (cash, stock and money owed to you, less loans).';
+
 const pctFormat = (n: number) => `${Math.round(n * 100)}%`;
 
 /**
@@ -57,8 +65,10 @@ export function OwnershipStat({ ownership }: { ownership: number }) {
     previous.current = ownership;
   }, [ownership]);
   return (
-    <div className="stat ownership-stat" title="Your share of the company">
-      <span className="stat-label">You own</span>
+    <div className="stat ownership-stat" title={`Your share of the company. ${SCORE_RULE}`}>
+      <span className="stat-label">
+        You own <span aria-hidden="true">ⓘ</span>
+      </span>
       <span className="stat-value">
         <AnimatedNumber value={ownership} format={pctFormat} duration={1.2} />
       </span>

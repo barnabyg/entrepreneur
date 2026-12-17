@@ -7,7 +7,7 @@ import type { GameState } from '../engine/state';
 import { CashChart } from './charts';
 import { DesignTruthCard } from './designTruth';
 import { HunchCost } from './hunch';
-import { ScoreReveal } from './score';
+import { SCORE_RULE, ScoreReveal } from './score';
 import { gbp, formatFact, num, ordinal } from './format';
 import { ProductArt } from './widgets';
 
@@ -39,8 +39,10 @@ export function StartScreen({
             You have {gbp(STARTING_CASH)} of savings, a day job and an idea. The savings won't cover
             a factory order, so you'll need to fund it. Research, build, order, launch. The market
             is real but hidden, and luck matters. To win, reach the end of month {MAX_MONTHS} with
-            cash in the bank and your year 2 profit tax paid. Your score is your share of what the
-            company is worth.
+            cash in the bank and your year 2 profit tax paid.
+          </p>
+          <p className="score-rule">
+            <strong>How you score.</strong> {SCORE_RULE}
           </p>
         </motion.div>
 
@@ -51,15 +53,15 @@ export function StartScreen({
           </div>
           <div className="level">
             <strong>Level 2 · Software</strong>
-            <span>Locked</span>
+            <span>Coming soon: not built yet</span>
           </div>
           <div className="level">
             <strong>Level 3 · Business to business</strong>
-            <span>Locked</span>
+            <span>Coming soon: not built yet</span>
           </div>
           <div className="level">
             <strong>Level 4 · Services</strong>
-            <span>Locked</span>
+            <span>Coming soon: not built yet</span>
           </div>
         </section>
 
@@ -166,6 +168,15 @@ export function EndScreen({
         </motion.div>
 
         {won && <ScoreReveal state={state} />}
+        {won && (
+          <div className="level next-level">
+            <strong>Next: Level 2 · Software</strong>
+            <span>
+              Coming soon: it isn't built yet. Replay this world to beat your score, or try another
+              idea.
+            </span>
+          </div>
+        )}
 
         <div className="stat-tiles">
           <div className="tile">

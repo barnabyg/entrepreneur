@@ -305,6 +305,11 @@ export function MethodModal({
             change the material after it is cut and you need a new one.
           </span>
         </div>
+        {block !== null && (
+          <span className="block-reason" role="status">
+            {block}
+          </span>
+        )}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'flex-end' }}>
           <button type="button" className="btn btn-big" onClick={onClose}>
             {current ? 'Keep current' : 'Not yet'}

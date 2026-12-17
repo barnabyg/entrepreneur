@@ -1,5 +1,6 @@
 /** Game setup, player actions and the monthly turn. All functions return new state. */
 
+import { CROWDFUND_NOISE, expectedPledges } from './crowdfunding';
 import { initialDesign } from './design';
 import { applyChoice, checkOffers, drawEvent } from './events';
 import { OVERHEAD_PRE_LAUNCH, simulateMonth, unitCostFor, type Facts } from './economics';
@@ -422,8 +423,8 @@ export function endMonth(state: GameState): { state: GameState; report: MonthRep
 
   if (s.crowdfunding.status === 'running') {
     const z = normal(stream(s.seed, 'crowdfunding'));
-    const pm = 2 / (1 + Math.exp((s.ops.price - s.world.wtp) / (0.12 * s.world.wtp)));
-    const pledged = Math.round(s.world.market * 0.0018 * pm * Math.exp(0.35 * z));
+    const expected = expectedPledges(s.ops.price, s.world.market, s.world.wtp);
+    const pledged = Math.round(expected * Math.exp(CROWDFUND_NOISE * z));
     const success = pledged >= s.crowdfunding.goalUnits;
     s.crowdfunding = { ...s.crowdfunding, status: 'done', pledgedUnits: pledged, success };
     if (success) {
