@@ -11,6 +11,7 @@ import { pendingApplications } from './applications';
 import { scheduledBills } from './bills';
 import { RESEARCH } from './game';
 import { num } from './format';
+import { pendingCheckpoints } from './investorTargets';
 import { chosenMethod, toolingName } from './manufacturing';
 import type { GameState } from './state';
 
@@ -25,7 +26,8 @@ export type UpcomingKind =
   | 'boost'
   | 'tax'
   | 'vat'
-  | 'loan';
+  | 'loan'
+  | 'investor';
 
 export interface UpcomingItem {
   kind: UpcomingKind;
@@ -134,6 +136,10 @@ const loans: Source = (s) =>
       amount: l.monthlyPayment,
     }));
 
+// Marta's growth targets, judged at the end of each checkpoint month.
+const investor: Source = (s) =>
+  pendingCheckpoints(s).map((c) => ({ kind: 'investor', label: c.label, month: c.month }));
+
 /** One source per kind. Within a month, items keep this order. */
 const SOURCES: Record<UpcomingKind, Source> = {
   application: applications,
@@ -147,6 +153,7 @@ const SOURCES: Record<UpcomingKind, Source> = {
   tax: billsOf('tax'),
   vat: billsOf('vat'),
   loan: loans,
+  investor,
 };
 
 /** Every pending timed item, earliest first. */

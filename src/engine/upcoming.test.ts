@@ -4,6 +4,7 @@ import { scheduledBills } from './bills';
 import { careful } from './bots';
 import { REST_OF_RUN } from './economics';
 import { buyResearch, endMonth, newGame } from './game';
+import { startTargets } from './investorTargets';
 import { productById } from './products';
 import type { GameState } from './state';
 import { upcoming, type UpcomingItem, type UpcomingKind } from './upcoming';
@@ -158,5 +159,16 @@ describe('upcoming', () => {
     }
     s = endMonth(s).state;
     expect(of(s, 'research')).toEqual([]);
+  });
+
+  it("lists Marta's pending growth targets, not resolved ones", () => {
+    const s = base();
+    startTargets(s, [
+      { month: 12, target: 3_000 },
+      { month: 18, target: 8_000 },
+    ]);
+    const first = s.investor?.checkpoints[0];
+    if (first) first.status = 'met';
+    expect(brief(of(s, 'investor'))).toEqual([[18, "Marta's target: £8,000 a month"]]);
   });
 });

@@ -15,6 +15,7 @@ const KIND_TAG: Record<UpcomingKind, { tag: string; tone: string }> = {
   tax: { tag: 'Tax', tone: 'bill' },
   vat: { tag: 'VAT', tone: 'bill' },
   loan: { tag: 'Loan', tone: 'bill' },
+  investor: { tag: 'Investor', tone: 'funding' },
 };
 
 /** "End of month 8 · in 2 months": the shared end-time words, as a group heading. */
