@@ -1,6 +1,6 @@
 import { motion } from 'motion/react';
 import { useState } from 'react';
-import { STARTING_CASH } from '../engine/game';
+import { MAX_MONTHS, STARTING_CASH } from '../engine/game';
 import { analyse } from '../engine/postmortem';
 import { PRODUCTS, productById } from '../engine/products';
 import type { GameState } from '../engine/state';
@@ -37,8 +37,9 @@ export function StartScreen({
           <p>
             You have {eur(STARTING_CASH)} of savings, a day job and an idea. The savings won't cover
             a factory order, so you'll need to fund it. Research, build, order, launch. The market
-            is real but hidden, and luck matters. Survive to the end of month 36. Your score is your
-            share of what the company is worth.
+            is real but hidden, and luck matters. To win, reach the end of month {MAX_MONTHS} with
+            cash in the bank and your year 2 profit tax paid. Your score is your share of what the
+            company is worth.
           </p>
         </motion.div>
 
