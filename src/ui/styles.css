@@ -1290,6 +1290,76 @@ input[type='range'] {
   color: var(--teal);
 }
 
+.spec-link {
+  border: none;
+  background: none;
+  padding: 0;
+  font-weight: 600;
+  color: var(--teal-dark);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+/* ---------- Manufacturing ---------- */
+
+.effect-row dd.effect-bad {
+  color: var(--orange-dark);
+}
+
+.cost-chart {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px 10px;
+  color: var(--ink);
+}
+
+.cost-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  align-items: center;
+}
+
+.cost-legend i {
+  display: inline-block;
+  width: 14px;
+  height: 4px;
+  border-radius: 2px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.cost-legend .hint {
+  font-weight: 400;
+}
+
+.mould-reveal {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--teal-soft);
+}
+
+.mould-facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 24px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.mould-facts strong {
+  font-family: var(--display);
+  font-size: 20px;
+  color: var(--teal-dark);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .stat-value.pulse {
     animation: none;

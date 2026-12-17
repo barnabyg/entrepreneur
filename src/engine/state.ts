@@ -26,7 +26,9 @@ export type EventKind =
   | 'angelOffer'
   | 'bankOffer'
   | 'retailOffer'
-  | 'rivalLaunch';
+  | 'rivalLaunch'
+  | 'toolingReady'
+  | 'customsHold';
 
 export interface GameEvent {
   id: number;

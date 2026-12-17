@@ -2,7 +2,7 @@
  * most of the time, without guaranteeing it. */
 
 import { chooseMaterial, materialOutlook } from './design';
-import { ORDER_SIZES } from './economics';
+import { unitCostFor } from './economics';
 import { forecastSellingMonth } from './forecast';
 import { askFamily, quitDayJob } from './funding';
 import {
@@ -18,16 +18,59 @@ import {
   setAdBudget,
   setPrice,
 } from './game';
+import {
+  chooseMethod,
+  commissionTooling,
+  methodOutlook,
+  orderSizes,
+  refinePrototype,
+  toolingDue,
+} from './manufacturing';
 import { productById } from './products';
 import { percentile } from './rng';
 import type { GameState } from './state';
 
 export type Strategy = (s: GameState) => GameState;
 
-function nearestSize(units: number): number {
-  let best: number = ORDER_SIZES[0];
-  for (const size of ORDER_SIZES) if (size <= Math.max(units, ORDER_SIZES[0])) best = size;
+function nearestSize(sizes: readonly number[], units: number): number {
+  let best = sizes[0] ?? 0;
+  for (const size of sizes) if (size <= Math.max(units, best)) best = size;
   return best;
+}
+
+/** Make about `units` the cheapest way the cash allows, judged on estimates. Pays for
+ * tooling when it beats the alternatives and there is cash to spare, and meanwhile orders from
+ * whichever maker can deliver now. */
+function makeAbout(input: GameState, units: number): GameState {
+  let s = input;
+  const reserve = 5_000;
+  const options = productById(s.productId).methods.flatMap((m) => {
+    const qty = nearestSize(m.sizes, units);
+    if (qty > units * 2) return []; // Never order far more than you can sell.
+    const o = methodOutlook(s, m.id);
+    const tooling = toolingDue(s, m.id);
+    const stockCost = qty * unitCostFor(qty, o.unitCost.median);
+    const t = s.design.tooling;
+    const ready = m.toolingCost === 0 || (t.method === m.id && t.status === 'done');
+    const perUnit = (tooling + stockCost) / qty + o.defect.median * s.ops.price;
+    return [{ id: m.id, qty, tooling, stockCost, ready, perUnit }];
+  });
+  const cheapest = <T extends { perUnit: number }>(list: T[]) =>
+    list.reduce<T | null>((a, b) => (a && a.perUnit <= b.perUnit ? a : b), null);
+  const best = cheapest(options.filter((o) => o.tooling + o.stockCost / 2 <= s.ops.cash - reserve));
+  const now = cheapest(options.filter((o) => o.ready && o.stockCost / 2 <= s.ops.cash - reserve));
+  // One mould per run: a second would scrap the first.
+  const tooled = s.design.tooling.status !== 'none';
+  if (
+    best &&
+    !tooled &&
+    best.tooling > 0 &&
+    s.ops.cash - best.tooling - (now?.stockCost ?? 0) >= reserve * 2
+  ) {
+    s = commissionTooling(chooseMethod(s, best.id));
+  }
+  if (now) s = placeOrder(chooseMethod(s, now.id), now.qty);
+  return s;
 }
 
 function answerAll(s: GameState, pick: (kind: string) => string): GameState {
@@ -70,6 +113,8 @@ export const careful: Strategy = (input) => {
   if (s.ops.cash < 5_000) s = askFamily(s);
   if (s.ops.cash > 40_000) s = quitDayJob(s);
   if (s.prototype.status === 'done') s = buyResearch(s, 'testAds');
+  // Test again before tooling up when too many units look likely to break.
+  if (s.knowledge.defect.median > 0.05 && s.ops.cash > 15_000) s = refinePrototype(s);
   const k = s.knowledge;
   s = setPrice(s, Math.round(k.wtp.median * 0.92));
   const margin = s.ops.price - k.unitCost.median - s.ops.shippingPerUnit;
@@ -84,10 +129,10 @@ export const careful: Strategy = (input) => {
     s.stats.launchMonth === null
   ) {
     const fc = forecastSellingMonth(s.ops, k, s.seed, 100_000, estimatedUnitCost(s, 1000));
-    s = placeOrder(s, nearestSize(percentile(fc.samples, 0.5) * 2.5));
+    s = makeAbout(s, percentile(fc.samples, 0.5) * 2.5);
   } else if (s.stats.launchMonth !== null && s.ops.orders.length === 0) {
     const lastSold = s.history[s.history.length - 1]?.unitsSold ?? 0;
-    if (s.ops.stock < lastSold * 2.5) s = placeOrder(s, nearestSize(lastSold * 3));
+    if (s.ops.stock < lastSold * 2.5) s = makeAbout(s, lastSold * 3);
   }
   return s;
 };
@@ -100,11 +145,13 @@ export const reckless: Strategy = (input) => {
   });
   if (s.ops.month === 1) {
     s = chooseMaterial(quitDayJob(askFamily(s)), productById(s.productId).materials[0]?.id ?? '');
-    s = buildPrototype(s);
+    s = buildPrototype(chooseMethod(s, 'injection'));
   }
+  // Cheap units, so cut the mould straight away.
+  s = commissionTooling(s);
   s = setAdBudget(s, 3000);
   // Go big: the largest order the deposit allows.
-  for (const qty of [...ORDER_SIZES].reverse()) {
+  for (const qty of [...orderSizes(s)].reverse()) {
     if (s.prototype.status === 'done' && s.stats.unitsOrdered === 0) s = placeOrder(s, qty);
   }
   return s;

@@ -14,6 +14,7 @@ import { currentStage, STAGES, stagesDone, type StageId } from '../engine/roadma
 import { FACT_LABELS, productById, type FactId } from '../engine/products';
 import type { FeedItem, GameState, ResearchKind } from '../engine/state';
 import { DesignStage } from './design';
+import { ManufacturingStage } from './manufacturing';
 import { eur, formatFact, num } from './format';
 import { FundingStage } from './funding';
 import { Avatar, ProductArt } from './widgets';
@@ -27,10 +28,12 @@ export function Pipeline({
   onCrowdfund,
   update,
   onDesign,
+  onMethod,
 }: {
   state: GameState;
   update: (fn: (g: GameState) => GameState) => void;
   onDesign: () => void;
+  onMethod: () => void;
   onPrototype: () => void;
   onOrder: () => void;
   onCrowdfund: () => void;
@@ -79,6 +82,10 @@ export function Pipeline({
       title: 'Funding',
       body: () => <FundingStage state={state} update={update} />,
     },
+    manufacturing: {
+      title: 'Manufacturing',
+      body: () => <ManufacturingStage state={state} update={update} onOpen={onMethod} />,
+    },
     firstBatch: {
       title: 'First batch',
       body: () => {
@@ -98,8 +105,14 @@ export function Pipeline({
           <button
             type="button"
             className="btn btn-primary btn-small"
-            disabled={proto.status !== 'done'}
-            title={proto.status !== 'done' ? 'Needs a finished prototype' : undefined}
+            disabled={proto.status !== 'done' || !done.manufacturing}
+            title={
+              proto.status !== 'done'
+                ? 'Needs a finished prototype'
+                : !done.manufacturing
+                  ? 'Decide how it is made first'
+                  : undefined
+            }
             onClick={onOrder}
           >
             Plan a factory order…

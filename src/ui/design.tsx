@@ -7,6 +7,7 @@ import {
   materialOutlook,
 } from '../engine/design';
 import { confidence, range90, type Estimate } from '../engine/knowledge';
+import { chosenMethod, toolingName, toolingReady } from '../engine/manufacturing';
 import { productById, type DesignFact, type MaterialDef } from '../engine/products';
 import type { GameState } from '../engine/state';
 import { eur, formatFact } from './format';
@@ -221,9 +222,28 @@ export function DesignStage({ state, onOpen }: { state: GameState; onOpen: () =>
 
 const LEVEL_TEXT = { guess: 'Guess', rough: 'Rough idea', solid: 'Fairly sure' } as const;
 
-/** The chosen design at a glance. Manufacturing (#13) adds method, lead time and tooling. */
-export function SpecSheet({ state, onOpen }: { state: GameState; onOpen: () => void }) {
+/** The chosen design at a glance: material, method, costs, risks, lead time and tooling. */
+export function SpecSheet({
+  state,
+  onOpen,
+  onMethod,
+}: {
+  state: GameState;
+  onOpen: () => void;
+  onMethod: () => void;
+}) {
   const material = chosenMaterial(state);
+  const method = chosenMethod(state);
+  const t = state.design.tooling;
+  const tooling = !method
+    ? '—'
+    : method.toolingCost === 0
+      ? 'None needed'
+      : toolingReady(state)
+        ? `${capitalise(toolingName(method))} ready`
+        : t.method === method.id && t.status === 'building'
+          ? `Ready end of month ${t.readyMonth}`
+          : `${eur(method.toolingCost)} to pay`;
   const k = state.knowledge;
   return (
     <section className="card spec-sheet" aria-label="Spec sheet">
@@ -270,10 +290,30 @@ export function SpecSheet({ state, onOpen }: { state: GameState; onOpen: () => v
               <dd>€{state.ops.shippingPerUnit.toFixed(2)} a unit</dd>
             </div>
             <div className="effect-row">
+              <dt>Method</dt>
+              <dd>
+                <button type="button" className="spec-link" onClick={onMethod}>
+                  {method ? method.name : 'Not decided'}
+                </button>
+              </dd>
+            </div>
+            <div className="effect-row">
+              <dt>Lead time</dt>
+              <dd>
+                {method ? `${method.leadTime} month${method.leadTime === 1 ? '' : 's'}` : '—'}
+              </dd>
+            </div>
+            <div className="effect-row">
+              <dt>Tooling</dt>
+              <dd>{tooling}</dd>
+            </div>
+            <div className="effect-row">
               <dt>Prototype</dt>
               <dd>
                 {state.prototype.status === 'done'
-                  ? 'Built'
+                  ? state.design.iterations > 0
+                    ? 'Built, refined'
+                    : 'Built'
                   : state.prototype.status === 'building'
                     ? `Ready end of month ${state.prototype.readyMonth}`
                     : 'Not started'}
@@ -288,4 +328,8 @@ export function SpecSheet({ state, onOpen }: { state: GameState; onOpen: () => v
       )}
     </section>
   );
+}
+
+function capitalise(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
