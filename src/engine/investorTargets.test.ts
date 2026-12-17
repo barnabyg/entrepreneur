@@ -164,6 +164,41 @@ describe('checkpoint results', () => {
     expect(s.ops.adBudget).toBe(0);
   });
 
+  it('puts the ad budget back to what the player had when the floor ends', () => {
+    const s = atFirstCheckpoint(0);
+    s.ops.adBudget = 500;
+    evaluateCheckpoints(s, 14, 0);
+    for (let m = 15; m < 15 + ANGEL_FLOOR_MONTHS; m++) {
+      s.ops.month = m + 1;
+      evaluateCheckpoints(s, m, 0, ANGEL_AD_FLOOR);
+    }
+    expect(s.ops.adBudget).toBe(500);
+  });
+
+  it('keeps a budget the player raised above the floor when it ends', () => {
+    const s = atFirstCheckpoint(0);
+    s.ops.adBudget = 0;
+    evaluateCheckpoints(s, 14, 0);
+    s.ops.adBudget = 3_000;
+    for (let m = 15; m < 15 + ANGEL_FLOOR_MONTHS; m++) {
+      s.ops.month = m + 1;
+      evaluateCheckpoints(s, m, 0, 3_000);
+    }
+    expect(s.ops.adBudget).toBe(3_000);
+  });
+
+  it('restores the earlier budget when a met target lifts the floor', () => {
+    const s = atFirstCheckpoint(0);
+    s.ops.adBudget = 250;
+    evaluateCheckpoints(s, 14, 0);
+    const cp = s.investor?.checkpoints[1];
+    if (cp) cp.month = 16;
+    s.history.push(point(14, 0), point(15, 50_000));
+    s.ops.month = 17;
+    evaluateCheckpoints(s, 16, 50_000);
+    expect(s.ops.adBudget).toBe(250);
+  });
+
   it('counts the ad spend the floor forced on the player', () => {
     const s = atFirstCheckpoint(0);
     s.ops.adBudget = 500;

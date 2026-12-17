@@ -185,7 +185,7 @@ export function evaluateCheckpoints(s: GameState, month: number, revenue: number
     investor.forcedAdSpend += Math.max(0, Math.min(ads, floor.amount) - floor.priorBudget);
   }
   if (floor && month >= floor.untilMonth) {
-    investor.adFloor = null;
+    liftFloor(s);
     addFeed(s, 'Marta lifts her minimum ad budget.');
   }
   const cp = investor.checkpoints.find((c) => c.month === month && c.status === 'pending');
@@ -200,7 +200,7 @@ export function evaluateCheckpoints(s: GameState, month: number, revenue: number
     cp.status = 'met';
     consequence = 'met';
     lifted = investor.adFloor !== null;
-    investor.adFloor = null;
+    liftFloor(s);
   } else if (misses === 0) {
     cp.status = 'missed';
     consequence = 'floor';
@@ -222,6 +222,14 @@ export function evaluateCheckpoints(s: GameState, month: number, revenue: number
   }
   const def = checkpointEvent(s, cp, consequence, { lifted, taken });
   return [raiseEvent(s, def, stream(s.seed, 'angel', 'checkpoint', month))];
+}
+
+/** End Marta's ad floor and give back the budget the player had, unless they raised it since. */
+function liftFloor(s: GameState): void {
+  const floor = s.investor?.adFloor;
+  if (!floor || !s.investor) return;
+  if (s.ops.adBudget <= floor.amount) s.ops.adBudget = floor.priorBudget;
+  s.investor.adFloor = null;
 }
 
 function pointFor(month: number): HistoryPoint {
