@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { careful } from './bots';
 import { applyGrant } from './grant';
-import { buildPrototype, endMonth, newGame } from './game';
-import { quitDayJob } from './funding';
+import { blockingEvents, buildPrototype, buyResearch, endMonth, newGame, respond } from './game';
+import { ACKNOWLEDGE } from './events';
+import { askFamily, quitDayJob } from './funding';
 import { chooseMaterial } from './design';
 import { chooseMethod, commissionTooling } from './manufacturing';
 import { findLessons } from './postmortem';
 import { designTruth } from './designTruth';
 import { productById } from './products';
-import type { GameState } from './state';
+import type { GameEvent, GameState } from './state';
 
 function playOut(s: GameState, strategy: (s: GameState) => GameState = (x) => x): GameState {
   let state = s;
@@ -136,5 +137,107 @@ describe('lesson: a rival launched while keeping the day job', () => {
     const end = playOut(quitDayJob(newGame('lumo', 1)));
     expect(end.funding.rivalMonth).toBeNull();
     expect(titles(end)).not.toContain('a rival launched first');
+  });
+});
+
+describe('lesson: turning down money the company needed', () => {
+  /** Run 2 of the playtest: Snug in bamboo, full time, family stake, researched, prototype. */
+  function boldStart(): GameState {
+    let s = askFamily(quitDayJob(newGame('snug', 17094)), 'stake');
+    s = chooseMaterial(s, 'bamboo');
+    s = buyResearch(buyResearch(s, 'desk'), 'survey');
+    return buildPrototype(s);
+  }
+
+  /** Play to the end, answering the angel with `angel` and everything else with its first choice. */
+  function playAnswering(s: GameState, angel: string, tweak?: (e: GameEvent) => void): GameState {
+    let state = s;
+    while (state.status === 'playing') {
+      for (const e of blockingEvents(state)) {
+        if (e.kind === 'angelOffer') tweak?.(e);
+        const choice = e.kind === 'angelOffer' ? angel : (e.choices[0]?.id ?? ACKNOWLEDGE);
+        state = respond(state, e.id, choice);
+      }
+      state = endMonth(state).state;
+    }
+    return state;
+  }
+
+  it('names the declined offer, its amount and month, when it would have covered the gap', () => {
+    const end = playAnswering(boldStart(), 'decline');
+    expect(end.status).toBe('lost');
+    const lesson = findLessons(end).find((l) => l.title.startsWith('turned down'));
+    expect(lesson?.big).toBe('£80,000');
+    expect(lesson?.title).toMatch(/turned down in month \d+/);
+    expect(lesson?.body).toContain('Marta');
+    // It is the decisive mistake, so the post-mortem leads with it.
+    expect(findLessons(end)[0]).toEqual(lesson);
+  });
+
+  it('stays quiet when the offer was taken', () => {
+    const end = playAnswering(boldStart(), 'accept');
+    expect(titles(end).some((t) => t.startsWith('turned down'))).toBe(false);
+  });
+
+  it('stays quiet when the offer was too small to have saved the company', () => {
+    const end = playAnswering(boldStart(), 'decline', (e) => {
+      e.data.amount = 500;
+    });
+    expect(end.status).toBe('lost');
+    expect(titles(end).some((t) => t.startsWith('turned down'))).toBe(false);
+  });
+});
+
+describe('lesson: turning down money, when an unpaid tax bill ended the run', () => {
+  /** Closed in month 20 over a £10,000 VAT bill with £3,000 in the bank; an angel was declined. */
+  function woundUp(offer: number, instalment?: number): GameState {
+    const s = structuredClone(newGame('sprig', 1));
+    s.status = 'lost';
+    s.ops.month = 21;
+    s.ops.cash = 3_000;
+    const bill = {
+      id: 'vat-6',
+      kind: 'vat' as const,
+      label: 'Q6 VAT',
+      period: 6,
+      dueMonth: 20,
+      amount: 10_000,
+      status: 'missed' as const,
+      sales: 60_000,
+      firstMonth: 16,
+      lastMonth: 18,
+    };
+    s.tax.bills.push(bill);
+    s.tax.failed = bill;
+    if (instalment) s.tax.plan = { billId: bill.id, instalment, months: [20, 21] };
+    s.funding.declined.push({
+      kind: 'angelOffer',
+      month: 8,
+      amount: offer,
+      share: 0.2,
+      payment: 0,
+    });
+    return s;
+  }
+
+  const declined = (s: GameState) => findLessons(s).find((l) => l.title.startsWith('turned down'));
+
+  it('names the bill and the gap to it, not a cash-out', () => {
+    const body = declined(woundUp(20_000))?.body ?? '';
+    expect(body).not.toMatch(/cash ran out/);
+    expect(body).toContain('Q6 VAT');
+    expect(body).toContain('£7,000 short');
+    // £3,000 + £20,000 - £10,000.
+    expect(body).toContain('£13,000 to spare');
+  });
+
+  it('measures the gap to a missed plan instalment', () => {
+    const body = declined(woundUp(20_000, 4_000))?.body ?? '';
+    expect(body).toContain('£1,000 short');
+    expect(body).toContain('£19,000 to spare');
+  });
+
+  it('stays quiet when the offer would not have paid the bill', () => {
+    expect(declined(woundUp(5_000))).toBeUndefined();
   });
 });

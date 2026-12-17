@@ -4,14 +4,13 @@
  * on how precise those estimates are: research pays twice.
  */
 
-import { expectedDemand, OVERHEAD_SELLING, type Facts } from './economics';
+import { expectedDemand, OVERHEAD_SELLING, unitCostFor } from './economics';
 import { PROTOTYPE_COST } from './game';
-import { confidence, range90, type Confidence } from './knowledge';
+import { believedFacts, confidence, range90, type Confidence } from './knowledge';
 import { FACT_LABELS, type FactId } from './products';
 import type { GameState } from './state';
+import { defaultOrderSize, unitEconomics } from './unitEconomics';
 
-/** Units in the first factory batch the case budgets for. */
-export const CASE_FIRST_BATCH = 1_000;
 /** Months of selling costs the case asks to have covered. */
 export const CASE_RUNWAY_MONTHS = 3;
 
@@ -70,9 +69,12 @@ export interface BusinessCase {
   unitsPerMonth: number;
   revenueYear: number;
   unitCost: number;
-  /** Profit per unit after factory, shipping and refunds, before ads and overhead. */
+  /** Profit per unit after VAT, refunds, factory and shipping, before ads and overhead. */
   unitMargin: number;
   monthlyProfit: number;
+  /** The first factory batch the case budgets for: the chosen maker's default order size at
+   * that size's estimated price. Nothing once a batch has been ordered. */
+  firstBatch: { units: number; cost: number };
   /** Cash still to find for the prototype, first batch and a few months of selling. */
   cashNeed: number;
   assumptions: Assumption[];
@@ -130,26 +132,27 @@ export function buildBusinessCase(s: GameState): BusinessCase {
   const precision = assumptions.reduce((sum, a) => sum + a.precision * a.weight, 0);
 
   // Plan-level numbers from the estimates' medians, as if selling from a standing start.
-  const facts: Facts = {
-    wtp: k.wtp.median,
-    market: k.market.median,
-    cac: k.cac.median,
-    unitCost: k.unitCost.median,
-    defect: k.defect.median,
-  };
+  const facts = believedFacts(k);
   const ops = s.ops;
   const demand = expectedDemand(
     { ...ops, cumulativeSold: 0, retailActive: false, modifiers: [], reputation: 4 },
     facts,
   );
   const unitsPerMonth = Math.round(demand.web);
-  const unitCost = facts.unitCost;
-  const unitMargin = ops.price * (1 - facts.defect) - unitCost - ops.shippingPerUnit;
+  // The same per-unit figures as the price panel: one factory cost for the stock in question.
+  const unit = unitEconomics(s, facts.defect);
+  const unitCost = unit.factory;
+  const unitMargin = unit.margin;
   const monthlyProfit = unitsPerMonth * unitMargin - ops.adBudget - OVERHEAD_SELLING;
   const prototype = s.prototype.status === 'none' ? PROTOTYPE_COST : 0;
-  const batch = s.stats.unitsOrdered > 0 ? 0 : CASE_FIRST_BATCH * unitCost;
+  // A size the maker actually takes, priced at that size, like the order dialog's default.
+  const batchUnits = s.stats.unitsOrdered > 0 ? 0 : defaultOrderSize(s);
+  const firstBatch = {
+    units: batchUnits,
+    cost: batchUnits > 0 ? batchUnits * unitCostFor(batchUnits, k.unitCost.median) : 0,
+  };
   const selling = CASE_RUNWAY_MONTHS * Math.max(0, -monthlyProfit);
-  const cashNeed = Math.max(0, Math.round(prototype + batch + selling - ops.cash));
+  const cashNeed = Math.max(0, Math.round(prototype + firstBatch.cost + selling - ops.cash));
 
   return {
     month: ops.month,
@@ -160,6 +163,7 @@ export function buildBusinessCase(s: GameState): BusinessCase {
     unitCost,
     unitMargin,
     monthlyProfit,
+    firstBatch,
     cashNeed,
     assumptions,
     precision,

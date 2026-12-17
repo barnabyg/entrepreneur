@@ -1,0 +1,166 @@
+/* ---------- Post-launch decisions: upgrade, hire and marketplace ---------- */
+
+.growth-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.growth-range {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.growth-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.growth-track {
+  position: relative;
+  height: 22px;
+  border-radius: 11px;
+  background: #ece8df;
+}
+
+.growth-band {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  border-radius: 8px;
+  background: var(--teal);
+  opacity: 0.8;
+}
+
+.growth-band.before {
+  opacity: 0.3;
+}
+
+.growth-band.found {
+  background: var(--orange);
+  opacity: 0.85;
+}
+
+.growth-mid {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+
+.growth-actual,
+.growth-cost {
+  position: absolute;
+  top: -26px;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--orange);
+}
+
+.growth-cost::after,
+.growth-actual::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 2px;
+  height: 30px;
+  margin-left: -1px;
+  background: inherit;
+}
+
+.growth-track:has(.growth-actual),
+.growth-track:has(.growth-cost) {
+  margin-top: 26px;
+}
+
+.growth-ticks {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.growth-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.growth-facts strong {
+  font-family: var(--display);
+  font-size: 20px;
+}
+
+.growth-facts .panel-soft:not(.dark) {
+  background: var(--teal-soft);
+}
+
+/* ---------- Skip ahead and auto-reorder, beside End month ---------- */
+
+.end-month {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.autopilot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.autopilot .btn {
+  padding: 3px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.autopilot .btn.on {
+  border-color: var(--teal);
+  color: #99f6e4;
+}
+
+.autopilot-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.autopilot-form .pill-row {
+  flex-wrap: wrap;
+}
+
+.autopilot .btn {
+  display: inline-flex;
+  gap: 5px;
+  justify-content: flex-start;
+}
+
+/* Narrow screens: icons only (the title says what each does), so the header keeps its room. */
+@media (max-width: 1100px) {
+  .autopilot .btn {
+    padding: 3px 8px;
+    font-size: 14px;
+    justify-content: center;
+  }
+
+  .autopilot-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

@@ -10,6 +10,7 @@
  * tooling and prototype refinement rounds.
  */
 
+import { moveCash } from './cashflow';
 import type { Facts } from './economics';
 import { stageMonths } from './pace';
 import { PROTOTYPE_MONTHS } from './game';
@@ -190,7 +191,7 @@ export function chooseMaterial(state: GameState, materialId: string): GameState 
 
   if (isChange(s)) {
     const { cost, months } = materialChoiceCost(s);
-    s.ops.cash -= cost;
+    moveCash(s, 'development', -cost);
     s.ledger.prototype += cost;
     s.design.changes++;
     s.prototype = { status: 'building', readyMonth: s.ops.month + months - 1, iterating: false };

@@ -14,6 +14,10 @@ import { CUSTOMS_HOLD, stepCustoms, stepManufacturing, TOOLING_READY } from './m
 import { GRANT_APPROVED, GRANT_REJECTED, stepGrant } from './grant';
 import { stepTax, TAX_PLAN_OFFER } from './tax';
 import { stepVat, VAT_REGISTERED } from './vat';
+import { stepUpgrade, UPGRADE_OFFER, UPGRADE_READY } from './upgrade';
+import { HELPER_OFFER, stepHelper } from './helper';
+import { MARKETPLACE_OFFER, stepMarketplace } from './marketplace';
+import { stepAutoReorder } from './autoReorder';
 import type { GameEvent, GameState, ResearchResult } from './state';
 
 /** What a monthly step can see and add to. Push to `events`/`research` to report them. */
@@ -41,7 +45,16 @@ export function monthSteps(): Record<MonthPhase, MonthStep[]> {
   return {
     afterSales: [],
     afterBuilds: [stepManufacturing, stepGrant, stepBank],
-    afterEvents: [stepTax, stepVat, stepRival, stepCustoms],
+    afterEvents: [
+      stepTax,
+      stepVat,
+      stepRival,
+      stepCustoms,
+      stepUpgrade,
+      stepHelper,
+      stepMarketplace,
+      stepAutoReorder,
+    ],
   };
 }
 
@@ -57,5 +70,9 @@ export function systemEvents(): EventDef[] {
     BANK_REJECTED,
     VAT_REGISTERED,
     TAX_PLAN_OFFER,
+    UPGRADE_OFFER,
+    UPGRADE_READY,
+    HELPER_OFFER,
+    MARKETPLACE_OFFER,
   ];
 }

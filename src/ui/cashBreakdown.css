@@ -1,0 +1,162 @@
+.cash-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.cash-breakdown-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 14px;
+}
+
+.cash-breakdown-head .in {
+  color: var(--teal-dark);
+}
+
+.cash-breakdown-head .out {
+  color: var(--orange-dark);
+}
+
+.cash-strip {
+  display: flex;
+  gap: 2px;
+  height: 26px;
+  align-items: stretch;
+}
+
+.cash-strip-month {
+  flex: 1 1 0;
+  max-width: 18px;
+  min-width: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  display: flex;
+  align-items: flex-end;
+}
+
+.cash-strip-month:hover,
+.cash-strip-month:focus-visible {
+  background: var(--sand);
+}
+
+.cash-strip-month.shown {
+  background: var(--sand);
+  box-shadow: inset 0 -2px 0 var(--ink);
+}
+
+.cash-strip-bar {
+  display: block;
+  width: 100%;
+  border-radius: 2px 2px 0 0;
+  transition: height 300ms ease;
+}
+
+.cash-strip-bar.in {
+  background: var(--teal);
+}
+
+.cash-strip-bar.out {
+  background: var(--orange);
+}
+
+.cash-waterfall {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12.5px;
+}
+
+.cash-waterfall li {
+  display: grid;
+  grid-template-columns: minmax(110px, 9.5em) 1fr minmax(70px, 6em);
+  align-items: center;
+  gap: 10px;
+  min-height: 20px;
+}
+
+.cash-label {
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cash-amount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.cash-waterfall li.total .cash-label,
+.cash-waterfall li.total .cash-amount {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.cash-track {
+  position: relative;
+  height: 14px;
+}
+
+.cash-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 3px;
+  transition:
+    left 350ms ease,
+    width 350ms ease;
+}
+
+.cash-waterfall li.total .cash-bar {
+  background: var(--ink);
+}
+
+.cash-waterfall li.in .cash-bar {
+  background: var(--teal);
+}
+
+.cash-waterfall li.out .cash-bar {
+  background: var(--orange);
+}
+
+.cash-zero {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 1px;
+  background: var(--muted);
+}
+
+.cash-waterfall li.cash-axis {
+  min-height: 14px;
+}
+
+.cash-axis .cash-track {
+  height: 14px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.cash-axis .cash-track span {
+  position: absolute;
+  top: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cash-bar,
+  .cash-strip-bar {
+    transition: none;
+  }
+}

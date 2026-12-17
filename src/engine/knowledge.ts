@@ -15,7 +15,8 @@ export interface Estimate {
 export type Knowledge = Record<FactId, Estimate>;
 
 export const FACT_IDS: readonly FactId[] = ['wtp', 'market', 'cac', 'unitCost', 'defect'];
-const Z90 = 1.645;
+/** Standard normal z for a two-sided 90% range. */
+export const Z90 = 1.645;
 
 export function initialKnowledge(product: ProductDef): Knowledge {
   const k = {} as Knowledge;
@@ -51,6 +52,14 @@ export function refine(
 ): Estimate {
   if (newSigma >= estimate.sigma) return estimate;
   return { median: truth * Math.exp(newSigma * z), sigma: newSigma, source };
+}
+
+/** The player's own estimates as one world (each fact at its median), for "what would this
+ * do" sums. */
+export function believedFacts(knowledge: Knowledge): Facts {
+  const facts = {} as Facts;
+  for (const id of FACT_IDS) facts[id] = knowledge[id].median;
+  return facts;
 }
 
 /** Draw one plausible world from the player's beliefs. */

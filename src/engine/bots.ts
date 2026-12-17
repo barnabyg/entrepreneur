@@ -19,6 +19,7 @@ import {
   setAdBudget,
   setPrice,
 } from './game';
+import { setAutoReorder } from './autoReorder';
 import { applyBankLoan } from './bank';
 import {
   chooseMethod,
@@ -32,8 +33,10 @@ import {
 import { applyGrant } from './grant';
 import { productById } from './products';
 import { percentile } from './rng';
-import type { GameState } from './state';
+import { recentSales } from './growth';
+import type { GameEvent, GameState } from './state';
 import { taxCalendar } from './tax';
+import { PRICE_SHARE_OF_WTP } from './upgrade';
 
 export type Strategy = (s: GameState) => GameState;
 
@@ -78,9 +81,9 @@ function makeAbout(input: GameState, units: number, keep = 0): GameState {
   return s;
 }
 
-function answerAll(s: GameState, pick: (kind: string) => string): GameState {
+function answerAll(s: GameState, pick: (kind: string, e: GameEvent) => string): GameState {
   let state = s;
-  for (const e of blockingEvents(state)) state = respond(state, e.id, pick(e.kind));
+  for (const e of blockingEvents(state)) state = respond(state, e.id, pick(e.kind, e));
   return state;
 }
 
@@ -91,7 +94,9 @@ function bestMaterial(s: GameState): string {
   for (const m of productById(s.productId).materials) {
     const o = materialOutlook(s, m.id);
     const margin =
-      o.wtp.median * 0.92 * (1 - o.defect.median) - o.unitCost.median - o.shipping.median;
+      o.wtp.median * PRICE_SHARE_OF_WTP * (1 - o.defect.median) -
+      o.unitCost.median -
+      o.shipping.median;
     if (margin > bestMargin) [best, bestMargin] = [m.id, margin];
   }
   return best;
@@ -130,9 +135,30 @@ function borrowIfSound(s: GameState): GameState {
   return approvalChance(buildBusinessCase(s), BANK_APPETITE) >= 0.5 ? applyBankLoan(s) : s;
 }
 
-export const careful: Strategy = (input) => {
-  let s = answerAll(input, (kind) => {
+/**
+ * The careful player. With `autopilot`, after launch it leaves restocking to auto-reorder
+ * (the order dialog's default: cover under lead time + 1 months) and never reorders by hand.
+ */
+function carefulPlay(input: GameState, autopilot: boolean): GameState {
+  let s = answerAll(input, (kind, e) => {
     if (kind === 'defectFound') return 'fix';
+    // An upgrade only pays with the sales and the months to earn it back, and spare cash.
+    if (kind === 'upgradeOffer') {
+      const units = recentSales(input) * (e.data.monthsToSell ?? 0);
+      const spare = input.ops.cash - (e.data.cost ?? 0) - taxReserve(input) - 2 * OVERHEAD_SELLING;
+      return units > 1.5 * (e.data.breakEvenUnits ?? Infinity) && spare > 0 ? 'accept' : 'decline';
+    }
+    // A hire must bring clearly more margin than the wage, on the bot's own estimates.
+    if (kind === 'helperOffer') {
+      const pays = (e.data.extraUnits ?? 0) > 1.3 * (e.data.breakEvenUnits ?? Infinity);
+      return pays && (e.data.monthsLeft ?? 0) >= 8 ? 'accept' : 'decline';
+    }
+    // List only if the new shoppers' margin clearly beats the fees on all sales through it.
+    if (kind === 'marketplaceOffer') {
+      const pays = (e.data.extraMargin ?? 0) > 1.2 * (e.data.fees ?? Infinity);
+      const spare = input.ops.cash - (e.data.setup ?? 0) - taxReserve(input) - 2 * OVERHEAD_SELLING;
+      return pays && spare > 0 && (e.data.monthsLeft ?? 0) >= 6 ? 'accept' : 'decline';
+    }
     if (kind === 'competitorCut') return 'hold';
     // Raise while there is no revenue yet, or when cash is running short.
     if (kind === 'angelOffer') {
@@ -162,7 +188,7 @@ export const careful: Strategy = (input) => {
   // Apply for the grant once the business case is strong enough to stand a good chance.
   if (approvalChance(buildBusinessCase(s), GRANT_APPETITE) >= 0.5) s = applyGrant(s);
   const k = s.knowledge;
-  s = setPrice(s, Math.round(k.wtp.median * 0.92));
+  s = setPrice(s, Math.round(k.wtp.median * PRICE_SHARE_OF_WTP));
   // Judge ads on the price after VAT: once registered, a sixth of the price is not yours.
   const netPrice = s.ops.price / (1 + s.ops.vatRate);
   const margin = netPrice * (1 - k.defect.median) - k.unitCost.median - s.ops.shippingPerUnit;
@@ -174,6 +200,18 @@ export const careful: Strategy = (input) => {
     if (s.prototype.status === 'done' && researched && s.ops.stock + onOrder === 0) {
       s = makeAbout(s, likelySales(s) * 2.5);
       if (s.ops.orders.length === 0) s = borrowIfSound(s);
+    }
+  } else if (autopilot) {
+    // Switch to the mould once it is cut, and keep the batch sized to about three months.
+    const t = s.design.tooling;
+    if (t.status === 'done' && t.method && s.design.method !== t.method) {
+      s = chooseMethod(s, t.method);
+    }
+    const qty = nearestSize(orderSizes(s), likelySales(s) * 3);
+    const belowMonths = leadTime(s) + 1;
+    const a = s.growth.autoReorder;
+    if (a?.qty !== qty || a.belowMonths !== belowMonths) {
+      s = setAutoReorder(s, { qty, belowMonths });
     }
   } else {
     // Reorder before the shelf is empty: cover the factory's lead time and a little more.
@@ -192,7 +230,11 @@ export const careful: Strategy = (input) => {
     }
   }
   return s;
-};
+}
+
+export const careful: Strategy = (s) => carefulPlay(s, false);
+/** The careful player who turns auto-reorder on at launch and leaves restocking to it. */
+export const carefulOnAutopilot: Strategy = (s) => carefulPlay(s, true);
 
 export const reckless: Strategy = (input) => {
   let s = answerAll(input, (kind) => {

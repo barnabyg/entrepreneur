@@ -3,10 +3,11 @@
  * after applying, on the strength of the business case.
  */
 
+import { moveCash } from './cashflow';
 import { gbp } from './format';
 import { decideDue, lastDecided, pendingApplications, submitApplication } from './applications';
 import { GRANT_APPETITE } from './businessCase';
-import { raiseEvent, type EventDef } from './events';
+import { raiseEvent, variant, type EventDef } from './events';
 import { stream } from './rng';
 import { addFeed, type GameState } from './state';
 import type { MonthContext } from './systems';
@@ -61,10 +62,20 @@ export const GRANT_REJECTED: EventDef = {
   create: (s) => {
     const concerns = lastDecided(s, 'grant')?.concerns ?? [];
     return {
-      title: 'Grant application turned down',
-      body: concerns.length
-        ? `The panel said no this time. ${concerns.join(' ')} Fix that and apply again.`
-        : 'Your case was solid, but the panel funded other projects this round. You can apply again.',
+      ...variant(s, 'grantRejected', [
+        {
+          title: 'Grant application turned down',
+          body: concerns.length
+            ? `The panel said no this time. ${concerns.join(' ')} Fix that and apply again.`
+            : 'Your case was solid, but the panel funded other projects this round. You can apply again.',
+        },
+        {
+          title: 'Turned down again',
+          body: concerns.length
+            ? `The panel still is not convinced. ${concerns.join(' ')} A stronger case stands a better chance.`
+            : 'The panel liked your case but ran out of money for this round. You can try once more.',
+        },
+      ]),
       character: 'grant',
       tone: 'bad',
       tier: 'modal',
@@ -80,7 +91,7 @@ export const GRANT_REJECTED: EventDef = {
 export function stepGrant(s: GameState, ctx: MonthContext): void {
   for (const app of decideDue(s, 'grant', ctx.month)) {
     if (app.status === 'approved') {
-      s.ops.cash += app.amount;
+      moveCash(s, 'grant', app.amount);
       s.ledger.funding += app.amount;
     }
     const def = app.status === 'approved' ? GRANT_APPROVED : GRANT_REJECTED;

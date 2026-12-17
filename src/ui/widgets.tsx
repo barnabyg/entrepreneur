@@ -1,8 +1,9 @@
 import { animate } from 'motion';
+import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useRef } from 'react';
 import type { CharacterId } from '../engine/state';
 import { CHARACTERS } from './characters';
-import { prefersReducedMotion } from './format';
+import { pct, prefersReducedMotion } from './format';
 
 /**
  * A number that rolls to its new value. On mount it counts up from `from` (if given) after
@@ -130,5 +131,37 @@ export function ProductArt({ id, size = 64 }: { id: string; size?: number }) {
         </g>
       )}
     </svg>
+  );
+}
+
+/** Half-dial showing a chance, sweeping up to its value. Funding dialogs share it. */
+export function ChanceGauge({
+  chance,
+  caption = 'approval chance',
+}: {
+  chance: number;
+  caption?: string;
+}) {
+  const reduce = useReducedMotion();
+  const colour = chance >= 0.5 ? '#5EEAD4' : chance >= 0.25 ? '#FDBA74' : '#FCA5A5';
+  const arc = 'M 12 70 A 58 58 0 0 1 128 70';
+  return (
+    <div className="case-gauge" aria-label={`${caption} ${pct(chance)}`} role="img">
+      <svg width="140" height="82" viewBox="0 0 140 82" aria-hidden="true">
+        <path d={arc} fill="none" stroke="#3A3F45" strokeWidth="12" strokeLinecap="round" />
+        <motion.path
+          d={arc}
+          fill="none"
+          stroke={colour}
+          strokeWidth="12"
+          strokeLinecap="round"
+          initial={{ pathLength: reduce ? chance : 0 }}
+          animate={{ pathLength: Math.max(0.01, chance) }}
+          transition={{ duration: reduce ? 0 : 0.9, ease: 'easeOut' }}
+        />
+      </svg>
+      <strong style={{ color: colour }}>{pct(chance)}</strong>
+      <span>{caption}</span>
+    </div>
   );
 }

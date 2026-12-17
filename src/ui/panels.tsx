@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { expectedDemand } from '../engine/economics';
-import { vatInPrice } from '../engine/vat';
 import {
   buildPrototype,
   canBuildPrototype,
@@ -11,14 +10,18 @@ import {
   RESEARCH,
   RESEARCH_MONTHS,
 } from '../engine/game';
+import { manufacturingBlock } from '../engine/manufacturing';
 import { stageMonths } from '../engine/pace';
-import { confidence, range90, type Estimate } from '../engine/knowledge';
+import { believedFacts, confidence, range90, type Estimate } from '../engine/knowledge';
 import { currentStage, STAGES, stagesDone, type StageId } from '../engine/roadmap';
 import { FACT_LABELS, productById, type FactId } from '../engine/products';
 import type { FeedItem, GameState, ResearchKind } from '../engine/state';
+import { factoryCost, unitEconomics, type FactorySource } from '../engine/unitEconomics';
+import { MARKETPLACE_NAME } from '../engine/marketplace';
+import { PriceStepper } from './price';
 import { DesignStage } from './design';
 import { ManufacturingStage } from './manufacturing';
-import { gbp, formatFact, num } from './format';
+import { gbp, formatFact, num, poundsPence } from './format';
 import { PendingApplications } from './businessCase';
 import { FundingStage } from './funding';
 import { VAT_COLOUR } from './vat';
@@ -104,26 +107,28 @@ export function Pipeline({
             </span>
           );
         }
-        if (state.stats.unitsOrdered > 0)
+        const first = state.stats.firstOrder;
+        if (first)
           return (
-            <span className="hint">{num(state.stats.unitsOrdered)} units ordered so far.</span>
+            <span className="hint">
+              {num(first.qty)} units ordered in month {first.month}.
+            </span>
           );
+        const orderBlock =
+          proto.status !== 'done' ? 'Needs a finished prototype' : manufacturingBlock(state);
         return (
-          <button
-            type="button"
-            className="btn btn-primary btn-small"
-            disabled={proto.status !== 'done' || !done.manufacturing}
-            title={
-              proto.status !== 'done'
-                ? 'Needs a finished prototype'
-                : !done.manufacturing
-                  ? 'Decide how it is made first'
-                  : undefined
-            }
-            onClick={onOrder}
-          >
-            Plan a factory order…
-          </button>
+          <>
+            <button
+              type="button"
+              className="btn btn-primary btn-small"
+              disabled={orderBlock !== null}
+              title={orderBlock ?? undefined}
+              onClick={onOrder}
+            >
+              Plan a factory order…
+            </button>
+            {orderBlock && <span className="hint">{orderBlock}.</span>}
+          </>
         );
       },
     },
@@ -160,6 +165,9 @@ export function Pipeline({
             <span className="hint">Crowdfunding campaign running this month.</span>
           )}
           {state.ops.retailActive && <span className="hint">Selling through Greenhaus Home.</span>}
+          {state.ops.marketplaceShare > 0 && (
+            <span className="hint">Also selling on {MARKETPLACE_NAME}.</span>
+          )}
         </div>
       ),
     },
@@ -324,24 +332,25 @@ export function EconomicsPanel({
   onAds: (budget: number) => void;
 }) {
   const { ops, knowledge } = state;
-  const medians = {
-    wtp: knowledge.wtp.median,
-    market: knowledge.market.median,
-    cac: knowledge.cac.median,
-    unitCost: knowledge.unitCost.median,
-    defect: knowledge.defect.median,
-  };
-  const demand = expectedDemand(ops, medians);
+  const demand = expectedDemand(ops, believedFacts(knowledge));
   const units = Math.max(1, demand.web);
-  const unitCost = ops.stock > 0 ? ops.stockValue / ops.stock : medians.unitCost;
+  // The same per-unit figures as the business case and the warehouse.
+  const unit = unitEconomics(state);
   const adPerSale = ops.adBudget / units;
+  const adPerCustomer = demand.adBuyers > 0 ? ops.adBudget / demand.adBuyers : 0;
   const parts = [
-    ...(ops.vatRate > 0
-      ? [{ label: 'VAT', value: vatInPrice(ops.price, ops.vatRate), colour: VAT_COLOUR }]
+    ...(unit.vat > 0 ? [{ label: 'VAT', value: unit.vat, colour: VAT_COLOUR }] : []),
+    {
+      label: `Factory (${FACTORY_SOURCE[unit.factorySource]})`,
+      value: unit.factory,
+      colour: '#3A3F45',
+    },
+    { label: 'Shipping & fees', value: unit.shipping, colour: '#6B7280' },
+    ...(unit.marketplace > 0
+      ? [{ label: 'Marketplace fee', value: unit.marketplace, colour: '#EA580C' }]
       : []),
-    { label: 'Factory', value: unitCost, colour: '#3A3F45' },
-    { label: 'Shipping & fees', value: ops.shippingPerUnit, colour: '#6B7280' },
-    { label: 'Ads per sale (est.)', value: adPerSale, colour: '#C2410C' },
+    ...(unit.returns >= 0.5 ? [{ label: 'Returns', value: unit.returns, colour: '#9CA3AF' }] : []),
+    { label: 'Ads ÷ all sales', value: adPerSale, colour: '#C2410C' },
   ];
   const costs = parts.reduce((a, p) => a + p.value, 0);
   const profit = ops.price - costs;
@@ -355,29 +364,7 @@ export function EconomicsPanel({
       <div className="row" style={{ gap: 24 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <span className="hint">Price</span>
-          <div className="stepper">
-            <button
-              type="button"
-              className="btn"
-              aria-label="Lower price by £1"
-              onClick={() => {
-                onPrice(ops.price - 1);
-              }}
-            >
-              −
-            </button>
-            <span className="big-number">£{ops.price}</span>
-            <button
-              type="button"
-              className="btn"
-              aria-label="Raise price by £1"
-              onClick={() => {
-                onPrice(ops.price + 1);
-              }}
-            >
-              +
-            </button>
-          </div>
+          <PriceStepper price={ops.price} onPrice={onPrice} />
         </div>
         <div style={{ flex: '1 1 200px', display: 'flex', flexDirection: 'column', gap: 6 }}>
           <label className="hint" htmlFor="ad-budget">
@@ -428,10 +415,19 @@ export function EconomicsPanel({
         At this price you expect roughly <strong>{num(demand.web)}</strong> online sales a month
         {ops.retailActive ? ` plus ${num(demand.retail)} in shops` : ''}, if your estimates are
         right.
+        {adPerCustomer > 0 &&
+          ` Each ad-driven customer costs about ${gbp(adPerCustomer)}; spread over all ${num(units)} sales, including those who find you anyway, ads cost ${gbp(adPerSale)} a sale.`}
       </span>
     </section>
   );
 }
+
+/** Where the bar's factory figure comes from, in a word or two. */
+const FACTORY_SOURCE: Record<FactorySource, string> = {
+  stock: 'your stock',
+  order: 'on order',
+  estimate: 'estimate',
+};
 
 // ---------- Warehouse and money owed ----------
 
@@ -443,7 +439,7 @@ export function WarehousePanel({ state }: { state: GameState }) {
   const full = Math.ceil(ops.stock / scale);
   const owed = Math.ceil(Math.min(ops.owedUnits, ops.stock) / scale);
   const owedTotal = ops.receivables.reduce((n, r) => n + r.amount, 0);
-  const avg = ops.stock > 0 ? ops.stockValue / ops.stock : 0;
+  const avg = factoryCost(state).perUnit;
   return (
     <section className="card grow-1" aria-label="Warehouse">
       <div className="card-head">
@@ -458,7 +454,7 @@ export function WarehousePanel({ state }: { state: GameState }) {
       <div className="row" style={{ gap: 18, fontSize: 14 }}>
         <span>
           <strong>{num(ops.stock)}</strong> in stock
-          {ops.stock > 0 ? ` (${gbp(ops.stock * avg)} of cash)` : ''}
+          {ops.stock > 0 ? ` at ${poundsPence(avg)} each (${gbp(ops.stock * avg)} of cash)` : ''}
         </span>
         {ops.owedUnits > 0 && (
           <span style={{ color: '#6D28D9' }}>
@@ -482,8 +478,8 @@ export function WarehousePanel({ state }: { state: GameState }) {
             <circle cx="17" cy="18" r="2" />
           </svg>
           <span>
-            {num(o.qty)} units arriving month {o.arrivesMonth}. Balance due then:{' '}
-            <strong>{gbp(o.balanceDue)}</strong>
+            {num(o.qty)} units at {poundsPence(o.unitCost)}, arriving month {o.arrivesMonth}.
+            Balance due then: <strong>{gbp(o.balanceDue)}</strong>
           </span>
         </div>
       ))}
@@ -508,7 +504,7 @@ export function WarehousePanel({ state }: { state: GameState }) {
 
 export function FeedPanel({ feed }: { feed: readonly FeedItem[] }) {
   return (
-    <section className="card grow-1" aria-label="News">
+    <section id="news" tabIndex={-1} className="card grow-1" aria-label="News">
       <h2>News</h2>
       <ul className="feed">
         {feed.map((f, i) => (

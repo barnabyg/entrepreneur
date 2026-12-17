@@ -38,3 +38,22 @@ export function shareAtLeast(samples: readonly number[], threshold: number): num
   if (samples.length === 0) return 0;
   return samples.filter((s) => s >= threshold).length / samples.length;
 }
+
+/**
+ * Collapse runs of identical labels in consecutive months into one. Returns, per item, how many
+ * items its label stands for: the run's length on the first item, 0 on the rest.
+ */
+export function labelRuns(items: readonly { month: number; text: string }[]): number[] {
+  const counts = items.map(() => 1);
+  let start = 0;
+  items.forEach((item, i) => {
+    const prev = items[i - 1];
+    if (prev?.text === item.text && prev.month + 1 === item.month) {
+      counts[start] = (counts[start] ?? 1) + 1;
+      counts[i] = 0;
+    } else {
+      start = i;
+    }
+  });
+  return counts;
+}

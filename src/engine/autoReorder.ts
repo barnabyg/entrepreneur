@@ -1,0 +1,91 @@
+/**
+ * Auto-reorder: a standing instruction to the maker. When stock and orders on the way cover
+ * fewer months of recent sales than the threshold, order the same batch again, but only when
+ * the cash covers the whole batch (deposit now, balance on delivery) and still leaves the VAT
+ * owed so far, every bill due before the batch lands and a small buffer.
+ */
+
+import { scheduledBills } from './bills';
+import { OVERHEAD_SELLING } from './economics';
+import { canOrder, orderQuote, placeOrder } from './game';
+import { leadTime } from './manufacturing';
+import { gbp, num } from './format';
+import { recentSales, type AutoReorderSettings } from './growth';
+import { addFeed, isLaunched, type GameState } from './state';
+
+export const COVER_CHOICES = [1, 2, 3, 4, 6] as const;
+/** Cash auto-reorder always leaves in the bank on top of the batch and the bills: a month of
+ * running costs and wages. */
+export function autoReorderBuffer(s: GameState): number {
+  return OVERHEAD_SELLING + s.ops.payroll;
+}
+
+/**
+ * Cash a standing order must leave untouched: VAT collected so far (the tax office's money)
+ * and every known bill due up to the month the batch would land.
+ */
+export function autoReorderReserve(s: GameState): number {
+  const lands = s.ops.month + leadTime(s);
+  const bills = scheduledBills(s).filter((b) => b.month <= lands);
+  // The open quarter's VAT estimate already includes the VAT collected so far.
+  const vatInBills = bills.some((b) => b.kind === 'vat' && b.estimated);
+  const due = bills.reduce((sum, b) => sum + b.amount, 0);
+  return due + (vatInBills ? 0 : s.ops.vatCollected);
+}
+
+/** Turn auto-reorder on with these settings, or off with `null`. */
+export function setAutoReorder(state: GameState, settings: AutoReorderSettings | null): GameState {
+  const s = structuredClone(state);
+  s.growth.autoReorder = settings;
+  addFeed(
+    s,
+    settings
+      ? `Auto-reorder on: ${num(settings.qty)} units when stock covers under ${settings.belowMonths} months.`
+      : 'Auto-reorder off.',
+  );
+  return s;
+}
+
+/** Months of recent sales that stock and orders on the way would cover. */
+export function monthsOfCover(s: GameState): number {
+  const onOrder = s.ops.orders.reduce((n, o) => n + o.qty, 0);
+  const monthly = recentSales(s);
+  if (monthly <= 0) return s.ops.stock + onOrder > 0 ? Infinity : 0;
+  return (s.ops.stock + onOrder) / monthly;
+}
+
+/** Why auto-reorder would not order now, or null when it would. */
+export function autoReorderBlock(s: GameState): string | null {
+  const a = s.growth.autoReorder;
+  if (!a) return 'Auto-reorder is off';
+  if (!isLaunched(s)) return 'Not on sale yet';
+  if (monthsOfCover(s) >= a.belowMonths) return 'Enough stock';
+  const blocked = canOrder(s, a.qty);
+  if (blocked) return blocked;
+  const quote = orderQuote(s, a.qty);
+  if (s.ops.cash < quote.total) {
+    return `Not enough cash for the whole batch (${gbp(quote.total)})`;
+  }
+  const reserve = autoReorderReserve(s);
+  if (s.ops.cash < quote.total + reserve + autoReorderBuffer(s)) {
+    return `Not enough cash for the batch (${gbp(quote.total)}) and the VAT and bills due before it lands (${gbp(reserve)})`;
+  }
+  return null;
+}
+
+/** Month step (after events, last): place the standing order when it is due. */
+export function stepAutoReorder(s: GameState): void {
+  const a = s.growth.autoReorder;
+  if (!a || !isLaunched(s) || monthsOfCover(s) >= a.belowMonths) return;
+  const blocked = autoReorderBlock(s);
+  if (blocked) {
+    addFeed(
+      s,
+      `Auto-reorder could not order ${num(a.qty)} units: ${blocked.toLowerCase()}.`,
+      'bad',
+    );
+    return;
+  }
+  Object.assign(s, placeOrder(s, a.qty));
+  addFeed(s, `Auto-reorder placed an order for ${num(a.qty)} units.`);
+}

@@ -5,6 +5,7 @@
  * plan and the warnings, and keeps the calendar. What VAT bills say lives in `vat.ts`.
  */
 
+import { moveCash } from './cashflow';
 import { MAX_MONTHS, YEAR_MONTHS, yearOf } from './calendar';
 import { raiseEvent, type EventDef } from './events';
 import { gbp } from './format';
@@ -106,6 +107,7 @@ export function assessYear(
   return {
     profit,
     lossesUsed,
+    lossesLeft: tax.losses - lossesUsed + (profit < 0 ? -profit : 0),
     tax: owed,
     onAccountDue,
     credit,
@@ -238,8 +240,8 @@ const PROFIT_COPY: BillCopy<ProfitBill> = {
         },
   celebrate: (bill) => bill.amount >= BIG_TAX_BILL,
   data: (bill) => {
-    const { profit, lossesUsed, tax, onAccountDue, credit } = bill.breakdown;
-    return { profit, lossesUsed, tax, onAccountDue, credit };
+    const { profit, lossesUsed, lossesLeft, tax, onAccountDue, credit } = bill.breakdown;
+    return { profit, lossesUsed, lossesLeft, tax, onAccountDue, credit };
   },
   failedLesson: (bill) => ({
     big: gbp(bill.amount),
@@ -264,8 +266,8 @@ function raise(s: GameState, ctx: MonthContext, kind: BillEventKind, bill: TaxBi
   return event;
 }
 
-function pay(s: GameState, amount: number): void {
-  s.ops.cash -= amount;
+function pay(s: GameState, bill: TaxBill | undefined, amount: number): void {
+  moveCash(s, bill?.kind === 'vat' ? 'vat' : 'profitTax', -amount);
   s.tax.paid += amount;
 }
 
@@ -288,7 +290,7 @@ export const TAX_PLAN_OFFER: EventDef = {
       };
       addFeed(s, `Payment plan agreed: ${PLAN_MONTHS} × ${gbp(planInstalment(bill))}.`);
     } else if (s.ops.cash >= bill.amount) {
-      pay(s, bill.amount);
+      pay(s, bill, bill.amount);
       bill.status = 'paid';
       addFeed(s, `${bill.label} paid in full: ${gbp(bill.amount)}.`, 'good');
     } else {
@@ -300,11 +302,21 @@ export const TAX_PLAN_OFFER: EventDef = {
   },
 };
 
+/** " £X of earlier losses set against it, £Y carried on." when losses were used. */
+function reliefNote(a: Assessment): string {
+  if (a.lossesUsed <= 0) return '';
+  const left =
+    a.lossesLeft >= 1
+      ? ` (at most half the profit), and ${gbp(a.lossesLeft)} carries on to later years`
+      : '';
+  return ` ${gbp(a.lossesUsed)} of earlier losses set against it${left}.`;
+}
+
 /** Close financial year `year`: assess it, carry losses forward, and issue its bill. */
 function closeYear(s: GameState, year: number): void {
   const profit = yearProfit(s, year);
   const a = assessYear(profit, s.tax);
-  s.tax.losses += profit < 0 ? -profit : -a.lossesUsed;
+  s.tax.losses = a.lossesLeft;
   s.tax.onAccount = a.onAccountDue;
   if (a.tax > 0) s.tax.owedBefore = true;
   if (a.amount !== 0) {
@@ -323,7 +335,7 @@ function closeYear(s: GameState, year: number): void {
   if (a.tax > 0) {
     addFeed(
       s,
-      `Year ${year} closed with ${gbp(profit)} taxable profit. ${gbp(a.amount)} of tax is due in ${due}.`,
+      `Year ${year} closed with ${gbp(profit)} taxable profit.${reliefNote(a)} ${gbp(a.amount)} of tax is due in ${due}.`,
     );
   } else if (profit < 0) {
     addFeed(
@@ -348,7 +360,7 @@ export function stepTax(s: GameState, ctx: MonthContext): void {
   if (plan?.months[0] === m) {
     const bill = s.tax.bills.find((b) => b.id === plan.billId);
     if (s.ops.cash >= plan.instalment) {
-      pay(s, plan.instalment);
+      pay(s, bill, plan.instalment);
       plan.months.shift();
       addFeed(s, `Tax plan instalment paid: ${gbp(plan.instalment)}.`);
       if (plan.months.length === 0 && bill) {
@@ -371,7 +383,7 @@ export function stepTax(s: GameState, ctx: MonthContext): void {
   for (const bill of s.tax.bills) {
     if (bill.status !== 'due' || bill.dueMonth !== m) continue;
     if (s.ops.cash >= bill.amount) {
-      pay(s, bill.amount);
+      pay(s, bill, bill.amount);
       bill.status = 'paid';
       raise(s, ctx, 'taxPaid', bill);
     } else if (!s.tax.planOffered) {
@@ -399,15 +411,17 @@ export function taxLessons(s: GameState): Lesson[] {
   const lessons: Lesson[] = [];
   const failed = s.tax.failed;
   if (failed) lessons.push(copyOf(failed, (b, copy) => copy.failedLesson(b)));
-  const used = s.tax.bills.reduce(
-    (sum, b) => sum + (b.kind === 'profit' ? b.breakdown.lossesUsed : 0),
-    0,
+  const relieved = s.tax.bills.filter(
+    (b): b is ProfitBill => b.kind === 'profit' && b.breakdown.lossesUsed > 0,
   );
+  const used = relieved.reduce((sum, b) => sum + b.breakdown.lossesUsed, 0);
   if (used > 0) {
+    const years = relieved.map((b) => `${gbp(b.breakdown.lossesUsed)} in year ${b.period}`);
+    const left = s.tax.losses >= 1 ? ` ${gbp(s.tax.losses)} is still carried forward.` : '';
     lessons.push({
       big: gbp(used * PROFIT_TAX_RATE),
       title: 'of tax saved by early losses',
-      body: `Your first months' losses of ${gbp(used)} were carried forward and set against later profit.`,
+      body: `${gbp(used)} of your early losses was set against later profit (${years.join(', ')}), at most half of each year's profit.${left}`,
       lesson: 'Early losses are not wasted: they reduce later tax.',
       severity: used * PROFIT_TAX_RATE * 0.5,
     });

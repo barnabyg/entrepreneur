@@ -107,10 +107,11 @@ export const VAT_COPY: BillCopy<VatBill> = {
     title: `${bill.label}: about ${gbp(bill.amount)} due in month ${bill.dueMonth}`,
     body: 'Three months to go. An estimate from your recent sales: it firms up as the quarter goes on. That money is already the tax office’s.',
   }),
+  // Raised as the quarter closes and read the next month, the month it is paid at the end of.
   due: (bill, s, short) => ({
-    title: `${bill.label}: ${gbp(bill.amount)} due next month`,
+    title: `${bill.label}: ${gbp(bill.amount)} due this month`,
     body:
-      `The VAT your customers paid in months ${bill.firstMonth}–${bill.lastMonth} is due in month ${bill.dueMonth}. It was never your money.` +
+      `The VAT your customers paid in ${monthSpan(bill.firstMonth, bill.lastMonth)} is due at the end of this month, month ${bill.dueMonth}. It was never your money.` +
       (short ? ` You have ${gbp(s.ops.cash)}. That is not enough.` : ''),
   }),
   paid: (bill) => ({
@@ -123,19 +124,28 @@ export const VAT_COPY: BillCopy<VatBill> = {
   failedLesson: (bill) => ({
     big: gbp(bill.amount),
     title: 'VAT bill you could not pay',
-    body: `Your customers paid ${gbp(bill.amount)} of VAT in months ${bill.firstMonth}–${bill.lastMonth}. It sat in your bank account, and you spent it.`,
+    body: `Your customers paid ${gbp(bill.amount)} of VAT in ${monthSpan(bill.firstMonth, bill.lastMonth)}. It sat in your bank account, and you spent it.`,
     lesson: 'VAT is never your money. A sixth of every sale belongs to the tax office.',
     severity: 50_000 + bill.amount,
   }),
   headline: (bill) => `The tax office wound you up over a ${gbp(bill.amount)} ${bill.label} bill.`,
 };
 
+/** "months 13–15", or "month 15" for a single month. */
+function monthSpan(first: number, last: number): string {
+  return first === last ? `month ${first}` : `months ${first}–${last}`;
+}
+
 /** Close a quarter's VAT into a bill due next month, and tell the player. */
 function closeQuarter(s: GameState, ctx: MonthContext, quarter: number): void {
   const amount = s.ops.vatCollected;
   s.ops.vatCollected = 0;
   if (amount <= 0) return;
-  const first = Math.max(quarterEnd(quarter) - VAT_QUARTER_MONTHS + 1, 1);
+  // The first quarter after registration starts when VAT did, not at the quarter's start.
+  const first = Math.max(
+    quarterEnd(quarter) - VAT_QUARTER_MONTHS + 1,
+    s.tax.vat.registeredMonth ?? 1,
+  );
   const sales = s.tax.vat.sales.slice(first - 1, quarterEnd(quarter)).reduce((a, b) => a + b, 0);
   const bill: VatBill = {
     id: `vat-${quarter}`,

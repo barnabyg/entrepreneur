@@ -142,6 +142,19 @@ export interface ToastItem {
   body: string;
   tone: Tone;
   character: CharacterId;
+  /** For a fold of toasts that did not fit: every title it holds. It opens the news log. */
+  more?: readonly string[];
+}
+
+/** Toasts on screen at once. Keep the list this short (fold the rest), or the hidden ones
+ * expire unseen. */
+export const VISIBLE_TOASTS = 3;
+
+/** Bring the news log into view. */
+function openNews(): void {
+  const news = document.getElementById('news');
+  news?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
+  news?.focus({ preventScroll: true });
 }
 
 export function Toasts({
@@ -151,13 +164,19 @@ export function Toasts({
   items: readonly ToastItem[];
   onDismiss: (id: number) => void;
 }) {
-  // The oldest toast leaves first, one every few seconds.
+  // The oldest toast leaves first, one every few seconds. Toasts sit under the dialog overlay
+  // (never over a dialog's buttons) and wait there until the dialog closes.
   const oldest = items[items.length - 1];
   useEffect(() => {
     if (!oldest) return;
-    const t = window.setTimeout(() => {
-      onDismiss(oldest.id);
-    }, 6000);
+    let t = 0;
+    const arm = () => {
+      t = window.setTimeout(() => {
+        if (document.querySelector('[role="dialog"]')) arm();
+        else onDismiss(oldest.id);
+      }, 6000);
+    };
+    arm();
     return () => {
       window.clearTimeout(t);
     };
@@ -165,7 +184,7 @@ export function Toasts({
   return (
     <div className="toasts" aria-live="polite">
       <AnimatePresence>
-        {items.slice(0, 3).map((t) => (
+        {items.slice(0, VISIBLE_TOASTS).map((t) => (
           <motion.div
             key={t.id}
             className="toast"
@@ -181,6 +200,19 @@ export function Toasts({
             <div style={{ flex: 1 }}>
               <strong>{t.title}</strong>
               <p>{t.body}</p>
+              {t.more && (
+                <button
+                  type="button"
+                  className="btn btn-small btn-ghost-light"
+                  title={t.more.join('\n')}
+                  onClick={() => {
+                    openNews();
+                    onDismiss(t.id);
+                  }}
+                >
+                  Open the news log
+                </button>
+              )}
             </div>
             <button
               type="button"

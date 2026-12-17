@@ -16,17 +16,18 @@ import {
   startCrowdfunding,
   STARTING_CASH,
 } from '../engine/game';
-import { range90 } from '../engine/knowledge';
 import { chooseMethod } from '../engine/manufacturing';
 import { mentorTip } from '../engine/mentor';
-import { FACT_LABELS, PRODUCTS, productById } from '../engine/products';
+import { PRODUCTS, productById } from '../engine/products';
+import { CASH_WARNING } from '../engine/skipAhead';
 import type { GameState, LaunchResult, MonthReport } from '../engine/state';
+import { CashBreakdown } from './cashBreakdown';
 import { CashChart, SalesChart } from './charts';
-import { gbp, formatFact, months } from './format';
+import { gbp, months } from './format';
 import { DesignModal, SpecSheet } from './design';
 import { MethodModal } from './manufacturing';
 import { CrowdfundModal, EventModal, OrderModal, ResultReveal } from './modals';
-import { Playback, Toasts, type ToastItem } from './overlays';
+import { Playback, Toasts, VISIBLE_TOASTS, type ToastItem } from './overlays';
 import {
   EconomicsPanel,
   FeedPanel,
@@ -39,6 +40,8 @@ import { MonthProgress, OwnershipStat } from './score';
 import { EndScreen, StartScreen } from './screens';
 import { NextTaxStat, TaxCalendar } from './tax';
 import { AnimatedNumber } from './widgets';
+import { SkipControls } from './autopilot';
+import { eventToast, fitToasts, researchToast, skipToasts } from './skipToasts';
 import type { Update } from './update';
 
 function readSetup(): { seed: number; productId: string } {
@@ -107,6 +110,8 @@ function Game({
   const [reveal, setReveal] = useState<LaunchResult | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const toastId = useRef(1);
+  // A skip's notifications wait for its last month's playback, so its summary stays on top.
+  const pendingSkip = useRef<ToastItem[]>([]);
   const product = productById(game.productId);
 
   const deferredGame = useDeferredValue(game);
@@ -135,28 +140,16 @@ function Game({
     const { report, next } = playback;
     const items: ToastItem[] = [];
     for (const e of report.events) {
-      if (e.tier !== 'modal') {
-        items.push({
-          id: toastId.current++,
-          title: e.title,
-          body: e.body,
-          tone: e.tone,
-          character: e.character,
-        });
-      }
+      if (e.tier !== 'modal') items.push(eventToast(e, toastId.current++));
     }
     for (const r of report.research) {
-      if (r.after === r.before) continue;
-      const [lo, hi] = range90(r.after);
-      items.push({
-        id: toastId.current++,
-        title: `${r.after.source}: results`,
-        body: `${FACT_LABELS[r.fact]}: ${formatFact(r.fact, lo)}–${formatFact(r.fact, hi)}.`,
-        tone: 'good',
-        character: 'dev',
-      });
+      const t = researchToast(r, toastId.current++);
+      if (t) items.push(t);
     }
-    setToasts((t) => [...items, ...t].slice(0, 6));
+    const [summary, ...earlier] = pendingSkip.current;
+    pendingSkip.current = [];
+    const ordered = summary ? [summary, ...items, ...earlier] : items;
+    setToasts((t) => fitToasts([...ordered, ...t], VISIBLE_TOASTS, () => toastId.current++));
     if (report.launch) setReveal(report.launch);
     replace(next);
     setPlayback(null);
@@ -179,7 +172,7 @@ function Game({
         </div>
         <div className="stat">
           <span className="stat-label">Cash</span>
-          <span className={`stat-value ${game.ops.cash < 10_000 ? 'warn' : ''}`}>
+          <span className={`stat-value ${game.ops.cash < CASH_WARNING ? 'warn' : ''}`}>
             <AnimatedNumber value={game.ops.cash} format={gbpFormat} />
           </span>
         </div>
@@ -194,18 +187,37 @@ function Game({
         <OwnershipStat ownership={game.ownership} />
         <NextTaxStat state={game} />
         <MonthProgress month={game.ops.month} />
-        <button
-          type="button"
-          className="btn btn-primary btn-big"
-          disabled={busy || blocking.length > 0}
-          title={blocking.length > 0 ? 'Answer the open decision first' : undefined}
-          onClick={() => {
-            const result = endMonth(game);
-            setPlayback({ report: result.report, next: result.state });
-          }}
-        >
-          End month →
-        </button>
+        <div className="end-month">
+          <SkipControls
+            state={game}
+            busy={busy}
+            update={update}
+            onSkipped={(r) => {
+              const nextId = () => toastId.current++;
+              const last = r.reports.at(-1);
+              if (last) {
+                pendingSkip.current = skipToasts(r, nextId);
+                setPlayback({ report: last, next: r.state });
+              } else {
+                setToasts((t) =>
+                  fitToasts([...skipToasts(r, nextId), ...t], VISIBLE_TOASTS, nextId),
+                );
+              }
+            }}
+          />
+          <button
+            type="button"
+            className="btn btn-primary btn-big"
+            disabled={busy || blocking.length > 0}
+            title={blocking.length > 0 ? 'Answer the open decision first' : undefined}
+            onClick={() => {
+              const result = endMonth(game);
+              setPlayback({ report: result.report, next: result.state });
+            }}
+          >
+            End month →
+          </button>
+        </div>
       </header>
 
       <div className="layout">
@@ -258,6 +270,7 @@ function Game({
                 maxMonths={24}
               />
               <TaxCalendar state={game} />
+              <CashBreakdown state={game} />
             </section>
             <KnowledgePanel
               state={game}

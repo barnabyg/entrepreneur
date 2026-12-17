@@ -76,6 +76,7 @@ Shared screens render whatever the level module provides. For example, the dashb
 - Money moves on real timing: deposits paid up front, retailers paying 30–90 days after delivery, loan repayments monthly.
 - The cash chart shows history as a line and the future as a fan of likely outcomes under the current plan.
 - The cash chart should feel threatening when it should. It marks the projected **out-of-cash month** with a red line, shades the part of the fan below zero in red, and shows known future bills (tax, loan repayments, stock balances) as cliffs on the chart. The runway figure in the top bar pulses under three months.
+- A **monthly cash breakdown** under the cash chart names every pound that entered or left the bank in the month just played: sales, running costs (rent, tools, living costs), the day job, ads, stock deposits and stock balances, research, prototype and tooling, loans received and loan repayments (one line, the monthly payment the bills show, interest included), the crowdfunding fee, VAT, profit tax, grants and investment. It is a waterfall from opening to closing cash, and a strip of every month played lets the player look back. Opening cash plus the month's lines is always exactly the closing cash. Its line names match the bills and the price panel.
 
 #### 6.1.1 Tax
 
@@ -97,14 +98,16 @@ Each option has a different cost and changes how the rest of the game plays:
 
 - **Bank loan.** Fixed monthly repayments regardless of results. Early-stage companies need a personal guarantee, so a failure leaves personal debt.
 - **Angel or venture investment.** No repayments, but the player gives up ownership, shares control of big decisions, and takes on the investor's growth expectations. Investors have personalities and push the player in their preferred direction.
-- **Crowdfunded pre-orders.** Customers pay before the product exists. It's funding and research at once: hitting the target narrows the demand forecast. It also creates a delivery obligation and reputational risk.
+- **Crowdfunded pre-orders.** Customers pay before the product exists. It's funding and research at once: hitting the target narrows the demand forecast. It also creates a delivery obligation and reputational risk. Before you commit, the campaign dialog shows the chance of hitting each goal, like the grant and bank approval gauges. It is computed from your own estimates of market size and willingness to pay plus the campaign's luck, never from the hidden truth.
 - **Bootstrapping.** Keeping a day job lets the founder put in about £1,300 a month (savings then last about nine months instead of five) but halves founder time, so every stage takes roughly twice as long and a rival may get to market first.
 - **Friends and family.** £10,000–20,000 for a small stake or as a loan. Cheap money with non-financial costs: if the company fails, the post-mortem notes whose savings were lost.
 - **Grants.** An innovation grant of around £25,000 with no equity or repayment, but it takes three months to decide and needs a business case. Only some applications succeed.
 
-**Business cases.** Grants and bank loans need a one-page business case, generated from the player's current estimates: market size, price, unit cost, cash forecast. Approval odds depend on how precise those estimates are, so a plan built on gut feeling is usually rejected. Research therefore pays twice: it improves decisions and it unlocks money. The applicant sees their business case as the lender sees it, with weak assumptions highlighted.
+**Business cases.** Grants and bank loans need a one-page business case, generated from the player's current estimates: market size, price, unit cost, cash forecast. Approval odds depend on how precise those estimates are, so a plan built on gut feeling is usually rejected. Research therefore pays twice: it improves decisions and it unlocks money. The applicant sees their business case as the lender sees it, with weak assumptions highlighted. Its "cash still needed" budgets the prototype, a first batch at the chosen maker's default order size (one it actually takes) and that size's estimated price, and three months of selling costs.
 
 Ownership is shown as a pie or bar that shrinks with each investment round.
+
+Turning down an investor or the bank is a real choice, but when the company then runs out of cash, or cannot pay a tax or VAT bill or plan instalment, and the declined money would have covered the gap (loan repayments included; for a tax failure, the bill on top of the cash in the bank), the post-mortem leads with that decision, naming the amount and the month.
 
 ### 6.3 Founder time and energy
 
@@ -127,6 +130,7 @@ Ownership is shown as a pie or bar that shrinks with each investment round.
 - Events come from a weighted deck, partly shared, partly level-specific: supplier price rises, defects, retailer interest, a competitor's move, press coverage, an employee's raise request.
 - Many events present a choice with a trade-off (time, cash or risk).
 - See section 9.2 for how events are presented.
+- **No identical repeats.** Recurring dice events (press, rival price cuts, defects, delays, warehouse damage) have a cooldown of several months and come back in different words each time (a different rival, a different cut, a podcast instead of a blog). Rival cuts of 10%, 15% and 20% come in an order drawn once a run, so the harshest is not always the last. One-off events, such as the supplier price rise, happen once. Defects and warehouse damage have short cooldowns on purpose: a fault you live with, or a warehouse full of stock, keeps costing you.
 
 ### 6.7 Mentor
 
@@ -181,7 +185,7 @@ The example product in the mockups is the **Sprig herb keeper**, a container tha
 
 - **Starting savings** are £15,000: enough for some research and a first prototype, not enough for a factory order. See section 6.2.
 - **Unit cost** from the factory falls with order size, but every order has a **minimum quantity**, typically thousands of units, with part of the cost paid up front as a deposit.
-- **Per-unit breakdown** on the player's own web shop: factory cost, shipping and packing, payment fees and returns, marketing per unit, profit.
+- **Per-unit breakdown** on the player's own web shop: VAT, factory cost, shipping and packing, payment fees, returns, marketing per unit (ads spread over all sales, not just ad-driven ones), profit. The factory cost is one figure everywhere it appears (price panel, warehouse, business case, the helper and upgrade pop-ups, the mentor): the stock you hold, else the stock on its way, else your estimate at the order dialog's default size. The business case, the helper and upgrade pop-ups and the mentor all use the same margin per unit, the breakdown before ads.
 - **Retailers** take a large margin (roughly half the retail price) and pay 30–90 days after delivery. They bring volume and credibility but strain cash flow.
 - **Stock** is cash in a warehouse. Unsold stock is the classic way Level 1 companies die.
 - **Quality**: defects found before launch cost time and money to fix; defects found after launch cost reviews, returns and reputation.
@@ -215,6 +219,19 @@ The true cost, quality, lead time and customs risk of each combination are hidde
 
 The fixed-versus-variable cost trade-off is the point. The cheapest unit cost needs the most money up front, which collides with the tight starting cash.
 
+#### 8.2.2 After launch: the middle game
+
+Once the shop is selling, the player is offered a few decisions with real trade-offs, each once a run and at most one a month. Each shows its numbers and its uncertainty, and each can be judged well or badly from what the player already knows: their sales rate, their margin, their market estimate and the months left.
+
+- **Product upgrade** (months 12–26, at least three months after launch). Mei Lin can make an improved version for £9,000, ready in two months (four on the day job). Customers will pay more for it: 9 times in 10 between 0% and 14% more, 6% in the middle. When it goes on sale, the first month's buyers give one noisy reading of the rise (about ±5 points, 9 times in 10): the pop-up shows that estimate and its range, never the true figure, and the price estimate moves by the same reading so the two agree. Each unit costs 5% more to make, and the price does not rise by itself. The pop-up shows how many units it takes to pay back at the middle estimate (assuming the price rises by 92% of the extra people would pay, the same share of willingness to pay the careful bot prices at, after VAT, returns and the extra factory cost, all stated in the pop-up), next to the player's sales rate and the months left. Good for a busy shop with time left; a loss for a small shop or late in the level.
+- **Hire a helper** (months 14–30, at least four months after launch, only with stock on the shelf and sales in this month and the last). Ravi Mehta would cost £1,900 a month plus £350 of employer National Insurance and pension: £2,250 a month for the rest of the run (the pop-up says plainly he cannot be let go), shown as "Staff wages" in the cash breakdown. He brings 40% more customers who find you without ads. The pop-up shows the extra margin he might bring as a range (it scales with the market-size estimate, so research narrows it) against his cost, and how many extra sales a month he needs to pay his way. Worth it with a big market and a good margin; a drain otherwise.
+- **Shop chain** (existing retail offer): more volume at half the price, paid 60 days later.
+
+Quiet months need less clicking:
+
+- **Auto-reorder.** A standing instruction: when stock plus orders on the way cover fewer than N months of recent sales (1–6, default lead time + 1), order the chosen batch again at the end of the month. It only orders when the cash covers the whole batch, deposit and balance, and still leaves the VAT collected so far, every scheduled bill due up to the month the batch lands and a month of running costs (overhead and wages), so a standing order can never spend the tax office's money. It notes in the feed when it could not.
+- **Skip ahead** (to the next decision). Ends months one after another, at most 12, until something needs the player: any full pop-up, any bad news, a demand burst that may need stock or ads (going viral, a blogger feature), a launch result, cash under £10,000, bills due within two months that the cash cannot meet, stock covering less than the lead time plus one month (the last month a reorder still lands in time) unless auto-reorder will order this month, a decision waiting in the inbox, or the last month (always played by hand). It is not available before launch. The news and research results of the skipped months come back as notifications; what does not fit on screen folds into one "N more updates" notification that lists them and opens the news log.
+
 ### 8.3 Research options
 
 - Surveys narrow the price estimate.
@@ -225,7 +242,7 @@ The fixed-versus-variable cost trade-off is the point. The cheapest unit cost ne
 ### 8.4 Win and lose conditions
 
 - **Lose**: the company can't pay its bills (cash below zero with no funding available), including a missed tax payment plan. Personal debt from guaranteed loans is shown in the post-mortem.
-- **Win**: the company reaches the end of month 36 solvent, having paid its year 2 profit tax (due in month 33). Any profitable run therefore has to survive at least one big tax bill. The score is the founder's share of the company's value at the end, so dilution matters. A short streak of profitable months is not enough on its own.
+- **Win**: the company reaches the end of month 36 solvent, having paid its year 2 profit tax (due in month 33). Any profitable run therefore has to survive at least one big tax bill. The score is the founder's share of the company's value at the end, so dilution matters. A short streak of profitable months is not enough on its own. The start screen and the ownership tooltip say how the value is set: 4× the last twelve months' operating profit, with net assets (cash, stock and receivables less loans) only as a floor, so cash in the bank adds nothing to a profitable company's score.
 
 ## 9. Presentation and UI
 
@@ -253,7 +270,7 @@ Pop-ups lose impact if overused. Three tiers:
 
 ### 9.3 Screens in the mockup
 
-1. Level select, with locked future levels and the world seed.
+1. Level select, with future levels marked "Coming soon" (they are not built yet), the world seed and a plain statement of how the score works. Each idea card states the founder's hunch honestly at the volumes they can afford: the unit cost in a first small batch (250) before the cost at scale (5,000) with the tooling and minimum order that scale needs, with a small cost-by-batch-size chart (make plus ship) against the price people pay. Being punished for skipping research is intended; being misled by the game's own hint is not.
 2. Monthly dashboard.
 3. Launch decision, with research options and the forecast distribution.
 4. Result reveal.

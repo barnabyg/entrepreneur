@@ -1,9 +1,12 @@
 /** Game setup, player actions and the monthly turn. All functions return new state. */
 
+import { closeCashMonth, initialCashbook, moveCash, recordTurn } from './cashflow';
+import { CROWDFUND_NOISE, CROWDFUND_PAYOUT, expectedPledges } from './crowdfunding';
 import { initialDesign } from './design';
 import { applyChoice, checkOffers, drawEvent } from './events';
 import { OVERHEAD_PRE_LAUNCH, simulateMonth, unitCostFor, type Facts } from './economics';
 import { forecastSellingMonth } from './forecast';
+import { noteDeclinedOffer } from './declinedFunding';
 import { DAY_JOB_INCOME, initialFunding } from './funding';
 import { stageMonths } from './pace';
 import { FACT_IDS, initialKnowledge, refine } from './knowledge';
@@ -13,6 +16,7 @@ import { normal, normalCdf, stream } from './rng';
 import { applyPopupBudget } from './popups';
 import { resolveStatus } from './status';
 import { initialTax } from './tax';
+import { initialGrowth } from './growth';
 import { monthSteps, systemEvents, type MonthContext } from './systems';
 import {
   addFeed,
@@ -105,6 +109,8 @@ export function newGame(productId: string, seed: number): GameState {
       salary: DAY_JOB_INCOME,
       vatRate: 0,
       vatCollected: 0,
+      payroll: 0,
+      marketplaceShare: 0,
     },
     ownership: 1,
     status: 'playing',
@@ -119,13 +125,16 @@ export function newGame(productId: string, seed: number): GameState {
     ],
     ledger: emptyLedger(),
     monthStartCash: STARTING_CASH,
+    cashbook: initialCashbook(),
     pendingResearch: [],
     design: initialDesign(),
     prototype: { status: 'none', readyMonth: 0, iterating: false },
     crowdfunding: { status: 'none', goalUnits: 0, pledgedUnits: 0, success: false },
     offersMade: [],
+    eventHistory: {},
     funding: initialFunding(),
     tax: initialTax(),
+    growth: initialGrowth(),
     stats: {
       firstOrder: null,
       unitsOrdered: 0,
@@ -177,7 +186,7 @@ export function buyResearch(state: GameState, kind: ResearchKind): GameState {
   if (canResearch(state, kind)) return state;
   const s = draft(state);
   const cost = RESEARCH[kind].cost;
-  s.ops.cash -= cost;
+  moveCash(s, 'research', -cost);
   s.ledger.research += cost;
   s.stats.researchSpend += cost;
   s.pendingResearch.push({ kind, readyMonth: s.ops.month + stageMonths(s, RESEARCH_MONTHS) - 1 });
@@ -194,7 +203,7 @@ export function canBuildPrototype(state: GameState): string | null {
 export function buildPrototype(state: GameState): GameState {
   if (canBuildPrototype(state)) return state;
   const s = draft(state);
-  s.ops.cash -= PROTOTYPE_COST;
+  moveCash(s, 'development', -PROTOTYPE_COST);
   s.ledger.prototype += PROTOTYPE_COST;
   s.prototype = {
     status: 'building',
@@ -248,7 +257,7 @@ export function placeOrder(state: GameState, qty: number): GameState {
   if (canOrder(state, qty)) return state;
   const s = draft(state);
   const { unitCost, deposit, balance } = orderQuote(s, qty);
-  s.ops.cash -= deposit;
+  moveCash(s, 'stockDeposit', -deposit);
   s.ledger.deposits += deposit;
   s.ops.orders.push({
     qty,
@@ -279,7 +288,7 @@ export function canCrowdfund(state: GameState): string | null {
 export function startCrowdfunding(state: GameState, goalUnits: number): GameState {
   if (canCrowdfund(state)) return state;
   const s = draft(state);
-  s.ops.cash -= CROWDFUNDING_FEE;
+  moveCash(s, 'fees', -CROWDFUNDING_FEE);
   s.ledger.fees += CROWDFUNDING_FEE;
   s.crowdfunding = { status: 'running', goalUnits, pledgedUnits: 0, success: false };
   return s;
@@ -287,6 +296,7 @@ export function startCrowdfunding(state: GameState, goalUnits: number): GameStat
 
 export function respond(state: GameState, eventId: number, choiceId: string): GameState {
   const s = draft(state);
+  noteDeclinedOffer(s, eventId, choiceId);
   applyChoice(s, eventId, choiceId, systemEvents());
   return s;
 }
@@ -327,6 +337,7 @@ export function endMonth(state: GameState): { state: GameState; report: MonthRep
   }
 
   const core = simulateMonth(s.ops, s.world, zWeb, zRetail);
+  recordTurn(s, core);
   const sold = core.unitsWeb + core.unitsRetail;
   const sellingMonth = sold > 0 || core.unitsBackers > 0;
   const research: ResearchResult[] = [];
@@ -334,7 +345,11 @@ export function endMonth(state: GameState): { state: GameState; report: MonthRep
   const ctx: MonthContext = { month, core, sellingMonth, research, events };
   const steps = monthSteps();
   if (core.arrivedUnits > 0) {
-    addFeed(s, `${core.arrivedUnits.toLocaleString('en-GB')} units arrived from the factory.`);
+    // Feed items from the turn are dated next month: say which month the stock went on sale.
+    addFeed(
+      s,
+      `${core.arrivedUnits.toLocaleString('en-GB')} units arrived from the factory in month ${month}.`,
+    );
   }
 
   let luck: number | null = null;
@@ -420,13 +435,13 @@ export function endMonth(state: GameState): { state: GameState; report: MonthRep
 
   if (s.crowdfunding.status === 'running') {
     const z = normal(stream(s.seed, 'crowdfunding'));
-    const pm = 2 / (1 + Math.exp((s.ops.price - s.world.wtp) / (0.12 * s.world.wtp)));
-    const pledged = Math.round(s.world.market * 0.0018 * pm * Math.exp(0.35 * z));
+    const expected = expectedPledges(s.ops.price, s.world.market, s.world.wtp);
+    const pledged = Math.round(expected * Math.exp(CROWDFUND_NOISE * z));
     const success = pledged >= s.crowdfunding.goalUnits;
     s.crowdfunding = { ...s.crowdfunding, status: 'done', pledgedUnits: pledged, success };
     if (success) {
-      const raised = pledged * s.ops.price * 0.92;
-      s.ops.cash += raised;
+      const raised = pledged * s.ops.price * CROWDFUND_PAYOUT;
+      moveCash(s, 'crowdfunding', raised);
       s.ledger.funding += raised;
       s.ops.owedUnits += pledged;
       addFeed(
@@ -489,6 +504,7 @@ export function endMonth(state: GameState): { state: GameState; report: MonthRep
     events,
     notes: feedMarker ? s.feed.slice(0, Math.max(0, s.feed.indexOf(feedMarker))) : [...s.feed],
   };
+  closeCashMonth(s, month, startCash);
   s.ledger = emptyLedger();
   s.monthStartCash = s.ops.cash;
   s.lastReport = report;

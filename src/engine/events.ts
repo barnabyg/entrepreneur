@@ -1,8 +1,9 @@
 /** The event deck (dice) and offers (earned by progress). */
 
-import { gbp, num } from './format';
+import { moveCash } from './cashflow';
+import { gbp, num, pct } from './format';
 import { productById } from './products';
-import { weightedPick, type Rng } from './rng';
+import { stream, weightedPick, type Rng } from './rng';
 import {
   addFeed,
   isLaunched,
@@ -23,6 +24,8 @@ export interface EventDef {
   kind: EventKind;
   /** Happens at most once per run. */
   once?: boolean;
+  /** Months that must pass before a dice event can come up again. */
+  cooldown?: number;
   weight: (s: GameState) => number;
   create: (s: GameState, rng: Rng) => EventDraft;
   /** Immediate effect, for events with no choices. */
@@ -32,6 +35,36 @@ export interface EventDef {
 
 const selling = (s: GameState) => isLaunched(s) && s.ops.stock > 0;
 const info = (): Choice[] => [];
+
+/** How many times an event of this kind has been raised this run. */
+export function timesSeen(s: GameState, kind: EventKind): number {
+  return s.eventHistory[kind]?.count ?? 0;
+}
+
+/** The next telling of a recurring event: each comes back in different words. */
+export function variant<T>(s: GameState, kind: EventKind, tellings: readonly [T, ...T[]]): T {
+  return tellings[timesSeen(s, kind) % tellings.length] ?? tellings[0];
+}
+
+/**
+ * Like `variant`, but the order of the tellings is drawn once a run from the event's own
+ * stream: each still comes back in different words, and no telling is always the third.
+ */
+export function shuffledVariant<T>(
+  s: GameState,
+  kind: EventKind,
+  tellings: readonly [T, ...T[]],
+): T {
+  const rng = stream(s.seed, 'event', kind, 'tellings');
+  const order = tellings.map((t) => ({ t, key: rng() })).sort((a, b) => a.key - b.key);
+  return order[timesSeen(s, kind) % order.length]?.t ?? tellings[0];
+}
+
+/** Whether a dice event is still cooling down from its last appearance. */
+function coolingDown(s: GameState, def: EventDef): boolean {
+  const last = s.eventHistory[def.kind]?.lastMonth;
+  return def.cooldown !== undefined && last !== undefined && s.ops.month - last < def.cooldown;
+}
 
 /** Evidence an angel needs before making an offer, with a finished prototype. */
 export const ANGEL_EVIDENCE = 2;
@@ -50,10 +83,27 @@ export function evidence(s: GameState): number {
 const DECK: EventDef[] = [
   {
     kind: 'blogger',
+    cooldown: 6,
     weight: (s) => (selling(s) ? 3 : 0),
     create: (s) => ({
-      title: 'A popular blogger featured you',
-      body: `A lifestyle blogger with a big following posted about the ${productById(s.productId).name}. Expect a burst of sales next month.`,
+      ...variant(s, 'blogger', [
+        {
+          title: 'A popular blogger featured you',
+          body: `A lifestyle blogger with a big following posted about the ${productById(s.productId).name}. Expect a burst of sales next month.`,
+        },
+        {
+          title: 'A podcast host recommended you',
+          body: `The host of a popular podcast said they use the ${productById(s.productId).name} every day. Listeners will come looking next month.`,
+        },
+        {
+          title: 'You made a big gift guide',
+          body: `A national website put the ${productById(s.productId).name} in its gift guide. Expect a burst of sales next month.`,
+        },
+        {
+          title: 'An unboxing video took off',
+          body: `A video creator with half a million followers unboxed the ${productById(s.productId).name}. Next month should be busy.`,
+        },
+      ]),
       character: 'press',
       tone: 'good',
       tier: 'toast',
@@ -72,10 +122,19 @@ const DECK: EventDef[] = [
   },
   {
     kind: 'viral',
+    cooldown: 9,
     weight: (s) => (selling(s) ? 0.6 : 0),
-    create: () => ({
-      title: 'You went viral',
-      body: 'A customer video got millions of views. Next month could be wild, if you have the stock.',
+    create: (s) => ({
+      ...variant(s, 'viral', [
+        {
+          title: 'You went viral',
+          body: 'A customer video got millions of views. Next month could be wild, if you have the stock.',
+        },
+        {
+          title: 'A celebrity was spotted with one',
+          body: 'A TV presenter was photographed using yours, and the picture is everywhere. Next month could be wild, if you have the stock.',
+        },
+      ]),
       character: 'press',
       tone: 'good',
       tier: 'toast',
@@ -89,10 +148,23 @@ const DECK: EventDef[] = [
   },
   {
     kind: 'pressFeature',
+    cooldown: 8,
     weight: (s) => (isLaunched(s) ? 1.5 : 0),
-    create: () => ({
-      title: 'Glowing review in a national paper',
-      body: 'A product reviewer called you "the one gadget worth buying this year". Your reputation is up.',
+    create: (s) => ({
+      ...variant(s, 'pressFeature', [
+        {
+          title: 'Glowing review in a national paper',
+          body: 'A product reviewer called you "the one gadget worth buying this year". Your reputation is up.',
+        },
+        {
+          title: 'A consumer magazine rated you best buy',
+          body: 'Their testers tried six rivals and picked yours. Your reputation is up.',
+        },
+        {
+          title: 'You won a design award',
+          body: 'The judges praised it as simple, sturdy and fairly priced. Your reputation is up.',
+        },
+      ]),
       character: 'press',
       tone: 'good',
       tier: 'toast',
@@ -106,12 +178,33 @@ const DECK: EventDef[] = [
   },
   {
     kind: 'competitorCut',
+    cooldown: 8,
     weight: (s) => (selling(s) ? 2 : 0),
     create: (s) => {
-      const newPrice = Math.max(5, Math.round(s.ops.price * 0.85));
+      // The cut differs by telling, so the order is drawn: the harshest is not always last.
+      const telling = shuffledVariant(s, 'competitorCut', [
+        {
+          cut: 0.15,
+          title: 'A rival just undercut you',
+          who: 'A bigger brand launched a similar product and is selling it 15% below your price.',
+        },
+        {
+          cut: 0.1,
+          title: 'A cheap copy hit the shelves',
+          who: 'A supermarket put its own-brand copy on sale at 10% below your price.',
+        },
+        {
+          cut: 0.2,
+          title: 'A rival is clearing stock',
+          who: 'Your nearest rival is dumping old stock at 20% below your price.',
+        },
+      ]);
+      const newPrice = Math.max(5, Math.round(s.ops.price * (1 - telling.cut)));
+      // Holding costs custom in proportion to the cut: 15% below you loses a fifth of buyers.
+      const appeal = 1 - telling.cut * (4 / 3);
       return {
-        title: 'A rival just undercut you',
-        body: `A bigger brand launched a similar product and is selling it 15% below your price. Matching them means dropping to £${newPrice}.`,
+        title: telling.title,
+        body: `${telling.who} Matching them means dropping to £${newPrice}.`,
         character: 'rival',
         tone: 'bad',
         tier: 'modal',
@@ -124,10 +217,10 @@ const DECK: EventDef[] = [
           {
             id: 'hold',
             label: 'Hold your price',
-            detail: 'Keep your margin; fewer people buy for 3 months.',
+            detail: `Keep your margin; about ${pct(1 - appeal)} fewer people buy for 3 months.`,
           },
         ],
-        data: { newPrice },
+        data: { newPrice, appeal },
         luck: 'unlucky',
       };
     },
@@ -138,7 +231,7 @@ const DECK: EventDef[] = [
         s.ops.modifiers.push({
           label: 'Rival undercut',
           organicMult: 1,
-          appealMult: 0.8,
+          appealMult: e.data.appeal ?? 0.8,
           monthsLeft: 3,
         });
       }
@@ -168,6 +261,8 @@ const DECK: EventDef[] = [
   },
   {
     kind: 'defectFound',
+    // Comes back soon: a fault you live with keeps costing you.
+    cooldown: 2,
     weight: (s) =>
       isLaunched(s) && !s.ops.defectFixed && s.world.defect > 0.04
         ? s.world.defect > 0.08
@@ -175,10 +270,22 @@ const DECK: EventDef[] = [
           : 1.5
         : 0,
     create: (s) => {
-      const pct = Math.round(s.world.defect * 100);
+      const share = Math.round(s.world.defect * 100);
       return {
-        title: 'Customers say it breaks',
-        body: `About ${pct}% of units are coming back broken. Refunds are eating your margin and reviews are slipping.`,
+        ...variant(s, 'defectFound', [
+          {
+            title: 'Customers say it breaks',
+            body: `About ${share}% of units are coming back broken. Refunds are eating your margin and reviews are slipping.`,
+          },
+          {
+            title: 'The returns keep coming',
+            body: `Still about ${share}% of units come back broken, and the one-star reviews are piling up.`,
+          },
+          {
+            title: 'Reviewers have noticed the faults',
+            body: `A review site now warns buyers that about ${share}% break. Every month you wait costs you customers.`,
+          },
+        ]),
         character: 'factory',
         tone: 'bad',
         tier: 'modal',
@@ -201,7 +308,7 @@ const DECK: EventDef[] = [
     apply: (s, e, choice) => {
       if (choice === 'fix') {
         const cost = e.data.cost ?? 5000;
-        s.ops.cash -= cost;
+        moveCash(s, 'development', -cost);
         s.ledger.prototype += cost;
         s.ops.defectFixed = true;
       } else {
@@ -212,10 +319,23 @@ const DECK: EventDef[] = [
   },
   {
     kind: 'customsDelay',
+    cooldown: 6,
     weight: (s) => (s.ops.orders.length > 0 ? 1.2 : 0),
-    create: () => ({
-      title: 'Shipment held at customs',
-      body: 'Paperwork problems. Your factory order will arrive a month late.',
+    create: (s) => ({
+      ...variant(s, 'customsDelay', [
+        {
+          title: 'Shipment held at customs',
+          body: 'Paperwork problems. Your factory order will arrive a month late.',
+        },
+        {
+          title: 'Your shipment missed its slot',
+          body: 'The haulier overbooked and your pallets were bumped. Your factory order will arrive a month late.',
+        },
+        {
+          title: 'Strike at the port',
+          body: 'Dock workers walked out for a week. Your factory order will arrive a month late.',
+        },
+      ]),
       character: 'factory',
       tone: 'bad',
       tier: 'inbox',
@@ -229,12 +349,26 @@ const DECK: EventDef[] = [
   },
   {
     kind: 'warehouseLeak',
+    // A warehouse full of stock keeps getting damaged: a cost of over-ordering.
+    cooldown: 3,
     weight: (s) => (s.ops.stock >= 400 ? 1 : 0),
     create: (s) => {
       const lost = Math.round(s.ops.stock * 0.08);
       return {
-        title: 'Warehouse roof leaked',
-        body: `${num(lost)} units were ruined. Insurance doesn't cover it.`,
+        ...variant(s, 'warehouseLeak', [
+          {
+            title: 'Warehouse roof leaked',
+            body: `${num(lost)} units were ruined. Insurance doesn't cover it.`,
+          },
+          {
+            title: 'A forklift hit your pallets',
+            body: `${num(lost)} units were crushed. The warehouse says it was within their terms.`,
+          },
+          {
+            title: 'Damp got into the warehouse',
+            body: `${num(lost)} units have mouldy boxes and cannot be sold.`,
+          },
+        ]),
         character: 'factory',
         tone: 'bad',
         tier: 'toast',
@@ -283,7 +417,7 @@ const OFFERS: EventDef[] = [
     apply: (s, e, choice) => {
       if (choice !== 'accept') return;
       const amount = e.data.amount ?? 0;
-      s.ops.cash += amount;
+      moveCash(s, 'investment', amount);
       s.ledger.funding += amount;
       s.ownership *= 1 - (e.data.share ?? 0);
       s.stats.investorTaken = true;
@@ -333,6 +467,8 @@ export function raiseEvent(s: GameState, def: EventDef, rng: Rng): GameEvent {
     month: s.ops.month,
     kind: def.kind,
   };
+  const seen = s.eventHistory[def.kind];
+  s.eventHistory[def.kind] = { lastMonth: event.month, count: (seen?.count ?? 0) + 1 };
   def.onCreate?.(s, event);
   if (event.choices.length > 0 || event.tier === 'modal') s.inbox.push(event);
   addFeed(s, event.title, event.tone);
@@ -343,7 +479,7 @@ export function raiseEvent(s: GameState, def: EventDef, rng: Rng): GameEvent {
 export function drawEvent(s: GameState, rng: Rng): GameEvent | null {
   if (rng() > 0.42) return null;
   const def = weightedPick(rng, DECK, (d) =>
-    d.once && s.offersMade.includes(d.kind) ? 0 : d.weight(s),
+    (d.once && s.offersMade.includes(d.kind)) || coolingDown(s, d) ? 0 : d.weight(s),
   );
   if (def?.once) s.offersMade.push(def.kind);
   return def ? raiseEvent(s, def, rng) : null;

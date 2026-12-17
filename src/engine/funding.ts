@@ -3,9 +3,11 @@
  * reach a factory order, so every player picks a route early.
  */
 
+import { moveCash } from './cashflow';
 import { capitalise, gbp, num, pct } from './format';
 import type { Application } from './applications';
-import { loanPayment, unitCostFor } from './economics';
+import type { DeclinedOffer } from './declinedFunding';
+import { loanPayment, REST_OF_RUN, unitCostFor } from './economics';
 import { DAY_JOB_SLOWDOWN } from './pace';
 import { methodOutlook, toolingDue } from './manufacturing';
 import { productById } from './products';
@@ -61,10 +63,12 @@ export interface FundingState {
   applications: Application[];
   /** Month a rival launched first while you kept the day job, if one did. */
   rivalMonth: number | null;
+  /** Investor and bank offers turned down, for the post-mortem. */
+  declined: DeclinedOffer[];
 }
 
 export function initialFunding(): FundingState {
-  return { dayJob: true, family: null, applications: [], rivalMonth: null };
+  return { dayJob: true, family: null, applications: [], rivalMonth: null, declined: [] };
 }
 
 export { DAY_JOB_SLOWDOWN, stageMonths } from './pace';
@@ -111,7 +115,7 @@ export function askFamily(state: GameState, terms: FamilyTerms = 'stake'): GameS
   const offer = familyOffer(s);
   const share = terms === 'stake' ? offer.share : 0;
   s.funding.family = { ...offer, share, terms, month: s.ops.month };
-  s.ops.cash += offer.amount;
+  moveCash(s, terms === 'stake' ? 'investment' : 'loanIn', offer.amount);
   s.ledger.funding += offer.amount;
   if (terms === 'stake') {
     s.ownership *= 1 - share;
@@ -192,7 +196,7 @@ export const RIVAL_LAUNCH: EventDef = {
       label: 'Rival on the market',
       organicMult: 1 - RIVAL_SHARE,
       appealMult: 1,
-      monthsLeft: 999,
+      monthsLeft: REST_OF_RUN,
     });
   },
 };

@@ -1,6 +1,8 @@
 import type { DesignState } from './design';
+import type { Cashbook } from './cashflow';
 import type { CoreResult, Facts, Ops } from './economics';
 import type { FundingState } from './funding';
+import type { GrowthState } from './growth';
 import type { Estimate, Knowledge } from './knowledge';
 import type { FactId } from './products';
 import type { TaxState } from './tax';
@@ -19,7 +21,9 @@ export type CharacterId =
   | 'tax'
   | 'boss'
   | 'family'
-  | 'backers';
+  | 'backers'
+  | 'marketplace'
+  | 'helper';
 
 export interface Choice {
   id: string;
@@ -49,7 +53,11 @@ export type EventKind =
   | 'taxPlan'
   | 'taxPaid'
   | 'bankRejected'
-  | 'vatRegistered';
+  | 'vatRegistered'
+  | 'upgradeOffer'
+  | 'upgradeReady'
+  | 'helperOffer'
+  | 'marketplaceOffer';
 
 export interface GameEvent {
   id: number;
@@ -152,6 +160,8 @@ export interface GameState {
   feed: FeedItem[];
   ledger: Ledger;
   monthStartCash: number;
+  /** Every cash movement by named category, per month. */
+  cashbook: Cashbook;
   /** Research under way, and the month at whose end its results land. */
   pendingResearch: { kind: ResearchKind; readyMonth: number }[];
   /** Chosen design. `world` already holds the truth for it. */
@@ -165,8 +175,12 @@ export interface GameState {
   };
   /** Offers already made and one-off events already drawn. */
   offersMade: EventKind[];
+  /** When each kind of event last came up, and how often: for cooldowns and fresh wording. */
+  eventHistory: Partial<Record<EventKind, { lastMonth: number; count: number }>>;
   funding: FundingState;
   tax: TaxState;
+  /** Post-launch decisions: the upgrade, a hire, auto-reorder. */
+  growth: GrowthState;
   stats: Stats;
   lastReport: MonthReport | null;
   nextEventId: number;

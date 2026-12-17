@@ -8,9 +8,10 @@
  * design: changing the material afterwards scraps it (see `chooseMaterial`).
  */
 
+import { moveCash } from './cashflow';
 import { gbp } from './format';
 import { ORDER_LEAD_TIME, unitCostFor } from './economics';
-import { raiseEvent, type EventDef } from './events';
+import { raiseEvent, variant, type EventDef } from './events';
 import { stageMonths } from './pace';
 import { drawTruth, range90, refine, type Estimate } from './knowledge';
 import {
@@ -152,7 +153,7 @@ export function commissionTooling(state: GameState): GameState {
   const method = chosenMethod(s);
   if (!method) return state;
   const scrapped = s.design.tooling.status === 'done';
-  s.ops.cash -= method.toolingCost;
+  moveCash(s, 'development', -method.toolingCost);
   s.ledger.prototype += method.toolingCost;
   s.design.toolingBought++;
   s.design.firstTooling ??= {
@@ -192,7 +193,7 @@ export function canRefinePrototype(s: GameState): string | null {
 export function refinePrototype(state: GameState): GameState {
   if (canRefinePrototype(state)) return state;
   const s = structuredClone(state);
-  s.ops.cash -= REFINE_COST;
+  moveCash(s, 'development', -REFINE_COST);
   s.ledger.prototype += REFINE_COST;
   s.design.iterations++;
   const z = normal(stream(s.seed, 'design', s.productId, 'iteration'));
@@ -282,9 +283,21 @@ export function manufacturingBlock(s: GameState): string | null {
 export const CUSTOMS_HOLD: EventDef = {
   kind: 'customsHold',
   weight: () => 0,
-  create: () => ({
-    title: 'Container held at the port',
-    body: 'Customs opened your container from the overseas factory for inspection. Your stock lands a month late.',
+  create: (s) => ({
+    ...variant(s, 'customsHold', [
+      {
+        title: 'Container held at the port',
+        body: 'Customs opened your container from the overseas factory for inspection. Your stock lands a month late.',
+      },
+      {
+        title: 'Customs want more paperwork',
+        body: 'The import declaration for your container was queried. Your stock lands a month late.',
+      },
+      {
+        title: 'Your container was picked for a search',
+        body: 'Border officers are checking every box in it by hand. Your stock lands a month late.',
+      },
+    ]),
     character: 'factory',
     tone: 'bad',
     tier: 'inbox',
