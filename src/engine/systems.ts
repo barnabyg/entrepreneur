@@ -9,6 +9,7 @@
 import type { CoreResult } from './economics';
 import type { EventDef } from './events';
 import { RIVAL_LAUNCH, stepRival } from './funding';
+import { stepTax } from './tax';
 import type { GameEvent, GameState, ResearchResult } from './state';
 
 /** What a monthly step can see and add to. Push to `events`/`research` to report them. */
@@ -36,7 +37,7 @@ export function monthSteps(): Record<MonthPhase, MonthStep[]> {
   return {
     afterSales: [],
     afterBuilds: [],
-    afterEvents: [stepRival],
+    afterEvents: [stepTax, stepRival],
   };
 }
 

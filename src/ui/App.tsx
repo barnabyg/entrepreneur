@@ -36,6 +36,7 @@ import {
 } from './panels';
 import { MonthProgress } from './score';
 import { EndScreen, StartScreen } from './screens';
+import { NextTaxStat, TaxCalendar } from './tax';
 import { AnimatedNumber } from './widgets';
 
 function readSetup(): { seed: number; productId: string } {
@@ -192,6 +193,7 @@ function Game({
           <span className="stat-label">You own</span>
           <span className="stat-value">{Math.round(game.ownership * 100)}%</span>
         </div>
+        <NextTaxStat state={game} />
         <MonthProgress month={game.ops.month} />
         <button
           type="button"
@@ -253,6 +255,7 @@ function Game({
                 outOfCashMonth={outMonth}
                 maxMonths={24}
               />
+              <TaxCalendar state={game} />
             </section>
             <KnowledgePanel
               state={game}

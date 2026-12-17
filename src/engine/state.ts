@@ -3,10 +3,12 @@ import type { CoreResult, Facts, Ops } from './economics';
 import type { FundingState } from './funding';
 import type { Estimate, Knowledge } from './knowledge';
 import type { FactId } from './products';
+import type { TaxState } from './tax';
 
 export type Status = 'playing' | 'won' | 'lost';
 export type Tone = 'good' | 'bad' | 'neutral' | 'offer';
-export type CharacterId = 'dev' | 'marta' | 'bank' | 'retail' | 'factory' | 'press' | 'rival';
+export type CharacterId =
+  'dev' | 'marta' | 'bank' | 'retail' | 'factory' | 'press' | 'rival' | 'tax';
 
 export interface Choice {
   id: string;
@@ -26,7 +28,11 @@ export type EventKind =
   | 'angelOffer'
   | 'bankOffer'
   | 'retailOffer'
-  | 'rivalLaunch';
+  | 'rivalLaunch'
+  | 'taxWarning'
+  | 'taxDue'
+  | 'taxPlan'
+  | 'taxPaid';
 
 export interface GameEvent {
   id: number;
@@ -142,6 +148,7 @@ export interface GameState {
   /** Offers already made and one-off events already drawn. */
   offersMade: EventKind[];
   funding: FundingState;
+  tax: TaxState;
   stats: Stats;
   lastReport: MonthReport | null;
   nextEventId: number;

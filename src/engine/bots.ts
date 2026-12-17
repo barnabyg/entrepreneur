@@ -21,6 +21,7 @@ import {
 import { productById } from './products';
 import { percentile } from './rng';
 import type { GameState } from './state';
+import { nextTaxBill } from './tax';
 
 export type Strategy = (s: GameState) => GameState;
 
@@ -87,7 +88,11 @@ export const careful: Strategy = (input) => {
     s = placeOrder(s, nearestSize(percentile(fc.samples, 0.5) * 2.5));
   } else if (s.stats.launchMonth !== null && s.ops.orders.length === 0) {
     const lastSold = s.history[s.history.length - 1]?.unitsSold ?? 0;
-    if (s.ops.stock < lastSold * 2.5) s = placeOrder(s, nearestSize(lastSold * 3));
+    const qty = nearestSize(lastSold * 3);
+    // Keep the next tax bill in the bank: a reorder must not eat the tax money.
+    const taxReserve = Math.max(0, nextTaxBill(s)?.amount ?? 0);
+    const deposit = (qty * estimatedUnitCost(s, qty)) / 2;
+    if (s.ops.stock < lastSold * 2.5 && s.ops.cash - deposit >= taxReserve) s = placeOrder(s, qty);
   }
   return s;
 };
