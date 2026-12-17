@@ -27,5 +27,12 @@ export const CHARACTERS: Record<CharacterId, Character> = {
   },
   factory: { name: 'Mei Lin', role: 'Your factory', initials: 'ML', bg: '#A16207', fg: '#FFFFFF' },
   press: { name: 'The press', role: 'News', initials: 'PR', bg: '#BE185D', fg: '#FFFFFF' },
+  grant: {
+    name: 'Ines Okafor',
+    role: 'Innovation Fund',
+    initials: 'IO',
+    bg: '#0E7490',
+    fg: '#FFFFFF',
+  },
   rival: { name: 'A rival', role: 'Competition', initials: 'RV', bg: '#B91C1C', fg: '#FFFFFF' },
 };

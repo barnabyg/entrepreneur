@@ -3,6 +3,7 @@
 
 import { ORDER_SIZES } from './economics';
 import { forecastSellingMonth } from './forecast';
+import { approvalChance, buildBusinessCase, GRANT_APPETITE } from './businessCase';
 import { askFamily, quitDayJob } from './funding';
 import {
   blockingEvents,
@@ -17,6 +18,7 @@ import {
   setAdBudget,
   setPrice,
 } from './game';
+import { applyGrant } from './grant';
 import { percentile } from './rng';
 import type { GameState } from './state';
 
@@ -54,6 +56,8 @@ export const careful: Strategy = (input) => {
   if (s.ops.cash < 5_000) s = askFamily(s);
   if (s.ops.cash > 40_000) s = quitDayJob(s);
   if (s.prototype.status === 'done') s = buyResearch(s, 'testAds');
+  // Apply for the grant once the business case is strong enough to stand a good chance.
+  if (approvalChance(buildBusinessCase(s), GRANT_APPETITE) >= 0.5) s = applyGrant(s);
   const k = s.knowledge;
   s = setPrice(s, Math.round(k.wtp.median * 0.92));
   const margin = s.ops.price - k.unitCost.median - s.ops.shippingPerUnit;

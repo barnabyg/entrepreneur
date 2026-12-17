@@ -5,7 +5,8 @@ import type { FactId } from './products';
 
 export type Status = 'playing' | 'won' | 'lost' | 'timeout';
 export type Tone = 'good' | 'bad' | 'neutral' | 'offer';
-export type CharacterId = 'dev' | 'marta' | 'bank' | 'retail' | 'factory' | 'press' | 'rival';
+export type CharacterId =
+  'dev' | 'marta' | 'bank' | 'retail' | 'factory' | 'press' | 'rival' | 'grant';
 
 export interface Choice {
   id: string;
@@ -25,7 +26,9 @@ export type EventKind =
   | 'angelOffer'
   | 'bankOffer'
   | 'retailOffer'
-  | 'rivalLaunch';
+  | 'rivalLaunch'
+  | 'grantApproved'
+  | 'grantRejected';
 
 export interface GameEvent {
   id: number;
