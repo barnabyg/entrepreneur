@@ -18,12 +18,14 @@ import {
   STARTING_CASH,
 } from '../engine/game';
 import { range90 } from '../engine/knowledge';
+import { chooseMethod } from '../engine/manufacturing';
 import { mentorTip } from '../engine/mentor';
 import { FACT_LABELS, PRODUCTS, productById } from '../engine/products';
 import type { GameState, LaunchResult, MonthReport } from '../engine/state';
 import { CashChart, SalesChart } from './charts';
 import { eur, formatFact, months } from './format';
 import { DesignModal, SpecSheet } from './design';
+import { MethodModal } from './manufacturing';
 import { CrowdfundModal, EventModal, OrderModal, ResultReveal } from './modals';
 import { Playback, Toasts, type ToastItem } from './overlays';
 import {
@@ -36,6 +38,7 @@ import {
 } from './panels';
 import { MonthProgress } from './score';
 import { EndScreen, StartScreen } from './screens';
+import { NextTaxStat, TaxCalendar } from './tax';
 import { AnimatedNumber } from './widgets';
 
 function readSetup(): { seed: number; productId: string } {
@@ -99,7 +102,7 @@ function Game({
   onReplay: () => void;
   onNew: () => void;
 }) {
-  const [modal, setModal] = useState<'order' | 'crowdfund' | 'design' | null>(null);
+  const [modal, setModal] = useState<'order' | 'crowdfund' | 'design' | 'method' | null>(null);
   const [playback, setPlayback] = useState<{ report: MonthReport; next: GameState } | null>(null);
   const [reveal, setReveal] = useState<LaunchResult | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -192,6 +195,7 @@ function Game({
           <span className="stat-label">You own</span>
           <span className="stat-value">{Math.round(game.ownership * 100)}%</span>
         </div>
+        <NextTaxStat state={game} />
         <MonthProgress month={game.ops.month} />
         <button
           type="button"
@@ -224,11 +228,17 @@ function Game({
             onDesign={() => {
               setModal('design');
             }}
+            onMethod={() => {
+              setModal('method');
+            }}
           />
           <SpecSheet
             state={game}
             onOpen={() => {
               setModal('design');
+            }}
+            onMethod={() => {
+              setModal('method');
             }}
           />
           <MentorCard tip={mentorTip(game)} />
@@ -253,6 +263,7 @@ function Game({
                 outOfCashMonth={outMonth}
                 maxMonths={24}
               />
+              <TaxCalendar state={game} />
             </section>
             <KnowledgePanel
               state={game}
@@ -312,6 +323,18 @@ function Game({
           }}
           onChoose={(material) => {
             update((g) => chooseMaterial(g, material));
+            setModal(null);
+          }}
+        />
+      )}
+      {modal === 'method' && (
+        <MethodModal
+          state={game}
+          onClose={() => {
+            setModal(null);
+          }}
+          onChoose={(method) => {
+            update((g) => chooseMethod(g, method));
             setModal(null);
           }}
         />

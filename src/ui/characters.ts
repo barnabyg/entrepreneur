@@ -35,4 +35,11 @@ export const CHARACTERS: Record<CharacterId, Character> = {
     fg: '#FFFFFF',
   },
   rival: { name: 'A rival', role: 'Competition', initials: 'RV', bg: '#B91C1C', fg: '#FFFFFF' },
+  tax: {
+    name: 'Mr Okafor',
+    role: 'The tax office',
+    initials: 'TO',
+    bg: '#374151',
+    fg: '#FDE68A',
+  },
 };

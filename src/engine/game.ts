@@ -2,20 +2,15 @@
 
 import { initialDesign } from './design';
 import { applyChoice, checkOffers, drawEvent } from './events';
-import {
-  ORDER_LEAD_TIME,
-  ORDER_SIZES,
-  OVERHEAD_PRE_LAUNCH,
-  simulateMonth,
-  unitCostFor,
-  type Facts,
-} from './economics';
+import { OVERHEAD_PRE_LAUNCH, simulateMonth, unitCostFor, type Facts } from './economics';
 import { forecastSellingMonth } from './forecast';
 import { DAY_JOB_INCOME, initialFunding, stageMonths } from './funding';
 import { FACT_IDS, initialKnowledge, refine } from './knowledge';
+import { leadTime, manufacturingBlock, orderSizes } from './manufacturing';
 import { productById, type FactId } from './products';
 import { normal, normalCdf, stream } from './rng';
 import { resolveStatus } from './status';
+import { initialTax } from './tax';
 import { monthSteps, systemEvents, type MonthContext } from './systems';
 import {
   addFeed,
@@ -124,6 +119,7 @@ export function newGame(productId: string, seed: number): GameState {
     crowdfunding: { status: 'none', goalUnits: 0, pledgedUnits: 0, success: false },
     offersMade: [],
     funding: initialFunding(),
+    tax: initialTax(),
     stats: {
       firstOrder: null,
       unitsOrdered: 0,
@@ -214,7 +210,9 @@ export function estimatedUnitCost(state: GameState, qty: number): number {
 
 export function canOrder(state: GameState, qty: number): string | null {
   if (state.prototype.status !== 'done') return 'Needs a finished prototype';
-  if (!ORDER_SIZES.includes(qty as (typeof ORDER_SIZES)[number])) return 'Invalid size';
+  const blocked = manufacturingBlock(state);
+  if (blocked) return blocked;
+  if (!orderSizes(state).includes(qty)) return 'The maker does not take orders of that size';
   if (state.ops.cash < orderQuote(state, qty).deposit) return 'Not enough cash for the deposit';
   return null;
 }
@@ -228,7 +226,7 @@ export function placeOrder(state: GameState, qty: number): GameState {
   s.ops.orders.push({
     qty,
     unitCost,
-    arrivesMonth: s.ops.month + ORDER_LEAD_TIME,
+    arrivesMonth: s.ops.month + leadTime(s),
     balanceDue: qty * unitCost - deposit,
   });
   s.stats.unitsOrdered += qty;
@@ -239,7 +237,7 @@ export function placeOrder(state: GameState, qty: number): GameState {
   }
   addFeed(
     s,
-    `Ordered ${qty.toLocaleString('en-GB')} units. Arriving in month ${s.ops.month + ORDER_LEAD_TIME}.`,
+    `Ordered ${qty.toLocaleString('en-GB')} units. Arriving in month ${s.ops.month + leadTime(s)}.`,
   );
   return s;
 }

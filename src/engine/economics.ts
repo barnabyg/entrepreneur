@@ -86,6 +86,8 @@ export interface CoreResult {
   overhead: number;
   storage: number;
   loanPayments: number;
+  /** Interest part of this month's loan payments: a cost for profit tax. */
+  loanInterest: number;
   salary: number;
   operatingProfit: number;
   cashFlow: number;
@@ -188,11 +190,13 @@ export function simulateMonth(ops: Ops, facts: Facts, zWeb: number, zRetail: num
   const overhead = selling || ops.cumulativeSold > 0 ? OVERHEAD_SELLING : OVERHEAD_PRE_LAUNCH;
   const storage = ops.stock * ops.storagePerUnit;
   let loanPayments = 0;
+  let loanInterest = 0;
   for (const loan of ops.loans) {
     if (loan.monthsLeft <= 0) continue;
     loanPayments += loan.monthlyPayment;
     loan.monthsLeft -= 1;
     const interest = (loan.balance * loan.annualRate) / 12;
+    loanInterest += interest;
     loan.balance = Math.max(0, loan.balance - (loan.monthlyPayment - interest));
   }
   ops.loans = ops.loans.filter((loan) => loan.monthsLeft > 0);
@@ -238,6 +242,7 @@ export function simulateMonth(ops: Ops, facts: Facts, zWeb: number, zRetail: num
     overhead,
     storage,
     loanPayments,
+    loanInterest,
     salary: ops.salary,
     operatingProfit,
     cashFlow: ops.cash - startCash,

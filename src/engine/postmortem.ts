@@ -1,6 +1,7 @@
 /** End-of-run analysis: separates bad luck from bad decisions. */
 
 import { fundingLessons } from './funding';
+import { taxHeadline, taxLessons } from './tax';
 import { range90 } from './knowledge';
 import { founderScore, trailingProfit } from './score';
 import { FACT_LABELS, productById, type FactId } from './products';
@@ -168,6 +169,7 @@ export function analyse(s: GameState): PostMortem {
   }
 
   lessons.push(...fundingLessons(s));
+  lessons.push(...taxLessons(s));
 
   lessons.sort((a, b) => b.severity - a.severity);
 
@@ -177,6 +179,8 @@ export function analyse(s: GameState): PostMortem {
       trailingProfit(s) > 0
         ? `Three years on, the ${product.name} is a real business. Your share is worth ${eur(founderScore(s))}.`
         : `Three years on and still standing, but the ${product.name} is not yet making a profit.`;
+  } else if (taxHeadline(s)) {
+    headline = taxHeadline(s) ?? '';
   } else if (stockValue > 10_000) {
     headline = `You ran out of cash with ${eur(stockValue)} of stock in the warehouse.`;
   } else if (owed > 2_000) {

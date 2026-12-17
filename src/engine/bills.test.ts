@@ -3,6 +3,7 @@ import { chooseMaterial } from './design';
 import { scheduledBills, type ScheduledBill } from './bills';
 import { forecastCash, outOfCashMonth } from './forecast';
 import { quitDayJob } from './funding';
+import { chooseMethod, commissionTooling } from './manufacturing';
 import { buildPrototype, endMonth, newGame, orderQuote, placeOrder } from './game';
 import type { GameState } from './state';
 
@@ -12,10 +13,16 @@ function advance(s: GameState, months: number): GameState {
   return state;
 }
 
-/** A full-time founder at month 3 with a finished prototype and €60,000, ready to order. */
+/** A full-time founder at month 3 with a finished prototype, a mould and €60,000, ready to order. */
 function readyToOrder(seed: number): GameState {
-  const s = advance(buildPrototype(chooseMaterial(quitDayJob(newGame('sprig', seed)), 'glass')), 2);
+  const start = chooseMethod(
+    chooseMaterial(quitDayJob(newGame('sprig', seed)), 'glass'),
+    'injection',
+  );
+  const funded = { ...start, ops: { ...start.ops, cash: 60_000 } };
+  const s = advance(commissionTooling(buildPrototype(funded)), 2);
   expect(s.prototype.status).toBe('done');
+  expect(s.design.tooling.status).toBe('done');
   return { ...s, ops: { ...s.ops, cash: 60_000 } };
 }
 
