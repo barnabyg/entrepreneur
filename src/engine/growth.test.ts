@@ -164,6 +164,26 @@ describe('hiring a helper', () => {
     }
   });
 
+  it('says he is for good, and only comes to a shop with stock that sold in each of the last two months', () => {
+    let offers = 0;
+    for (const p of PRODUCTS) {
+      for (let seed = 1; seed <= 20; seed++) {
+        let s = newGame(p.id, seed);
+        while (s.status === 'playing') {
+          const { state, report } = endMonth(careful(s));
+          s = state;
+          const offer = report.events.find((e) => e.kind === 'helperOffer');
+          if (!offer) continue;
+          offers++;
+          expect(offer.body).toMatch(/cannot let him go/);
+          expect(s.ops.stock, `${p.id} ${String(seed)}`).toBeGreaterThan(0);
+          for (const h of s.history.slice(-2)) expect(h.unitsSold).toBeGreaterThan(0);
+        }
+      }
+    }
+    expect(offers).toBeGreaterThan(20);
+  });
+
   it('is offered at most once a run', () => {
     for (let seed = 1; seed <= 6; seed++) {
       let s = newGame('snug', seed);

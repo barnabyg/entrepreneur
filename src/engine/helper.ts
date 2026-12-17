@@ -70,20 +70,24 @@ export const HELPER_OFFER: EventDef = {
     const o = helperOutlook(s);
     return {
       title: `Hire ${HELPER_NAME}?`,
-      body: `${HELPER_NAME} has run shops' social media and customer service for years and wants to join you. He would cost ${gbp(HELPER_SALARY)} a month plus ${gbp(HELPER_EMPLOYER_COSTS)} of employer National Insurance and pension: ${gbp(o.monthlyCost)} a month, every month. He reckons ${pct(HELPER_BOOST)} more people would find you without ads. On your estimates about ${num(o.organic)} a month do now.`,
+      body: `${HELPER_NAME} has run shops' social media and customer service for years and wants to join you. He would cost ${gbp(HELPER_SALARY)} a month plus ${gbp(HELPER_EMPLOYER_COSTS)} of employer National Insurance and pension: ${gbp(o.monthlyCost)} a month, every month to the end of the run: once he joins, you cannot let him go. He reckons ${pct(HELPER_BOOST)} more people would find you without ads. On your estimates about ${num(o.organic)} a month do now.`,
       character: 'helper',
       tone: 'offer',
       tier: 'modal',
       choices: [
         {
           id: 'accept',
-          label: `Hire him (${gbp(o.monthlyCost)} a month)`,
+          label: `Hire him for good (${gbp(o.monthlyCost)} a month)`,
           detail:
             o.margin > 0
               ? `He pays his way above about ${num(o.breakEvenUnits)} extra sales a month at ${gbp(o.margin)} a unit.`
               : 'At your current margin no number of extra sales pays his wage.',
         },
-        { id: 'decline', label: 'Keep it a one-person company', detail: 'No new fixed cost.' },
+        {
+          id: 'decline',
+          label: 'Keep it a one-person company',
+          detail: 'No new fixed cost. He will not ask again.',
+        },
       ],
       data: {
         monthlyCost: o.monthlyCost,
@@ -114,7 +118,15 @@ export const HELPER_OFFER: EventDef = {
   },
 };
 
-/** Month step (after events): a steady shop gets one chance to hire. */
+/** Stock on the shelf, and sales this month and last: a shop with something to grow. */
+function sellingSteadily(s: GameState, ctx: MonthContext): boolean {
+  const thisMonth = ctx.core.unitsWeb + ctx.core.unitsRetail;
+  const lastMonth = s.history.at(-1)?.unitsSold ?? 0;
+  return s.ops.stock > 0 && thisMonth > 0 && lastMonth > 0;
+}
+
+/** Month step (after events): a steady shop gets one chance to hire. Never while stocked
+ * out or after a month without sales: the offer waits for a steady month. */
 export function stepHelper(s: GameState, ctx: MonthContext): void {
   const launch = s.stats.launchMonth;
   if (!isLaunched(s) || launch === null || s.offersMade.includes('helperOffer')) return;
@@ -122,6 +134,7 @@ export function stepHelper(s: GameState, ctx: MonthContext): void {
     return;
   }
   if (ctx.events.some((e) => e.choices.length > 0)) return;
+  if (!sellingSteadily(s, ctx)) return;
   if (ctx.month < SURE_MONTH && stream(s.seed, 'helper', 'offer', ctx.month)() >= CHANCE) return;
   s.offersMade.push('helperOffer');
   ctx.events.push(raiseEvent(s, HELPER_OFFER, stream(s.seed, 'helper', 'event', ctx.month)));
