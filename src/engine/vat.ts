@@ -8,7 +8,6 @@
 
 import { eur } from './format';
 import { YEAR_MONTHS } from './calendar';
-import { VAT_QUARTER_MONTHS } from './economics';
 import { raiseEvent, type EventDef } from './events';
 import { stream } from './rng';
 import { addFeed, type GameState } from './state';
@@ -34,10 +33,17 @@ export function initialVat(): VatState {
   return { sales: [], monthly: [], registeredMonth: null, choice: null };
 }
 
+/** VAT is billed per quarter of this many months, counted from the start of the run. */
+export const VAT_QUARTER_MONTHS = 3;
+/** Months after a quarter ends that its VAT is due. */
+export const VAT_DUE_DELAY = 1;
+
 const quarterOf = (month: number) => Math.ceil(month / VAT_QUARTER_MONTHS);
 const quarterEnd = (quarter: number) => quarter * VAT_QUARTER_MONTHS;
-/** VAT for a quarter is due the month after it ends. */
-export const vatDue = (quarter: number) => quarterEnd(quarter) + 1;
+/** Whether a quarter ends with this month: its VAT is then billed, due `VAT_DUE_DELAY` later. */
+export const endsQuarter = (month: number) => month % VAT_QUARTER_MONTHS === 0;
+/** The month a quarter's VAT is due. */
+export const vatDue = (quarter: number) => quarterEnd(quarter) + VAT_DUE_DELAY;
 
 /** "Q2 VAT"; quarters count from the start of the run. */
 function quarterLabel(quarter: number): string {
@@ -161,7 +167,7 @@ export function stepVat(s: GameState, ctx: MonthContext): void {
   const vat = s.tax.vat;
   vat.sales[m - 1] = ctx.core.revenueWeb - ctx.core.refunds + ctx.core.revenueRetail;
   vat.monthly[m - 1] = ctx.core.vat;
-  if (m % VAT_QUARTER_MONTHS === 0) closeQuarter(s, ctx, quarterOf(m));
+  if (endsQuarter(m)) closeQuarter(s, ctx, quarterOf(m));
 
   if (vat.registeredMonth === null && annualSales(s) >= VAT_THRESHOLD) {
     vat.registeredMonth = m + 1;

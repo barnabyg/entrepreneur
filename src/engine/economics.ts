@@ -13,8 +13,6 @@ export const RETAIL_SHARE = 0.5;
 export const RETAIL_PAYMENT_DELAY = 2;
 export const ORDER_LEAD_TIME = 2;
 export const ORDER_SIZES = [500, 1000, 2500, 5000, 10000] as const;
-/** VAT is billed per quarter of this many months. */
-export const VAT_QUARTER_MONTHS = 3;
 
 export interface Order {
   qty: number;

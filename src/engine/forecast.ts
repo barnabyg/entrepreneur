@@ -1,9 +1,10 @@
 /** Monte Carlo forecasts drawn from the player's beliefs, never from the hidden truth. */
 
 import type { ScheduledBill } from './bills';
-import { OVERHEAD_SELLING, simulateMonth, VAT_QUARTER_MONTHS, type Ops } from './economics';
+import { OVERHEAD_SELLING, simulateMonth, type Ops } from './economics';
 import { sampleFacts, type Knowledge } from './knowledge';
 import { normal, percentile, stream } from './rng';
+import { endsQuarter, VAT_DUE_DELAY } from './vat';
 
 export interface FanPoint {
   month: number;
@@ -38,13 +39,14 @@ export function forecastCash(
     const rng = stream(seed, 'forecast', ops.month, i);
     const facts = sampleFacts(knowledge, rng);
     const sim = structuredClone(ops);
-    let vatDue = 0;
+    const vatBills: { month: number; amount: number }[] = [];
     for (let m = 0; m < months; m++) {
+      const month = sim.month;
       simulateMonth(sim, facts, normal(rng), normal(rng));
-      sim.cash -= vatDue;
-      vatDue = 0;
-      if ((sim.month - 1) % VAT_QUARTER_MONTHS === 0) {
-        vatDue = sim.vatCollected;
+      // The same quarter rule as the tax office's: billed at quarter end, paid later.
+      for (const bill of vatBills) if (bill.month === month) sim.cash -= bill.amount;
+      if (endsQuarter(month)) {
+        vatBills.push({ month: month + VAT_DUE_DELAY, amount: sim.vatCollected });
         sim.vatCollected = 0;
       }
       paths[m]?.push(sim.cash - (extra[m] ?? 0));
