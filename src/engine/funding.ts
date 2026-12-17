@@ -3,6 +3,7 @@
  * reach a factory order, so every player picks a route early.
  */
 
+import { capitalise, eur, pct } from './format';
 import type { Application } from './applications';
 import { raiseEvent, type EventDef } from './events';
 import type { Lesson } from './postmortem';
@@ -50,8 +51,6 @@ export interface FundingState {
 export function initialFunding(): FundingState {
   return { dayJob: true, family: null, applications: [], rivalMonth: null };
 }
-
-const fmt = (n: number) => Math.round(n).toLocaleString('en-GB');
 
 /** How long a stage of `base` months takes at the founder's current pace. */
 export function stageMonths(s: GameState, base: number): number {
@@ -101,7 +100,7 @@ export function askFamily(state: GameState): GameState {
   s.ownership *= 1 - offer.share;
   addFeed(
     s,
-    `${capitalise(offer.who)} put in €${fmt(offer.amount)} for ${pct(offer.share)} of the company.`,
+    `${capitalise(offer.who)} put in ${eur(offer.amount)} for ${pct(offer.share)} of the company.`,
     'good',
   );
   return s;
@@ -123,7 +122,7 @@ export function fundingDone(s: GameState): boolean {
 export function fundingTip(s: GameState): string | null {
   if (s.ops.month > 2 || s.funding.family || s.stats.investorTaken) return null;
   const deposit = (500 * s.knowledge.unitCost.median) / 2;
-  return `€${fmt(s.ops.cash)} won't get you to a factory order. A prototype is €8,000, and even 500 units need about €${fmt(deposit)} up front, plus the rest on delivery. Decide now how you'll fund it.`;
+  return `${eur(s.ops.cash)} won't get you to a factory order. A prototype is €8,000, and even 500 units need about ${eur(deposit)} up front, plus the rest on delivery. Decide now how you'll fund it.`;
 }
 
 export const RIVAL_LAUNCH: EventDef = {
@@ -169,7 +168,7 @@ export function fundingLessons(s: GameState): Lesson[] {
   const family = s.funding.family;
   if (s.status === 'lost' && family) {
     lessons.push({
-      big: `€${fmt(family.amount)}`,
+      big: eur(family.amount),
       title: `of ${family.whose} savings, lost`,
       body: `${capitalise(family.who)} put it in for ${pct(family.share)} of the company in month ${family.month}. It went down with the business.`,
       lesson: 'Family money is cheap until it is gone. Only take what they can afford to lose.',
@@ -181,7 +180,7 @@ export function fundingLessons(s: GameState): Lesson[] {
   if (s.status === 'lost' && waiting) {
     const what = waiting.kind === 'grant' ? 'grant' : 'bank loan';
     lessons.push({
-      big: `€${fmt(waiting.amount)}`,
+      big: eur(waiting.amount),
       title: `waiting on a ${what} decision when the cash ran out`,
       body: `You applied in month ${waiting.appliedMonth}. The decision was due at the end of month ${waiting.decideMonth}, too late to help.`,
       lesson: 'Slow money needs a long runway. Apply while there are months of cash left.',
@@ -196,7 +195,7 @@ export function fundingLessons(s: GameState): Lesson[] {
     lessons.push({
       big: pct(given),
       title: 'of the company given away for funding',
-      body: `The company is worth about €${fmt(value)}, and €${fmt(value * given)} of that is now your funders'. ${grant ? 'Grants and loans cost no shares at all.' : 'You never tried the innovation grant, which costs no shares at all.'}`,
+      body: `The company is worth about ${eur(value)}, and ${eur(value * given)} of that is now your funders'. ${grant ? 'Grants and loans cost no shares at all.' : 'You never tried the innovation grant, which costs no shares at all.'}`,
       lesson: 'Equity is the dearest money there is. Use it for what grants and loans cannot fund.',
       severity: 4_000 + value * given * 0.1,
     });
@@ -216,12 +215,4 @@ export function fundingLessons(s: GameState): Lesson[] {
     });
   }
   return lessons;
-}
-
-function capitalise(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-function pct(share: number): string {
-  return `${(share * 100).toFixed(0)}%`;
 }

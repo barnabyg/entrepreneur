@@ -1,5 +1,6 @@
 /** The event deck (dice) and offers (earned by progress). */
 
+import { eur, num } from './format';
 import { productById } from './products';
 import { weightedPick, type Rng } from './rng';
 import {
@@ -29,7 +30,6 @@ export interface EventDef {
   apply?: (s: GameState, e: GameEvent, choiceId: string) => void;
 }
 
-const fmt = (n: number) => Math.round(n).toLocaleString('en-GB');
 const selling = (s: GameState) => isLaunched(s) && s.ops.stock > 0;
 const info = (): Choice[] => [];
 
@@ -228,7 +228,7 @@ const DECK: EventDef[] = [
       const lost = Math.round(s.ops.stock * 0.08);
       return {
         title: 'Warehouse roof leaked',
-        body: `${fmt(lost)} units were ruined. Insurance doesn't cover it.`,
+        body: `${num(lost)} units were ruined. Insurance doesn't cover it.`,
         character: 'factory',
         tone: 'bad',
         tier: 'toast',
@@ -258,7 +258,7 @@ const OFFERS: EventDef[] = [
       const share = amount / (preMoney + amount);
       return {
         title: 'An angel investor wants in',
-        body: `Marta Voss has backed three hardware startups. She'll invest €${fmt(amount)} for ${Math.round(share * 100)}% of the company, valuing it at €${fmt(preMoney + amount)}. She expects you to grow fast.`,
+        body: `Marta Voss has backed three hardware startups. She'll invest ${eur(amount)} for ${Math.round(share * 100)}% of the company, valuing it at ${eur(preMoney + amount)}. She expects you to grow fast.`,
         character: 'marta',
         tone: 'offer',
         tier: 'modal',
@@ -277,7 +277,7 @@ const OFFERS: EventDef[] = [
       s.ledger.funding += amount;
       s.ownership *= 1 - (e.data.share ?? 0);
       s.stats.investorTaken = true;
-      addFeed(s, `Marta invested €${fmt(amount)}.`, 'good');
+      addFeed(s, `Marta invested ${eur(amount)}.`, 'good');
     },
   },
   {

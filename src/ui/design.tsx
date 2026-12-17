@@ -10,7 +10,7 @@ import { confidence, range90, type Estimate } from '../engine/knowledge';
 import { chosenMethod, toolingName, toolingReady } from '../engine/manufacturing';
 import { productById, type DesignFact, type MaterialDef } from '../engine/products';
 import type { GameState } from '../engine/state';
-import { eur, formatFact } from './format';
+import { capitalise, eur, formatFact } from './format';
 import { Modal } from './modals';
 import { ProductArt } from './widgets';
 
@@ -328,8 +328,4 @@ export function SpecSheet({
       )}
     </section>
   );
-}
-
-function capitalise(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }

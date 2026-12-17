@@ -3,6 +3,7 @@
  * after applying, on the strength of the business case.
  */
 
+import { eur } from './format';
 import {
   decideDue,
   type Application,
@@ -18,8 +19,6 @@ import type { MonthContext } from './systems';
 export const GRANT_AMOUNT = 25_000;
 /** Months from applying to the decision, the month of applying included. */
 export const GRANT_MONTHS = 3;
-
-const fmt = (n: number) => Math.round(n).toLocaleString('en-GB');
 
 export function canApplyGrant(s: GameState): string | null {
   const grants = s.funding.applications.filter((a) => a.kind === 'grant');
@@ -55,7 +54,7 @@ export const GRANT_APPROVED: EventDef = {
   weight: () => 0,
   create: (s) => ({
     title: 'Your grant is approved',
-    body: `The panel liked your business case. €${fmt(GRANT_AMOUNT)} is on its way: no shares, nothing to pay back.`,
+    body: `The panel liked your business case. ${eur(GRANT_AMOUNT)} is on its way: no shares, nothing to pay back.`,
     character: 'grant',
     tone: 'good',
     tier: 'modal',

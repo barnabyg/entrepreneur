@@ -1,5 +1,6 @@
 /** End-of-run analysis: separates bad luck from bad decisions. */
 
+import { eur, num } from './format';
 import { designLessons } from './designTruth';
 import { fundingLessons } from './funding';
 import { taxHeadline, taxLessons } from './tax';
@@ -34,9 +35,6 @@ export interface PostMortem {
   lessons: Lesson[];
   truth: TruthRow[];
 }
-
-const eur = (n: number) => `€${Math.round(n).toLocaleString('en-GB')}`;
-const num = (n: number) => Math.round(n).toLocaleString('en-GB');
 
 export function luckLabel(p: number | null): string {
   if (p === null) return 'No sales yet';

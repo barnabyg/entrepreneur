@@ -6,6 +6,7 @@
  * module's calendar, warnings, payment and payment plan handle it from there.
  */
 
+import { eur } from './format';
 import { VAT_QUARTER_MONTHS } from './economics';
 import { raiseEvent, type EventDef } from './events';
 import { stream } from './rng';
@@ -32,7 +33,6 @@ export function initialVat(): VatState {
   return { sales: [], monthly: [], registeredMonth: null, choice: null };
 }
 
-const fmt = (n: number) => `€${Math.round(n).toLocaleString('en-GB')}`;
 const quarterOf = (month: number) => Math.ceil(month / VAT_QUARTER_MONTHS);
 const quarterEnd = (quarter: number) => quarter * VAT_QUARTER_MONTHS;
 /** VAT for a quarter is due the month after it ends. */
@@ -61,19 +61,19 @@ export const VAT_REGISTERED: EventDef = {
     const raised = Math.round(price * (1 + VAT_RATE));
     return {
       title: 'You must register for VAT',
-      body: `Your sales over the last year reached ${fmt(annualSales(s))}, past the ${fmt(VAT_THRESHOLD)} threshold. From this month ${Math.round(VAT_RATE * 100)}% VAT is included in every price: of each ${fmt(price)} sale, ${fmt(vatInPrice(price))} is ours. Raise your price to ${fmt(raised)} and keep what you earn per sale but sell fewer, or keep the price and absorb a sixth of your revenue. We collect it every quarter.`,
+      body: `Your sales over the last year reached ${eur(annualSales(s))}, past the ${eur(VAT_THRESHOLD)} threshold. From this month ${Math.round(VAT_RATE * 100)}% VAT is included in every price: of each ${eur(price)} sale, ${eur(vatInPrice(price))} is ours. Raise your price to ${eur(raised)} and keep what you earn per sale but sell fewer, or keep the price and absorb a sixth of your revenue. We collect it every quarter.`,
       character: 'tax',
       tone: 'neutral',
       tier: 'modal',
       choices: [
         {
           id: 'raise',
-          label: `Raise the price to ${fmt(raised)}`,
+          label: `Raise the price to ${eur(raised)}`,
           detail: 'Same money per sale, fewer customers.',
         },
         {
           id: 'absorb',
-          label: `Keep ${fmt(price)} and absorb it`,
+          label: `Keep ${eur(price)} and absorb it`,
           detail: 'Same customers, a sixth less money per sale.',
         },
       ],
@@ -85,10 +85,10 @@ export const VAT_REGISTERED: EventDef = {
     if (choice === 'raise') {
       s.ops.price = Math.round(s.ops.price * (1 + VAT_RATE));
       s.tax.vat.choice = 'raise';
-      addFeed(s, `Price raised to ${fmt(s.ops.price)} to cover VAT.`);
+      addFeed(s, `Price raised to ${eur(s.ops.price)} to cover VAT.`);
     } else {
       s.tax.vat.choice = 'absorb';
-      addFeed(s, `Price kept at ${fmt(s.ops.price)}: a sixth of each sale now goes on VAT.`);
+      addFeed(s, `Price kept at ${eur(s.ops.price)}: a sixth of each sale now goes on VAT.`);
     }
   },
 };

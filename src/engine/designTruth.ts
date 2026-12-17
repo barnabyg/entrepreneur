@@ -4,6 +4,7 @@
  * truth reveal and its design lessons.
  */
 
+import { eur, pct } from './format';
 import { chosenMaterial, materialTruth } from './design';
 import { chosenMethod, methodTruth } from './manufacturing';
 import type { Lesson } from './postmortem';
@@ -33,7 +34,6 @@ export interface DesignTruth {
 
 const ONE = { unitCost: 1, defect: 1, wtp: 1, shipping: 1 };
 const clampDefect = (d: number) => Math.min(0.35, Math.max(0.005, d));
-const fmt = (n: number) => `€${Math.round(n).toLocaleString('en-GB')}`;
 
 export function designTruth(s: GameState): DesignTruth {
   const product = productById(s.productId);
@@ -92,7 +92,7 @@ export function designLessons(s: GameState): Lesson[] {
   const first = s.design.firstTooling;
   if (first?.demandUntested && (s.status === 'lost' || s.design.toolingBought > 1)) {
     lessons.push({
-      big: fmt(first.cost),
+      big: eur(first.cost),
       title: 'on tooling before anyone had bought one',
       body: `You paid for tooling in month ${first.month}, before a single sale, while what customers would pay, how many there were or what they cost to reach was still a guess.`,
       lesson:
@@ -109,22 +109,18 @@ export function designLessons(s: GameState): Lesson[] {
     if (gap > Math.max(1.5, 0.1 * Math.abs(top.margin))) {
       const why =
         chosen.defect > top.defect * 1.5 && chosen.defect > 0.06
-          ? `far fewer units would have broken (${pctText(top.defect)} against ${pctText(chosen.defect)})`
+          ? `far fewer units would have broken (${pct(top.defect)} against ${pct(chosen.defect)})`
           : top.unitCost < chosen.unitCost
-            ? `each unit would have cost ${fmt(chosen.unitCost - top.unitCost)} less to make`
-            : `people would have paid about ${fmt(top.wtp - chosen.wtp)} more for it`;
+            ? `each unit would have cost ${eur(chosen.unitCost - top.unitCost)} less to make`
+            : `people would have paid about ${eur(top.wtp - chosen.wtp)} more for it`;
       lessons.push({
-        big: `${fmt(gap)} a unit`,
+        big: `${eur(gap)} a unit`,
         title: `lost by choosing ${chosen.name.toLowerCase()}`,
-        body: `In ${top.name.toLowerCase()}, ${why}. Each sale would have earned about ${fmt(top.margin)} instead of ${fmt(chosen.margin)}.`,
+        body: `In ${top.name.toLowerCase()}, ${why}. Each sale would have earned about ${eur(top.margin)} instead of ${eur(chosen.margin)}.`,
         lesson: 'Judge a material on margin per unit, breakages included, not on looks alone.',
         severity: gap * Math.max(1_000, s.stats.unitsSold),
       });
     }
   }
   return lessons;
-}
-
-function pctText(share: number): string {
-  return `${Math.round(share * 100)}%`;
 }

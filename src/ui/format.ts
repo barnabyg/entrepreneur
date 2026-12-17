@@ -1,7 +1,8 @@
 import type { FactId } from '../engine/products';
 
-export const eur = (n: number): string =>
-  `${n < 0 ? '−' : ''}€${Math.round(Math.abs(n)).toLocaleString('en-GB')}`;
+import { num } from '../engine/format';
+
+export { capitalise, eur, num, pct } from '../engine/format';
 
 export const eurK = (n: number): string => {
   const abs = Math.abs(n);
@@ -11,10 +12,6 @@ export const eurK = (n: number): string => {
   if (abs >= 1_000) return `${sign}€${(abs / 1000).toFixed(1)}k`;
   return `${sign}€${Math.round(abs)}`;
 };
-
-export const num = (n: number): string => Math.round(n).toLocaleString('en-GB');
-
-export const pct = (n: number): string => `${Math.round(n * 100)}%`;
 
 export function ordinal(n: number): string {
   const r = Math.round(n);

@@ -5,6 +5,7 @@
  * and reuse the calendar, warnings, payment and payment plan below.
  */
 
+import { eur } from './format';
 import { raiseEvent, type EventDef, type EventDraft } from './events';
 import type { Lesson } from './postmortem';
 import { stream } from './rng';
@@ -219,8 +220,6 @@ export function taxSettled(s: GameState, year: number): boolean {
   return bill.status === 'paid';
 }
 
-const fmt = (n: number) => `€${Math.round(n).toLocaleString('en-GB')}`;
-
 type BillEventKind = 'taxWarning' | 'taxDue' | 'taxPlan' | 'taxPaid';
 
 /** The event definition for one bill: warnings, the big pop-up, the plan offer, the receipt. */
@@ -242,7 +241,7 @@ function billEventText(
     case 'taxWarning':
       return {
         ...base,
-        title: `${bill.label}: ${fmt(bill.amount)} due in month ${bill.dueMonth}`,
+        title: `${bill.label}: ${eur(bill.amount)} due in month ${bill.dueMonth}`,
         body: 'Three months to go. Make sure the cash is there when it lands.',
         tone: 'neutral',
         tier: 'toast',
@@ -252,24 +251,24 @@ function billEventText(
       if (bill.kind === 'vat') {
         return {
           ...base,
-          title: `${bill.label}: ${fmt(bill.amount)} due next month`,
+          title: `${bill.label}: ${eur(bill.amount)} due next month`,
           body:
             `The VAT your customers paid in months ${bill.vat?.firstMonth ?? ''}–${bill.vat?.lastMonth ?? ''} is due in month ${bill.dueMonth}. It was never your money.` +
-            (short ? ` You have ${fmt(s.ops.cash)}. That is not enough.` : ''),
+            (short ? ` You have ${eur(s.ops.cash)}. That is not enough.` : ''),
           tone: short ? 'bad' : 'neutral',
           tier: 'modal',
         };
       }
       return {
         ...base,
-        title: `Your tax bill: ${fmt(bill.amount)}`,
+        title: `Your tax bill: ${eur(bill.amount)}`,
         body:
           `Year ${bill.period} profit tax is due next month, in month ${bill.dueMonth}.` +
           (bill.breakdown.onAccountDue > 0
             ? ' As your first bill, it includes half of next year’s tax, paid in advance.'
             : '') +
           (short
-            ? ` You have ${fmt(s.ops.cash)}. That is not enough.`
+            ? ` You have ${eur(s.ops.cash)}. That is not enough.`
             : ' We do not do surprises. Only deadlines.'),
         tone: short ? 'bad' : 'neutral',
         tier: 'modal',
@@ -280,7 +279,7 @@ function billEventText(
       return {
         ...base,
         title: 'A payment plan, once',
-        body: `You could not pay the ${fmt(bill.amount)} bill. We will take it in ${PLAN_MONTHS} monthly instalments of ${fmt(instalment)}, interest included. This offer is not repeated. Miss an instalment and the company is wound up.`,
+        body: `You could not pay the ${eur(bill.amount)} bill. We will take it in ${PLAN_MONTHS} monthly instalments of ${eur(instalment)}, interest included. This offer is not repeated. Miss an instalment and the company is wound up.`,
         tone: 'offer',
         tier: 'modal',
       };
@@ -290,8 +289,8 @@ function billEventText(
         ...base,
         title:
           bill.amount < 0
-            ? `Tax refund: ${fmt(-bill.amount)}`
-            : `${bill.kind === 'vat' ? 'VAT' : 'Tax'} paid: ${fmt(bill.amount)}`,
+            ? `Tax refund: ${eur(-bill.amount)}`
+            : `${bill.kind === 'vat' ? 'VAT' : 'Tax'} paid: ${eur(bill.amount)}`,
         body:
           bill.kind === 'vat'
             ? `${bill.label} is settled with the tax office.`
@@ -365,12 +364,12 @@ function closeYear(s: GameState, year: number): void {
   if (a.tax > 0) {
     addFeed(
       s,
-      `Year ${year} closed with ${fmt(profit)} taxable profit. ${fmt(a.amount)} of tax is due in ${due}.`,
+      `Year ${year} closed with ${eur(profit)} taxable profit. ${eur(a.amount)} of tax is due in ${due}.`,
     );
   } else if (profit < 0) {
     addFeed(
       s,
-      `Year ${year} closed with a ${fmt(-profit)} loss. No tax, and the loss will cut future tax.`,
+      `Year ${year} closed with a ${eur(-profit)} loss. No tax, and the loss will cut future tax.`,
     );
   } else {
     addFeed(s, `Year ${year} closed. Earlier losses cover its profit: no tax.`, 'good');
@@ -392,7 +391,7 @@ export function stepTax(s: GameState, ctx: MonthContext): void {
     if (s.ops.cash >= plan.instalment) {
       pay(s, plan.instalment);
       plan.months.shift();
-      addFeed(s, `Tax plan instalment paid: ${fmt(plan.instalment)}.`);
+      addFeed(s, `Tax plan instalment paid: ${eur(plan.instalment)}.`);
       if (plan.months.length === 0 && bill) {
         bill.status = 'paid';
         s.tax.plan = null;
@@ -428,7 +427,7 @@ export function stepTax(s: GameState, ctx: MonthContext): void {
     } else {
       bill.status = 'missed';
       s.tax.failed = bill;
-      addFeed(s, `You could not pay ${fmt(bill.amount)} of tax. The company is wound up.`, 'bad');
+      addFeed(s, `You could not pay ${eur(bill.amount)} of tax. The company is wound up.`, 'bad');
     }
   }
 
@@ -454,17 +453,17 @@ export function taxLessons(s: GameState): Lesson[] {
   const failed = s.tax.failed;
   if (failed?.kind === 'vat') {
     lessons.push({
-      big: fmt(failed.amount),
+      big: eur(failed.amount),
       title: 'VAT bill you could not pay',
-      body: `Your customers paid ${fmt(failed.amount)} of VAT in months ${failed.vat?.firstMonth ?? ''}–${failed.vat?.lastMonth ?? ''}. It sat in your bank account, and you spent it.`,
+      body: `Your customers paid ${eur(failed.amount)} of VAT in months ${failed.vat?.firstMonth ?? ''}–${failed.vat?.lastMonth ?? ''}. It sat in your bank account, and you spent it.`,
       lesson: 'VAT is never your money. A sixth of every sale belongs to the tax office.',
       severity: 50_000 + failed.amount,
     });
   } else if (failed) {
     lessons.push({
-      big: fmt(failed.amount),
+      big: eur(failed.amount),
       title: 'tax bill you could not pay',
-      body: `Year ${failed.period} made ${fmt(failed.breakdown.profit)} of taxable profit, but stock only counts as a cost when it sells, so the profit was not in the bank. ${failed.breakdown.onAccountDue > 0 ? `The first bill also took ${fmt(failed.breakdown.onAccountDue)} in advance for next year.` : ''}`.trim(),
+      body: `Year ${failed.period} made ${eur(failed.breakdown.profit)} of taxable profit, but stock only counts as a cost when it sells, so the profit was not in the bank. ${failed.breakdown.onAccountDue > 0 ? `The first bill also took ${eur(failed.breakdown.onAccountDue)} in advance for next year.` : ''}`.trim(),
       lesson: 'Profit is not cash. Put a quarter of every profitable month aside for tax.',
       severity: 50_000 + failed.amount,
     });
@@ -472,9 +471,9 @@ export function taxLessons(s: GameState): Lesson[] {
   const used = s.tax.bills.reduce((sum, b) => sum + b.breakdown.lossesUsed, 0);
   if (used > 0) {
     lessons.push({
-      big: fmt(used * PROFIT_TAX_RATE),
+      big: eur(used * PROFIT_TAX_RATE),
       title: 'of tax saved by early losses',
-      body: `Your first months' losses of ${fmt(used)} were carried forward and set against later profit.`,
+      body: `Your first months' losses of ${eur(used)} were carried forward and set against later profit.`,
       lesson: 'Early losses are not wasted: they reduce later tax.',
       severity: used * PROFIT_TAX_RATE * 0.5,
     });
@@ -486,7 +485,7 @@ export function taxLessons(s: GameState): Lesson[] {
 export function taxHeadline(s: GameState): string | null {
   const failed = s.tax.failed;
   return failed
-    ? `The tax office wound you up over a ${fmt(failed.amount)} ${failed.kind === 'vat' ? failed.label : `year ${failed.period} tax`} bill.`
+    ? `The tax office wound you up over a ${eur(failed.amount)} ${failed.kind === 'vat' ? failed.label : `year ${failed.period} tax`} bill.`
     : null;
 }
 
@@ -496,15 +495,15 @@ export function taxTip(s: GameState): string | null {
   if (!next) return null;
   const monthsLeft = next.month - s.ops.month;
   if (!next.estimated && monthsLeft <= 6 && s.ops.cash < next.amount) {
-    return `${fmt(next.amount)} of tax is due in month ${next.month} and you have ${fmt(s.ops.cash)}. Cut stock orders and ads now, or you will need the tax office's payment plan.`;
+    return `${eur(next.amount)} of tax is due in month ${next.month} and you have ${eur(s.ops.cash)}. Cut stock orders and ads now, or you will need the tax office's payment plan.`;
   }
   if (next.kind === 'vat') {
     return s.ops.cash < next.amount * 1.5 && next.amount > 2_000
-      ? `About ${fmt(next.amount)} of VAT is due in month ${next.month}. It is already in your bank account: do not spend it.`
+      ? `About ${eur(next.amount)} of VAT is due in month ${next.month}. It is already in your bank account: do not spend it.`
       : null;
   }
   if (next.estimated && next.amount > 5_000 && s.ops.cash < next.amount * 1.5) {
-    return `You are making a profit, so a tax bill of about ${fmt(next.amount)} is coming in month ${next.month}. Keep a quarter of every profitable month aside.`;
+    return `You are making a profit, so a tax bill of about ${eur(next.amount)} is coming in month ${next.month}. Keep a quarter of every profitable month aside.`;
   }
   return null;
 }
