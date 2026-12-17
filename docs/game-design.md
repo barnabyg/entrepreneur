@@ -85,7 +85,7 @@ Tax is a deliberate cash trap: many real start-ups die when their first big tax 
 - **Profit tax, 25%** of the year's taxable profit. The financial year ends at month 12. The bill is due nine months later, so year 1's tax is due in month 21.
   - **Profit isn't cash.** Stock only counts as a cost when it's sold, so a player who reinvests everything in stock owes tax on profit they no longer have as cash.
   - **Payments on account.** Once a company owes profit tax, it also pays half of next year's expected tax in advance, alongside the first bill. A first bill is therefore about one and a half years' tax at once.
-  - **Losses carry forward** and reduce later profit tax. Early losses aren't wasted, and the post-mortem points this out.
+  - **Losses carry forward** and reduce later profit tax, but by at most half of a year's profit, so a profitable year always pays some tax. Early losses aren't wasted, and the post-mortem points this out.
 - A **tax calendar** strip under the cash chart shows the next bills as markers, with estimated amounts that firm up as the year goes on. A notification arrives three months before a bill and a full pop-up one month before.
 - The game never collects tax silently. If a bill can't be paid, the tax office offers a short payment plan with interest once. Missing that plan ends the run.
 

@@ -45,6 +45,8 @@ export {
 export const PROFIT_TAX_RATE = 0.25;
 /** Months after the year end that the bill is due: year 1's bill is due in month 21. */
 export const PROFIT_TAX_DELAY = 9;
+/** Earlier losses can cut at most this share of a year's profit: a profitable year pays. */
+export const LOSS_RELIEF_SHARE = 0.5;
 /** Share of next year's expected tax paid in advance alongside the first bill. */
 export const PAYMENT_ON_ACCOUNT = 0.5;
 
@@ -95,7 +97,7 @@ export function assessYear(
   profit: number,
   tax: Pick<TaxState, 'losses' | 'onAccount' | 'owedBefore'>,
 ): Assessment {
-  const lossesUsed = profit > 0 ? Math.min(tax.losses, profit) : 0;
+  const lossesUsed = profit > 0 ? Math.min(tax.losses, profit * LOSS_RELIEF_SHARE) : 0;
   const owed = Math.max(0, profit - lossesUsed) * PROFIT_TAX_RATE;
   const onAccountDue = owed > 0 && !tax.owedBefore ? owed * PAYMENT_ON_ACCOUNT : 0;
   const credit = tax.onAccount;

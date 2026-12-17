@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { careful, reckless, type Strategy } from './bots';
-import { endMonth, newGame } from './game';
+import { endMonth, MAX_MONTHS, newGame } from './game';
 import type { GameState } from './state';
 
 function run(strategy: Strategy, productId: string, seed: number, months = 99): GameState[] {
@@ -33,7 +33,9 @@ describe('careful bot', () => {
     const end = run(careful, 'sprig', 3).at(-1);
     expect(end?.status).toBe('won');
     expect(
-      end?.tax.bills.filter((b) => b.kind === 'profit').every((b) => b.status === 'paid'),
+      end?.tax.bills
+        .filter((b) => b.kind === 'profit' && b.dueMonth <= MAX_MONTHS)
+        .every((b) => b.status === 'paid'),
     ).toBe(true);
   });
 

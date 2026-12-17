@@ -202,14 +202,24 @@ export const reckless: Strategy = (input) => {
     s = chooseMaterial(quitDayJob(askFamily(s)), productById(s.productId).materials[0]?.id ?? '');
     s = buildPrototype(chooseMethod(s, 'injection'));
   }
-  // Cheap units, so cut the mould straight away.
-  s = commissionTooling(s);
+  // Cheap units, so cut the mould the moment it can, on gut feeling.
+  if (s.design.tooling.status === 'none') s = commissionTooling(chooseMethod(s, 'injection'));
+  if (s.design.tooling.status === 'done') s = chooseMethod(s, 'injection');
   s = setAdBudget(s, 3000);
   // Borrow whenever the bank might say yes; the guarantee is tomorrow's problem.
   s = applyBankLoan(s);
-  // Go big: the largest order the deposit allows.
-  for (const qty of [...orderSizes(s)].reverse()) {
-    if (s.prototype.status === 'done' && s.stats.unitsOrdered === 0) s = placeOrder(s, qty);
+  // Can't wait for the mould, or can't afford one: rush the biggest workshop batch instead.
+  if (s.prototype.status === 'done' && s.design.tooling.status === 'none') {
+    s = chooseMethod(s, 'smallBatch');
+  }
+  // Go big: the first batch is the largest the deposit allows. After that, more stock means
+  // more sales: order the maker's biggest batch whenever the cash covers the deposit, and
+  // never mind the stock already on the shelf or the tax bills to come.
+  if (s.ops.orders.length === 0 && s.prototype.status === 'done') {
+    const sizes = [...orderSizes(s)].reverse();
+    for (const qty of s.stats.unitsOrdered === 0 ? sizes : sizes.slice(0, 1)) {
+      if (s.ops.orders.length === 0) s = placeOrder(s, qty);
+    }
   }
   return s;
 };

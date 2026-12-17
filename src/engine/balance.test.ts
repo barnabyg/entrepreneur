@@ -7,7 +7,7 @@ import { PRODUCTS } from './products';
  * - careful play wins between 35% and 95% of runs: good process is rewarded, never guaranteed;
  * - careful wins at least 20 points more often than reckless play;
  * - reckless play rarely wins (under 10%).
- * Measured at the time of writing: careful 0.66–0.85, reckless 0.00–0.01.
+ * Measured at the time of writing: careful 0.62–0.78, reckless 0.06–0.07.
  * Log the numbers with `BALANCE_LOG=1 npx vitest run balance --silent=false`.
  */
 const SEEDS = 120;

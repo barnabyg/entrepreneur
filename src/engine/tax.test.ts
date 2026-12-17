@@ -5,7 +5,14 @@ import { blockingEvents, buyResearch, endMonth, newGame } from './game';
 import { analyse } from './postmortem';
 import { resolveStatus } from './status';
 import type { GameEvent, GameState } from './state';
-import { PLAN_INTEREST, PLAN_MONTHS, taxCalendar, taxSettled, type ProfitBill } from './tax';
+import {
+  assessYear,
+  PLAN_INTEREST,
+  PLAN_MONTHS,
+  taxCalendar,
+  taxSettled,
+  type ProfitBill,
+} from './tax';
 
 function advance(s: GameState, months: number): { state: GameState; events: GameEvent[] } {
   let state = s;
@@ -70,6 +77,13 @@ describe('profit tax', () => {
     expect(year2?.amount).toBeCloseTo(yearProfit(later, 2) * 0.25 - profit * 0.125, 6);
   });
 
+  it('lets earlier losses cut at most half of a profitable year', () => {
+    const a = assessYear(10_000, { losses: 50_000, onAccount: 0, owedBefore: true });
+    expect(a.lossesUsed).toBe(5_000);
+    expect(a.tax).toBe(1_250);
+    expect(a.amount).toBe(1_250);
+  });
+
   it('carries losses forward to reduce later bills', () => {
     // A pre-launch year on the day job: a loss, no bill.
     const { state: year1 } = advance(newGame('sprig', 8), 12);
@@ -88,8 +102,11 @@ describe('profit tax', () => {
     const { state } = advance(s, 12);
     const bill = profitBill(state, 2);
     const profit = yearProfit(state, 2);
-    expect(bill?.breakdown.lossesUsed).toBeCloseTo(loss, 6);
-    expect(bill?.breakdown.tax).toBeCloseTo((profit - loss) * 0.25, 6);
+    // Earlier losses cut at most half of a year's profit, so a profitable year always pays.
+    const used = Math.min(loss, profit / 2);
+    expect(bill?.breakdown.lossesUsed).toBeCloseTo(used, 6);
+    expect(bill?.breakdown.tax).toBeCloseTo((profit - used) * 0.25, 6);
+    expect(state.tax.losses).toBeCloseTo(loss - used, 6);
     expect(analyse({ ...state, status: 'won' }).lessons.map((l) => l.title)).toContain(
       'of tax saved by early losses',
     );
