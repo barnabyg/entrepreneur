@@ -5,7 +5,6 @@ import { chooseMaterial } from '../engine/design';
 import { forecastCash, outOfCashMonth } from '../engine/forecast';
 import {
   blockingEvents,
-  buildPrototype,
   buyResearch,
   endMonth,
   newGame,
@@ -40,6 +39,7 @@ import { MonthProgress } from './score';
 import { EndScreen, StartScreen } from './screens';
 import { NextTaxStat, TaxCalendar } from './tax';
 import { AnimatedNumber } from './widgets';
+import type { Update } from './update';
 
 function readSetup(): { seed: number; productId: string } {
   const params = new URLSearchParams(window.location.search);
@@ -97,7 +97,7 @@ function Game({
   onNew,
 }: {
   game: GameState;
-  update: (fn: (g: GameState) => GameState) => void;
+  update: Update;
   replace: (g: GameState) => void;
   onReplay: () => void;
   onNew: () => void;
@@ -216,9 +216,6 @@ function Game({
           <Pipeline
             state={game}
             update={update}
-            onPrototype={() => {
-              update((g) => buildPrototype(g));
-            }}
             onOrder={() => {
               setModal('order');
             }}

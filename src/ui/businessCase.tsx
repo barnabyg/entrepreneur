@@ -14,8 +14,7 @@ import type { GameEvent, GameState } from '../engine/state';
 import { eur, formatFact, num, pct } from './format';
 import { Modal } from './modals';
 import { Avatar } from './widgets';
-
-type Update = (fn: (g: GameState) => GameState) => void;
+import type { Update } from './update';
 
 // ---------- Funding route card ----------
 

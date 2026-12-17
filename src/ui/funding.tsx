@@ -10,15 +10,10 @@ import type { GameState } from '../engine/state';
 import { BankRoute } from './bank';
 import { GrantRoute } from './businessCase';
 import { eur } from './format';
+import type { Update } from './update';
 
 /** The Funding stage on the roadmap: the early routes side by side, with their catch. */
-export function FundingStage({
-  state,
-  update,
-}: {
-  state: GameState;
-  update: (fn: (g: GameState) => GameState) => void;
-}) {
+export function FundingStage({ state, update }: { state: GameState; update: Update }) {
   const { dayJob, family } = state.funding;
   const offer = familyOffer(state);
   const familyBlock = canAskFamily(state);

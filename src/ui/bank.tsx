@@ -13,8 +13,7 @@ import { BANK_APPETITE } from '../engine/businessCase';
 import type { GameEvent, GameState } from '../engine/state';
 import { BusinessCaseModal, GrantReveal, type Funder } from './businessCase';
 import { eur } from './format';
-
-type Update = (fn: (g: GameState) => GameState) => void;
+import type { Update } from './update';
 
 const BANK_FUNDER: Funder = {
   audience: BANK_NAME.toUpperCase(),

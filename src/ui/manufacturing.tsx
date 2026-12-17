@@ -22,6 +22,7 @@ import type { GameEvent, GameState } from '../engine/state';
 import { niceTicks } from './chartMath';
 import { eur, eurK, num } from './format';
 import { Modal } from './modals';
+import type { Update } from './update';
 
 const METHOD_COLOUR: Record<MethodId, string> = {
   smallBatch: '#C2410C',
@@ -332,7 +333,7 @@ export function ManufacturingStage({
   onOpen,
 }: {
   state: GameState;
-  update: (fn: (g: GameState) => GameState) => void;
+  update: Update;
   onOpen: () => void;
 }) {
   const method = chosenMethod(state);

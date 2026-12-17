@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { expectedDemand } from '../engine/economics';
 import { vatInPrice } from '../engine/vat';
 import {
+  buildPrototype,
   canBuildPrototype,
   canCrowdfund,
   canResearch,
@@ -21,12 +22,13 @@ import { PendingApplications } from './businessCase';
 import { FundingStage } from './funding';
 import { VAT_COLOUR } from './vat';
 import { Avatar, ProductArt } from './widgets';
+import type { Update } from './update';
 
 // ---------- Pipeline ----------
 
+/** The roadmap. Game actions go through `update`; the `on…` callbacks only open dialogs. */
 export function Pipeline({
   state,
-  onPrototype,
   onOrder,
   onCrowdfund,
   update,
@@ -34,10 +36,9 @@ export function Pipeline({
   onMethod,
 }: {
   state: GameState;
-  update: (fn: (g: GameState) => GameState) => void;
+  update: Update;
   onDesign: () => void;
   onMethod: () => void;
-  onPrototype: () => void;
   onOrder: () => void;
   onCrowdfund: () => void;
 }) {
@@ -74,7 +75,9 @@ export function Pipeline({
             className="btn btn-dark btn-small"
             disabled={protoBlock !== null}
             title={protoBlock ?? undefined}
-            onClick={onPrototype}
+            onClick={() => {
+              update(buildPrototype);
+            }}
           >
             Build prototype · {eur(PROTOTYPE_COST)} · {stageMonths(state, PROTOTYPE_MONTHS)} months
           </button>
