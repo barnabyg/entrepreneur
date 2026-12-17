@@ -1,6 +1,4 @@
-import { animate } from 'motion';
 import { motion } from 'motion/react';
-import { useEffect, useRef } from 'react';
 import { MAX_MONTHS } from '../engine/game';
 import {
   companyValue,
@@ -10,7 +8,8 @@ import {
   trailingProfit,
 } from '../engine/score';
 import type { GameState } from '../engine/state';
-import { eur, prefersReducedMotion } from './format';
+import { eur } from './format';
+import { AnimatedNumber } from './widgets';
 
 /** Top-bar progress towards the end of month 36, with year marks. */
 export function MonthProgress({ month }: { month: number }) {
@@ -41,28 +40,6 @@ export function MonthProgress({ month }: { month: number }) {
   );
 }
 
-/** A number that counts up from zero after a delay; shows the final value at once under reduced motion. */
-function CountUp({ value, delay }: { value: number; delay: number }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    const node = ref.current;
-    if (!node || prefersReducedMotion()) return;
-    node.textContent = eur(0);
-    const controls = animate(0, value, {
-      delay,
-      duration: 1.6,
-      ease: 'easeOut',
-      onUpdate: (v) => {
-        node.textContent = eur(v);
-      },
-    });
-    return () => {
-      controls.stop();
-    };
-  }, [value, delay]);
-  return <span ref={ref}>{eur(value)}</span>;
-}
-
 /** The win reveal: what the company is worth, how much of it is yours, and who owns the rest. */
 export function ScoreReveal({ state }: { state: GameState }) {
   const value = companyValue(state);
@@ -80,7 +57,7 @@ export function ScoreReveal({ state }: { state: GameState }) {
         <div>
           <span className="score-label">The company is worth</span>
           <span className="score-value">
-            <CountUp value={value} delay={0.3} />
+            <AnimatedNumber value={value} format={eur} from={0} delay={0.3} duration={1.6} />
           </span>
           <span className="score-note">{basis}</span>
         </div>
@@ -91,7 +68,7 @@ export function ScoreReveal({ state }: { state: GameState }) {
         >
           <span className="score-label">Your share · your score</span>
           <span className="score-value score-mine">
-            <CountUp value={score} delay={2.1} />
+            <AnimatedNumber value={score} format={eur} from={0} delay={2.1} duration={1.6} />
           </span>
           <span className="score-note">
             {ownPct === 100
