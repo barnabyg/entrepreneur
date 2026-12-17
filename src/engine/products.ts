@@ -47,7 +47,8 @@ export type MethodId = 'smallBatch' | 'injection' | 'overseas';
 export type MethodFact = 'unitCost' | 'defect';
 
 /** How the product is made. Unit cost and defect effects are hidden lognormal multipliers;
- * tooling, lead time, order sizes and customs risk are known up front. */
+ * lead time and customs risk are hidden too (see `methodLogistics`). Tooling and order sizes
+ * are quoted, known facts. */
 export interface MethodDef {
   id: MethodId;
   name: string;
@@ -57,11 +58,14 @@ export interface MethodDef {
   toolingCost: number;
   /** Months to make the tooling. The toolmaker's time, not yours. */
   toolingMonths: number;
-  /** Months from order to delivery. */
+  /** Months from order to delivery the maker quotes at best. */
   leadTime: number;
+  /** Chance that this maker really takes a month longer than `leadTime`. */
+  leadTimeSlip: number;
   /** Order sizes the maker accepts, smallest first. */
   sizes: readonly number[];
-  /** Extra monthly chance that a shipment in transit is held at customs for a month. */
+  /** Typical extra monthly chance that a shipment in transit is held at customs for a month.
+   * The truth for a run is drawn around it (`CUSTOMS_SIGMA`). */
   customsRisk: number;
 }
 
@@ -76,6 +80,7 @@ function methods(mould: number): readonly MethodDef[] {
       toolingCost: 0,
       toolingMonths: 0,
       leadTime: 1,
+      leadTimeSlip: 0.15,
       sizes: [100, 250, 500],
       customsRisk: 0,
     },
@@ -88,6 +93,7 @@ function methods(mould: number): readonly MethodDef[] {
       toolingCost: mould,
       toolingMonths: 2,
       leadTime: 2,
+      leadTimeSlip: 0.25,
       sizes: [1000, 2500, 5000, 10000],
       customsRisk: 0,
     },
@@ -100,6 +106,7 @@ function methods(mould: number): readonly MethodDef[] {
       toolingCost: Math.round((mould * 0.6) / 500) * 500,
       toolingMonths: 2,
       leadTime: 3,
+      leadTimeSlip: 0.4,
       sizes: [2500, 5000, 10000],
       customsRisk: 0.15,
     },

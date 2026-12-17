@@ -3,7 +3,7 @@ import { chooseMaterial } from './design';
 import { scheduledBills, type ScheduledBill } from './bills';
 import { forecastCash, outOfCashMonth } from './forecast';
 import { quitDayJob } from './funding';
-import { chooseMethod, commissionTooling } from './manufacturing';
+import { chooseMethod, commissionTooling, leadTime } from './manufacturing';
 import { buildPrototype, endMonth, newGame, orderQuote, placeOrder } from './game';
 import type { GameState } from './state';
 
@@ -36,7 +36,7 @@ describe('scheduled bills', () => {
     const { unitCost, deposit } = orderQuote(readyToOrder(9), 1000);
     expect(scheduledBills(s)).toEqual([
       {
-        month: s.ops.month + 2,
+        month: s.ops.month + leadTime(s),
         amount: 1000 * unitCost - deposit,
         kind: 'stock',
         label: 'Stock balance',

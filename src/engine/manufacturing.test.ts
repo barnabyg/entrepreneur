@@ -19,6 +19,9 @@ import {
   chooseMethod,
   commissionTooling,
   costCurve,
+  customsOutlook,
+  leadTimeOutlook,
+  methodLogistics,
   methodOutlook,
   orderSizes,
   refinePrototype,
@@ -111,7 +114,10 @@ describe('manufacturing methods', () => {
     expect(orderSizes(s)).toContain(100);
     expect(canOrder(s, 1000)).not.toBeNull();
     const ordered = placeOrder(s, 250);
-    expect(ordered.ops.orders[0]?.arrivesMonth).toBe(s.ops.month + 1);
+    const lead = leadTimeOutlook(s, 'smallBatch');
+    expect(lead.known).toBe(true);
+    expect(lead.low).toBeLessThanOrEqual(2);
+    expect(ordered.ops.orders[0]?.arrivesMonth).toBe(s.ops.month + lead.low);
   });
 
   it('charges the mould before the first moulded order, then fires the mould moment', () => {
@@ -173,7 +179,7 @@ describe('manufacturing methods', () => {
   it('makes overseas orders slower and more prone to customs hold-ups', () => {
     let s = advance(commissionTooling(chooseMethod(prototyped(10), 'overseas')), 2);
     s = placeOrder(s, 2500);
-    expect(s.ops.orders[0]?.arrivesMonth).toBe(s.ops.month + 3);
+    expect(s.ops.orders[0]?.arrivesMonth).toBeGreaterThanOrEqual(s.ops.month + 3);
     let overseas = 0;
     let mould = 0;
     for (let seed = 1; seed <= 40; seed++) {
@@ -192,6 +198,36 @@ describe('manufacturing methods', () => {
       }
     }
     expect(overseas).toBeGreaterThan(mould);
+  });
+
+  it('hides lead time and customs risk as estimates until a quote or shipments reveal them', () => {
+    const fresh = chooseMaterial(newGame('sprig', 3), 'glass');
+    const guess = leadTimeOutlook(fresh, 'overseas');
+    expect(guess).toEqual({ low: 3, high: 4, known: false });
+    const customs = customsOutlook(fresh, 'overseas');
+    expect(customs.sigma).toBeGreaterThan(0.3);
+    // A quote, with a finished prototype, pins the lead time down.
+    const quoted = chooseMethod(prototyped(3), 'overseas');
+    const lead = leadTimeOutlook(quoted, 'overseas');
+    expect(lead.known).toBe(true);
+    expect(lead.low).toBe(lead.high);
+    expect([3, 4]).toContain(lead.low);
+    // Shipments teach you how often customs holds your stock.
+    const seen = structuredClone(quoted);
+    seen.design.shipments.overseas = 3;
+    expect(customsOutlook(seen, 'overseas').sigma).toBeLessThan(customs.sigma);
+  });
+
+  it('lets lead times slip and customs risk vary from world to world', () => {
+    const leads = new Set<number>();
+    const risks = new Set<number>();
+    for (let seed = 1; seed <= 30; seed++) {
+      const s = chooseMethod(prototyped(seed), 'overseas');
+      leads.add(leadTimeOutlook(s, 'overseas').low);
+      risks.add(Math.round(methodLogistics(s, 'overseas').customsRisk * 1000));
+    }
+    expect(leads).toEqual(new Set([3, 4]));
+    expect(risks.size).toBeGreaterThan(10);
   });
 
   it('plots total cost against order size from estimates, tooling included until paid', () => {

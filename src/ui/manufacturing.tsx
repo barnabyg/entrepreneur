@@ -15,12 +15,14 @@ import {
   toolingDue,
   toolingName,
   toolingReady,
+  customsOutlook,
+  leadTimeOutlook,
 } from '../engine/manufacturing';
 import { stageMonths } from '../engine/funding';
 import { productById, type MethodDef, type MethodId } from '../engine/products';
 import type { GameEvent, GameState } from '../engine/state';
 import { niceTicks } from './chartMath';
-import { eur, eurK, num } from './format';
+import { customsText, eur, eurK, leadTimeText, num } from './format';
 import { Modal } from './modals';
 import type { Update } from './update';
 
@@ -231,9 +233,7 @@ function MethodCard({
         </div>
         <div className="effect-row">
           <dt>Lead time</dt>
-          <dd>
-            {method.leadTime} month{method.leadTime === 1 ? '' : 's'}
-          </dd>
+          <dd>{leadTimeText(leadTimeOutlook(state, method.id))}</dd>
         </div>
         <div className="effect-row">
           <dt>Orders</dt>
@@ -246,7 +246,7 @@ function MethodCard({
         <div className="effect-row">
           <dt>Customs risk</dt>
           <dd className={method.customsRisk > 0 ? 'effect-bad' : ''}>
-            {method.customsRisk > 0 ? 'High' : 'Low'}
+            {customsText(customsOutlook(state, method.id))}
           </dd>
         </div>
       </dl>

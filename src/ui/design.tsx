@@ -7,10 +7,10 @@ import {
   materialOutlook,
 } from '../engine/design';
 import { confidence, range90, type Estimate } from '../engine/knowledge';
-import { chosenMethod, toolingName, toolingReady } from '../engine/manufacturing';
+import { chosenMethod, leadTimeOutlook, toolingName, toolingReady } from '../engine/manufacturing';
 import { productById, type DesignFact, type MaterialDef } from '../engine/products';
 import type { GameState } from '../engine/state';
-import { capitalise, eur, formatFact } from './format';
+import { capitalise, eur, formatFact, leadTimeText } from './format';
 import { Modal } from './modals';
 import { ProductArt } from './widgets';
 
@@ -299,9 +299,7 @@ export function SpecSheet({
             </div>
             <div className="effect-row">
               <dt>Lead time</dt>
-              <dd>
-                {method ? `${method.leadTime} month${method.leadTime === 1 ? '' : 's'}` : '—'}
-              </dd>
+              <dd>{method ? leadTimeText(leadTimeOutlook(state, method.id)) : '—'}</dd>
             </div>
             <div className="effect-row">
               <dt>Tooling</dt>

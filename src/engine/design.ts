@@ -40,6 +40,10 @@ export interface DesignState {
   iterations: number;
   /** The first tooling paid for: when, how much, and whether demand was still untested. */
   firstTooling: { month: number; cost: number; demandUntested: boolean } | null;
+  /** Makers that have quoted (prototype in hand): their lead time is known. */
+  quoted: MethodId[];
+  /** Shipments received per maker: experience of their customs hold-ups. */
+  shipments: Partial<Record<MethodId, number>>;
 }
 
 /** Rebuilding the prototype in a new material. Takes as long as a prototype. */
@@ -58,6 +62,8 @@ export function initialDesign(): DesignState {
     toolingBought: 0,
     iterations: 0,
     firstTooling: null,
+    quoted: [],
+    shipments: {},
   };
 }
 

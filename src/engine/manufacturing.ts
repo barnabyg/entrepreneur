@@ -111,6 +111,7 @@ export function chooseMethod(state: GameState, methodId: string): GameState {
     );
   }
   s.design.method = method.id;
+  noteQuote(s, method);
   addFeed(s, `Manufacturing: ${method.name.toLowerCase()}.`);
   return s;
 }
@@ -206,13 +207,66 @@ export function refinePrototype(state: GameState): GameState {
   return s;
 }
 
-/** Order sizes the chosen maker accepts. */
+/** Order sizes the chosen maker accepts. Quoted up front: a known fact. */
 export function orderSizes(s: GameState): readonly number[] {
   return chosenMethod(s)?.sizes ?? [];
 }
 
+/** Log-space spread of a run's true customs risk around the method's typical risk. */
+export const CUSTOMS_SIGMA = 0.5;
+
+/** The hidden truth about a maker's logistics this run: real lead time and customs risk. */
+export function methodLogistics(
+  s: GameState,
+  methodId: string,
+): { leadTime: number; customsRisk: number } {
+  const method = methodById(productById(s.productId), methodId);
+  if (!method) return { leadTime: ORDER_LEAD_TIME, customsRisk: 0 };
+  const rng = stream(s.seed, 'manufacturing', 'logistics', s.productId, method.id);
+  const slip = rng() < method.leadTimeSlip ? 1 : 0;
+  const customsRisk = method.customsRisk * Math.exp(CUSTOMS_SIGMA * normal(rng));
+  return { leadTime: method.leadTime + slip, customsRisk: Math.min(0.6, customsRisk) };
+}
+
+/** Months from order to delivery with the chosen maker: the truth, which orders follow. */
 export function leadTime(s: GameState): number {
-  return chosenMethod(s)?.leadTime ?? ORDER_LEAD_TIME;
+  const method = chosenMethod(s);
+  return method ? methodLogistics(s, method.id).leadTime : ORDER_LEAD_TIME;
+}
+
+/** What the player knows of a maker's lead time: exact once it has quoted, else a range. */
+export function leadTimeOutlook(
+  s: GameState,
+  methodId: string,
+): { low: number; high: number; known: boolean } {
+  const method = methodById(productById(s.productId), methodId);
+  if (!method) return { low: ORDER_LEAD_TIME, high: ORDER_LEAD_TIME, known: false };
+  if (s.design.quoted.includes(method.id)) {
+    const truth = methodLogistics(s, method.id).leadTime;
+    return { low: truth, high: truth, known: true };
+  }
+  return { low: method.leadTime, high: method.leadTime + 1, known: false };
+}
+
+/** The player's estimate of a maker's monthly customs risk. Each shipment received narrows it
+ * towards the truth; makers with no customs exposure are known to have none. */
+export function customsOutlook(s: GameState, methodId: string): Estimate {
+  const method = methodById(productById(s.productId), methodId);
+  if (!method || method.customsRisk <= 0) return { median: 0, sigma: 0, source: 'No customs' };
+  const seen = s.design.shipments[method.id] ?? 0;
+  if (seen === 0)
+    return { median: method.customsRisk, sigma: CUSTOMS_SIGMA, source: 'Industry figures' };
+  const sigma = CUSTOMS_SIGMA * 0.6 ** seen;
+  const z = normal(stream(s.seed, 'manufacturing', 'customsEstimate', method.id));
+  const truth = methodLogistics(s, method.id).customsRisk;
+  return { median: truth * Math.exp(sigma * z), sigma, source: 'Your shipments' };
+}
+
+/** A maker quotes once there is a prototype to quote on: its lead time is then known. */
+function noteQuote(s: GameState, method: MethodDef): void {
+  if (s.prototype.status === 'done' && !s.design.quoted.includes(method.id)) {
+    s.design.quoted.push(method.id);
+  }
 }
 
 /** Why the maker cannot take an order yet, or null. Size and cash checks are `canOrder`'s. */
@@ -245,7 +299,8 @@ export const CUSTOMS_HOLD: EventDef = {
 
 /** Month step (after events): long sea freight adds its own customs risk. */
 export function stepCustoms(s: GameState, ctx: MonthContext): void {
-  const risk = chosenMethod(s)?.customsRisk ?? 0;
+  const method = chosenMethod(s);
+  const risk = method ? methodLogistics(s, method.id).customsRisk : 0;
   if (risk <= 0 || s.ops.orders.length === 0) return;
   if (ctx.events.some((e) => e.kind === 'customsDelay')) return;
   const rng = stream(s.seed, 'manufacturing', 'customs', ctx.month);
@@ -305,7 +360,7 @@ export const TOOLING_READY: EventDef = {
       tone: 'good',
       tier: 'modal',
       choices: [],
-      data: { cost: method?.toolingCost ?? 0, leadTime: method?.leadTime ?? 0 },
+      data: { cost: method?.toolingCost ?? 0, leadTime: leadTime(s) },
       luck: null,
     };
   },
@@ -313,6 +368,13 @@ export const TOOLING_READY: EventDef = {
 
 /** Month step (after builds): tooling and refinement rounds finish. */
 export function stepManufacturing(s: GameState, ctx: MonthContext): void {
+  const method = chosenMethod(s);
+  if (method) {
+    noteQuote(s, method);
+    if (ctx.core.arrivedUnits > 0) {
+      s.design.shipments[method.id] = (s.design.shipments[method.id] ?? 0) + 1;
+    }
+  }
   const t = s.design.tooling;
   if (t.status === 'building' && ctx.month >= t.readyMonth) {
     t.status = 'done';

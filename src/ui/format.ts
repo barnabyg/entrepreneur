@@ -1,3 +1,4 @@
+import { range90, type Estimate } from '../engine/knowledge';
 import type { FactId } from '../engine/products';
 
 import { num } from '../engine/format';
@@ -58,4 +59,19 @@ export function formatFact(fact: FactId, v: number): string {
     default:
       return `€${Math.round(v)}`;
   }
+}
+
+/** A maker's lead time as the player knows it: quoted exactly, or an estimated range. */
+export function leadTimeText(o: { low: number; high: number; known: boolean }): string {
+  const unit = (n: number) => (n === 1 ? 'month' : 'months');
+  return o.known
+    ? `${o.low} ${unit(o.low)}, quoted`
+    : `${o.low}–${o.high} ${unit(o.high)}, estimate`;
+}
+
+/** A monthly customs-hold risk estimate as a 9-in-10 range. */
+export function customsText(e: Estimate): string {
+  if (e.median <= 0) return 'None';
+  const [lo, hi] = range90(e);
+  return `${Math.round(lo * 100)}–${Math.round(Math.min(hi, 1) * 100)}% a month`;
 }
