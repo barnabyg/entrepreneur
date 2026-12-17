@@ -1,7 +1,7 @@
 import { motion } from 'motion/react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { forecastSellingMonth } from '../engine/forecast';
-import { crowdfundChance } from '../engine/crowdfunding';
+import { CROWDFUND_PAYOUT, crowdfundChance } from '../engine/crowdfunding';
 import { ACKNOWLEDGE } from '../engine/events';
 import { canOrder, estimatedUnitCost, orderQuote, RESEARCH } from '../engine/game';
 import { chosenMethod, leadTime, orderSizes } from '../engine/manufacturing';
@@ -278,7 +278,7 @@ export function CrowdfundModal({
               }}
             >
               <strong>Goal: {g} backers</strong>
-              <span>Raises {gbp(g * state.ops.price * 0.92)} if it works.</span>
+              <span>Raises {gbp(g * state.ops.price * CROWDFUND_PAYOUT)} if it works.</span>
               <span>{pct(chances[i] ?? 0)} chance on your estimates</span>
             </button>
           ))}

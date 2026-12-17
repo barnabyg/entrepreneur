@@ -99,8 +99,9 @@ export function UpgradeDetail({ event }: { event: GameEvent }) {
           <span className="label">Per unit, middle estimate</span>
           <strong>+{pence(d.gainPerUnit ?? 0)}</strong>
           <span>
-            if your price rises with it, after VAT and {pence(d.extraUnitCost ?? 0)} more factory
-            cost
+            if you raise your price {pence(d.priceRise ?? 0)} ({pct(d.priceShare ?? 0)} of the{' '}
+            {pct(d.upliftMid ?? 0)} more people would pay), after VAT, returns and{' '}
+            {pence(d.extraUnitCost ?? 0)} more factory cost
           </span>
         </div>
         <div className="panel-soft">

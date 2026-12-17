@@ -6,6 +6,8 @@ import type { GameState } from './state';
 
 /** Share of the market that backs a campaign priced at what people would pay. */
 export const CROWDFUND_REACH = 0.0018;
+/** Share of the pledges the founder receives: the platform keeps 8%. */
+export const CROWDFUND_PAYOUT = 0.92;
 /** Sigma of the campaign's lognormal luck. */
 export const CROWDFUND_NOISE = 0.35;
 

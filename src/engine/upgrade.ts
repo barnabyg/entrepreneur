@@ -24,6 +24,9 @@ export const UPLIFT_MEDIAN = 0.06;
 export const UPLIFT_SD = 0.05;
 /** Error (log scale) of what the first month's buyers say about the rise. */
 export const UPLIFT_READING_SD = 0.03;
+/** A price a little under what most people would pay: the share of willingness to pay the
+ * upgrade sums (and the careful bot) set the price at. */
+export const PRICE_SHARE_OF_WTP = 0.92;
 /** Each upgraded unit costs this much more to make. */
 export const UNIT_COST_RISE = 0.05;
 /** Selling months after launch before the factory suggests an upgrade. */
@@ -57,6 +60,9 @@ export interface UpgradeOutlook {
   upliftLow: number;
   upliftMid: number;
   upliftHigh: number;
+  /** The price rise the gain assumes: the share of the extra willingness to pay at the middle
+   * estimate that the price is set at (`PRICE_SHARE_OF_WTP`). */
+  priceRise: number;
   /** Extra factory cost per unit, on today's estimate. */
   extraUnitCost: number;
   /** Extra profit per unit at the middle estimate, if the price rises with it (after VAT,
@@ -74,7 +80,7 @@ export function upgradeOutlook(s: GameState): UpgradeOutlook {
   const now = unitEconomics(s);
   const extraUnitCost = now.factory * UNIT_COST_RISE;
   // The price panel's sums at the higher price: VAT and returns rise with the price.
-  const priceRise = s.knowledge.wtp.median * UPLIFT_MEDIAN * 0.92;
+  const priceRise = s.knowledge.wtp.median * UPLIFT_MEDIAN * PRICE_SHARE_OF_WTP;
   const raised = unitEconomics({ ...s, ops: { ...s.ops, price: s.ops.price + priceRise } });
   const gainPerUnit = raised.margin - now.margin - extraUnitCost;
   return {
@@ -83,6 +89,7 @@ export function upgradeOutlook(s: GameState): UpgradeOutlook {
     upliftLow: Math.max(0, UPLIFT_MEDIAN - Z90 * UPLIFT_SD),
     upliftMid: UPLIFT_MEDIAN,
     upliftHigh: UPLIFT_MEDIAN + Z90 * UPLIFT_SD,
+    priceRise,
     extraUnitCost,
     gainPerUnit,
     breakEvenUnits: gainPerUnit > 0 ? UPGRADE_COST / gainPerUnit : Infinity,
@@ -116,6 +123,8 @@ export const UPGRADE_OFFER: EventDef = {
         upliftLow: o.upliftLow,
         upliftMid: o.upliftMid,
         upliftHigh: o.upliftHigh,
+        priceRise: o.priceRise,
+        priceShare: PRICE_SHARE_OF_WTP,
         extraUnitCost: o.extraUnitCost,
         gainPerUnit: o.gainPerUnit,
         breakEvenUnits: o.breakEvenUnits,

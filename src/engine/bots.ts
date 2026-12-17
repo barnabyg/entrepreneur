@@ -36,6 +36,7 @@ import { percentile } from './rng';
 import { recentSales } from './growth';
 import type { GameEvent, GameState } from './state';
 import { taxCalendar } from './tax';
+import { PRICE_SHARE_OF_WTP } from './upgrade';
 
 export type Strategy = (s: GameState) => GameState;
 
@@ -93,7 +94,9 @@ function bestMaterial(s: GameState): string {
   for (const m of productById(s.productId).materials) {
     const o = materialOutlook(s, m.id);
     const margin =
-      o.wtp.median * 0.92 * (1 - o.defect.median) - o.unitCost.median - o.shipping.median;
+      o.wtp.median * PRICE_SHARE_OF_WTP * (1 - o.defect.median) -
+      o.unitCost.median -
+      o.shipping.median;
     if (margin > bestMargin) [best, bestMargin] = [m.id, margin];
   }
   return best;
@@ -179,7 +182,7 @@ function carefulPlay(input: GameState, autopilot: boolean): GameState {
   // Apply for the grant once the business case is strong enough to stand a good chance.
   if (approvalChance(buildBusinessCase(s), GRANT_APPETITE) >= 0.5) s = applyGrant(s);
   const k = s.knowledge;
-  s = setPrice(s, Math.round(k.wtp.median * 0.92));
+  s = setPrice(s, Math.round(k.wtp.median * PRICE_SHARE_OF_WTP));
   // Judge ads on the price after VAT: once registered, a sixth of the price is not yours.
   const netPrice = s.ops.price / (1 + s.ops.vatRate);
   const margin = netPrice * (1 - k.defect.median) - k.unitCost.median - s.ops.shippingPerUnit;
