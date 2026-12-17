@@ -12,7 +12,7 @@ import { eur } from './format';
 import { ORDER_LEAD_TIME, unitCostFor } from './economics';
 import { raiseEvent, type EventDef } from './events';
 import { stageMonths } from './funding';
-import { range90, refine, type Estimate } from './knowledge';
+import { drawTruth, range90, refine, type Estimate } from './knowledge';
 import {
   clampDefect,
   productById,
@@ -43,14 +43,15 @@ export function chosenMethod(s: GameState): MethodDef | null {
 
 /** Hidden multipliers for one method, from its own stream: same seed, same choice, same truth. */
 export function methodTruth(s: GameState, method: MethodDef): Record<MethodFact, number> {
-  const truth = { ...NEUTRAL };
-  for (const fact of METHOD_FACTS) {
-    const e = method.effects[fact];
-    truth[fact] =
-      e.median *
-      Math.exp(e.sigma * normal(stream(s.seed, 'design', s.productId, 'method', method.id, fact)));
-  }
-  return truth;
+  return drawTruth(
+    method.effects,
+    METHOD_FACTS,
+    s.seed,
+    'design',
+    s.productId,
+    'method',
+    method.id,
+  );
 }
 
 /**

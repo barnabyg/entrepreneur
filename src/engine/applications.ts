@@ -65,3 +65,8 @@ export function decideDue(s: GameState, kind: ApplicationKind, month: number): A
   }
   return due;
 }
+
+/** The application of `kind` decided most recently (only one of a kind is pending at a time). */
+export function lastDecided(s: GameState, kind: ApplicationKind): Application | undefined {
+  return s.funding.applications.findLast((a) => a.kind === kind && a.roll !== null);
+}

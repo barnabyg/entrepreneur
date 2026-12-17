@@ -4,12 +4,7 @@
  */
 
 import { eur } from './format';
-import {
-  decideDue,
-  type Application,
-  pendingApplications,
-  submitApplication,
-} from './applications';
+import { decideDue, lastDecided, pendingApplications, submitApplication } from './applications';
 import { GRANT_APPETITE } from './businessCase';
 import { raiseEvent, type EventDef } from './events';
 import { stream } from './rng';
@@ -38,14 +33,9 @@ export function applyGrant(state: GameState): GameState {
   return s;
 }
 
-/** The grant application decided most recently (only one is ever pending at a time). */
-function lastDecided(s: GameState): Application | undefined {
-  return s.funding.applications.findLast((a) => a.kind === 'grant' && a.roll !== null);
-}
-
 /** Data the reveal animates: chance and the panel's draw, both 0..1. */
 const revealData = (s: GameState) => {
-  const app = lastDecided(s);
+  const app = lastDecided(s, 'grant');
   return { amount: GRANT_AMOUNT, chance: app?.chance ?? 0, roll: app?.roll ?? 0 };
 };
 
@@ -61,7 +51,7 @@ export const GRANT_APPROVED: EventDef = {
     choices: [],
     data: revealData(s),
     // A long shot that came in was luck, not the case.
-    luck: (lastDecided(s)?.chance ?? 1) < 0.3 ? 'lucky' : null,
+    luck: (lastDecided(s, 'grant')?.chance ?? 1) < 0.3 ? 'lucky' : null,
   }),
 };
 
@@ -69,7 +59,7 @@ export const GRANT_REJECTED: EventDef = {
   kind: 'grantRejected',
   weight: () => 0,
   create: (s) => {
-    const concerns = lastDecided(s)?.concerns ?? [];
+    const concerns = lastDecided(s, 'grant')?.concerns ?? [];
     return {
       title: 'Grant application turned down',
       body: concerns.length
@@ -81,7 +71,7 @@ export const GRANT_REJECTED: EventDef = {
       choices: [],
       data: revealData(s),
       // A strong case turned down was bad luck, not a bad plan.
-      luck: (lastDecided(s)?.chance ?? 0) >= 0.6 ? 'unlucky' : null,
+      luck: (lastDecided(s, 'grant')?.chance ?? 0) >= 0.6 ? 'unlucky' : null,
     };
   },
 };

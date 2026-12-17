@@ -3,8 +3,8 @@
  * of the truth. */
 
 import type { Facts } from './economics';
-import { FACT_LABELS, type FactId, type ProductDef } from './products';
-import { normal, type Rng } from './rng';
+import { FACT_LABELS, type FactId, type Prior, type ProductDef } from './products';
+import { normal, stream, type Rng } from './rng';
 
 export interface Estimate {
   median: number;
@@ -65,4 +65,22 @@ export function sampleFacts(knowledge: Knowledge, rng: Rng): Facts {
 
 export function factLabel(id: FactId): string {
   return FACT_LABELS[id];
+}
+
+/**
+ * Hidden truth for a set of lognormal beliefs: each fact's median times its own noise, drawn
+ * from `stream(seed, ...keys, fact)`, so the same seed and keys always give the same truth.
+ */
+export function drawTruth<F extends string>(
+  priors: Record<F, Prior>,
+  facts: readonly F[],
+  seed: number,
+  ...keys: (string | number)[]
+): Record<F, number> {
+  const truth = {} as Record<F, number>;
+  for (const fact of facts) {
+    const p = priors[fact];
+    truth[fact] = p.median * Math.exp(p.sigma * normal(stream(seed, ...keys, fact)));
+  }
+  return truth;
 }

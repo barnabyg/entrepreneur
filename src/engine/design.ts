@@ -13,7 +13,7 @@
 import type { Facts } from './economics';
 import { stageMonths } from './funding';
 import { PROTOTYPE_MONTHS } from './game';
-import type { Estimate } from './knowledge';
+import { drawTruth, type Estimate } from './knowledge';
 import { chosenMethod } from './manufacturing';
 import {
   clampDefect,
@@ -23,7 +23,6 @@ import {
   type MethodId,
   type ProductDef,
 } from './products';
-import { normal, stream } from './rng';
 import { addFeed, type GameState } from './state';
 
 export interface DesignState {
@@ -74,14 +73,7 @@ export function chosenMaterial(s: GameState): MaterialDef | null {
 /** Hidden multipliers for one material. Drawn from its own stream, so the same seed and
  * the same choice always give the same truth, whatever was picked before. */
 export function materialTruth(s: GameState, material: MaterialDef): Record<DesignFact, number> {
-  const truth = { ...NEUTRAL };
-  for (const fact of DESIGN_FACTS) {
-    const e = material.effects[fact];
-    truth[fact] =
-      e.median *
-      Math.exp(e.sigma * normal(stream(s.seed, 'design', s.productId, material.id, fact)));
-  }
-  return truth;
+  return drawTruth(material.effects, DESIGN_FACTS, s.seed, 'design', s.productId, material.id);
 }
 
 /**

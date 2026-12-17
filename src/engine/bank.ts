@@ -5,7 +5,7 @@
  */
 
 import { eur } from './format';
-import { decideDue, pendingApplications, submitApplication } from './applications';
+import { decideDue, lastDecided, pendingApplications, submitApplication } from './applications';
 import { BANK_APPETITE } from './businessCase';
 import { loanPayment } from './economics';
 import { raiseEvent, type EventDef } from './events';
@@ -41,13 +41,9 @@ export function applyBankLoan(state: GameState): GameState {
   return s;
 }
 
-function lastDecided(s: GameState) {
-  return s.funding.applications.findLast((a) => a.kind === 'bank' && a.roll !== null);
-}
-
 /** Data the offer and the reveal show: terms, chance and the bank's draw (0..1). */
 const offerData = (s: GameState) => {
-  const app = lastDecided(s);
+  const app = lastDecided(s, 'bank');
   return {
     amount: BANK_AMOUNT,
     payment: bankPayment(),
@@ -79,7 +75,7 @@ export const BANK_OFFER: EventDef = {
         { id: 'decline', label: 'No thanks', detail: 'No debt, no guarantee.' },
       ],
       data: offerData(s),
-      luck: (lastDecided(s)?.chance ?? 1) < 0.3 ? 'lucky' : null,
+      luck: (lastDecided(s, 'bank')?.chance ?? 1) < 0.3 ? 'lucky' : null,
     };
   },
   apply: (s, e, choice) => {
@@ -107,7 +103,7 @@ export const BANK_REJECTED: EventDef = {
   kind: 'bankRejected',
   weight: () => 0,
   create: (s) => {
-    const concerns = lastDecided(s)?.concerns ?? [];
+    const concerns = lastDecided(s, 'bank')?.concerns ?? [];
     return {
       title: 'The bank said no',
       body: concerns.length
@@ -118,7 +114,7 @@ export const BANK_REJECTED: EventDef = {
       tier: 'modal',
       choices: [],
       data: offerData(s),
-      luck: (lastDecided(s)?.chance ?? 0) >= 0.6 ? 'unlucky' : null,
+      luck: (lastDecided(s, 'bank')?.chance ?? 0) >= 0.6 ? 'unlucky' : null,
     };
   },
 };
