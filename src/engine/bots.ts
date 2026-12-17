@@ -153,6 +153,12 @@ function carefulPlay(input: GameState, autopilot: boolean): GameState {
       const pays = (e.data.extraUnits ?? 0) > 1.3 * (e.data.breakEvenUnits ?? Infinity);
       return pays && (e.data.monthsLeft ?? 0) >= 8 ? 'accept' : 'decline';
     }
+    // List only if the new shoppers' margin clearly beats the fees on all sales through it.
+    if (kind === 'marketplaceOffer') {
+      const pays = (e.data.extraMargin ?? 0) > 1.2 * (e.data.fees ?? Infinity);
+      const spare = input.ops.cash - (e.data.setup ?? 0) - taxReserve(input) - 2 * OVERHEAD_SELLING;
+      return pays && spare > 0 && (e.data.monthsLeft ?? 0) >= 6 ? 'accept' : 'decline';
+    }
     if (kind === 'competitorCut') return 'hold';
     // Raise while there is no revenue yet, or when cash is running short.
     if (kind === 'angelOffer') {

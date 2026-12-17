@@ -12,6 +12,8 @@ export const OVERHEAD_SELLING = 4500;
 export const RETAIL_SHARE = 0.5;
 export const RETAIL_PAYMENT_DELAY = 2;
 export const ORDER_LEAD_TIME = 2;
+/** The marketplace's cut of the price of each sale made through it (VAT included). */
+export const MARKETPLACE_FEE = 0.15;
 export const ORDER_SIZES = [500, 1000, 2500, 5000, 10000] as const;
 
 export interface Order {
@@ -74,6 +76,9 @@ export interface Ops {
   vatCollected: number;
   /** Monthly wages and employer costs of staff: a running cost like overhead. */
   payroll: number;
+  /** Share of online sales made through the marketplace, which takes `MARKETPLACE_FEE` of
+   * the price of each one kept: 0 when not selling there. */
+  marketplaceShare: number;
 }
 
 export interface CoreResult {
@@ -92,6 +97,8 @@ export interface CoreResult {
   returnedUnits: number;
   cogs: number;
   shipping: number;
+  /** The marketplace's fees on this month's sales through it, net of returns. */
+  marketplaceFees: number;
   ads: number;
   overhead: number;
   /** Staff wages and employer costs. */
@@ -201,6 +208,7 @@ export function simulateMonth(ops: Ops, facts: Facts, zWeb: number, zRetail: num
   });
 
   const shipping = (unitsWeb + unitsBackers) * ops.shippingPerUnit;
+  const marketplaceFees = (revenueWeb - refunds) * ops.marketplaceShare * MARKETPLACE_FEE;
   const overhead = selling || ops.cumulativeSold > 0 ? OVERHEAD_SELLING : OVERHEAD_PRE_LAUNCH;
   const wages = ops.payroll;
   const storage = ops.stock * ops.storagePerUnit;
@@ -222,6 +230,7 @@ export function simulateMonth(ops: Ops, facts: Facts, zWeb: number, zRetail: num
     retailCollected -
     ads -
     shipping -
+    marketplaceFees -
     overhead -
     wages -
     storage -
@@ -239,7 +248,17 @@ export function simulateMonth(ops: Ops, facts: Facts, zWeb: number, zRetail: num
   ops.vatCollected += vat;
 
   const operatingProfit =
-    revenueWeb + revenueRetail - refunds - vat - cogs - shipping - ads - overhead - wages - storage;
+    revenueWeb +
+    revenueRetail -
+    refunds -
+    vat -
+    cogs -
+    shipping -
+    marketplaceFees -
+    ads -
+    overhead -
+    wages -
+    storage;
 
   return {
     arrivedUnits,
@@ -257,6 +276,7 @@ export function simulateMonth(ops: Ops, facts: Facts, zWeb: number, zRetail: num
     returnedUnits,
     cogs,
     shipping,
+    marketplaceFees,
     ads,
     overhead,
     wages,

@@ -1,5 +1,5 @@
 /**
- * When a post-launch decision (the upgrade, the helper) is offered: once a run, some months
+ * When a post-launch decision (the upgrade, the helper, the marketplace) is offered: once a run, some months
  * after launch, inside its window, never in a month that already brought a decision, by
  * chance at first and for sure from a set month.
  */
@@ -25,6 +25,14 @@ export interface OfferWindow {
 /** One new decision a month is plenty: whether this month already brought one. */
 export function decisionThisMonth(ctx: MonthContext): boolean {
   return ctx.events.some((e) => e.choices.length > 0);
+}
+
+/** Stock on the shelf, and sales this month and last: a shop with something to grow. Offers
+ * that scale today's sales wait for a month like this, never a stock-out. */
+export function sellingSteadily(s: GameState, ctx: MonthContext): boolean {
+  const thisMonth = ctx.core.unitsWeb + ctx.core.unitsRetail;
+  const lastMonth = s.history.at(-1)?.unitsSold ?? 0;
+  return s.ops.stock > 0 && thisMonth > 0 && lastMonth > 0;
 }
 
 /** Whether the offer should be made this month. */

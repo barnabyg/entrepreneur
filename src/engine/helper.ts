@@ -12,7 +12,7 @@ import { recentSales } from './growth';
 import { believedFacts, range90 } from './knowledge';
 import { stream } from './rng';
 import type { MonthContext } from './systems';
-import { postLaunchOfferDue, type OfferWindow } from './postLaunchOffer';
+import { postLaunchOfferDue, sellingSteadily, type OfferWindow } from './postLaunchOffer';
 import { addFeed, type GameState } from './state';
 import { unitEconomics } from './unitEconomics';
 
@@ -127,13 +127,6 @@ export const HELPER_OFFER: EventDef = {
     addFeed(s, `${HELPER_NAME} joined: ${gbp(HELPER_MONTHLY_COST)} a month.`, 'good');
   },
 };
-
-/** Stock on the shelf, and sales this month and last: a shop with something to grow. */
-function sellingSteadily(s: GameState, ctx: MonthContext): boolean {
-  const thisMonth = ctx.core.unitsWeb + ctx.core.unitsRetail;
-  const lastMonth = s.history.at(-1)?.unitsSold ?? 0;
-  return s.ops.stock > 0 && thisMonth > 0 && lastMonth > 0;
-}
 
 /** Month step (after events): a steady shop gets one chance to hire. Never while stocked
  * out or after a month without sales: the offer waits for a steady month. */

@@ -17,6 +17,7 @@ import { currentStage, STAGES, stagesDone, type StageId } from '../engine/roadma
 import { FACT_LABELS, productById, type FactId } from '../engine/products';
 import type { FeedItem, GameState, ResearchKind } from '../engine/state';
 import { factoryCost, unitEconomics, type FactorySource } from '../engine/unitEconomics';
+import { MARKETPLACE_NAME } from '../engine/marketplace';
 import { PriceStepper } from './price';
 import { DesignStage } from './design';
 import { ManufacturingStage } from './manufacturing';
@@ -164,6 +165,9 @@ export function Pipeline({
             <span className="hint">Crowdfunding campaign running this month.</span>
           )}
           {state.ops.retailActive && <span className="hint">Selling through Greenhaus Home.</span>}
+          {state.ops.marketplaceShare > 0 && (
+            <span className="hint">Also selling on {MARKETPLACE_NAME}.</span>
+          )}
         </div>
       ),
     },
@@ -342,6 +346,9 @@ export function EconomicsPanel({
       colour: '#3A3F45',
     },
     { label: 'Shipping & fees', value: unit.shipping, colour: '#6B7280' },
+    ...(unit.marketplace > 0
+      ? [{ label: 'Marketplace fee', value: unit.marketplace, colour: '#EA580C' }]
+      : []),
     ...(unit.returns >= 0.5 ? [{ label: 'Returns', value: unit.returns, colour: '#9CA3AF' }] : []),
     { label: 'Ads ÷ all sales', value: adPerSale, colour: '#C2410C' },
   ];

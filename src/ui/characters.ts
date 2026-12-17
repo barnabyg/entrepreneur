@@ -34,6 +34,13 @@ export const CHARACTERS: Record<CharacterId, Character> = {
     bg: '#0E7490',
     fg: '#FFFFFF',
   },
+  marketplace: {
+    name: 'Bazaarly',
+    role: 'Online marketplace',
+    initials: 'BZ',
+    bg: '#EA580C',
+    fg: '#FFFFFF',
+  },
   helper: {
     name: 'Ravi Mehta',
     role: 'Wants to join you',

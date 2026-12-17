@@ -103,7 +103,8 @@ describe('monthly cash breakdown', () => {
 
   it('keeps one meaning per fee line', () => {
     const labels = Object.values(CASH_LABELS);
-    expect(labels.filter((l) => /fee/i.test(l))).toHaveLength(2);
+    expect(labels.filter((l) => /fee/i.test(l))).toHaveLength(3);
     expect(CASH_LABELS.fees).toMatch(/crowdfunding/i);
+    expect(CASH_LABELS.marketplace).toMatch(/marketplace/i);
   });
 });

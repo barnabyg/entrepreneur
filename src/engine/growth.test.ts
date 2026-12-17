@@ -341,7 +341,7 @@ describe('skip to the next decision', () => {
     low.ops.cash = CASH_WARNING + OVERHEAD_SELLING / 2;
     low.ops.price = 1;
     low.ops.adBudget = 0;
-    low.offersMade.push('upgradeOffer', 'helperOffer');
+    low.offersMade.push('upgradeOffer', 'helperOffer', 'marketplaceOffer');
     const { reports, reason } = skipAhead(low);
     expect(reports.length).toBe(1);
     expect(reason).toMatch(/cash/i);

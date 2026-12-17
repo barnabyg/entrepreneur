@@ -4,7 +4,7 @@
  * disagree about the same stock.
  */
 
-import { unitCostFor } from './economics';
+import { MARKETPLACE_FEE, unitCostFor } from './economics';
 import { orderSizes } from './manufacturing';
 import type { GameState } from './state';
 import { vatInPrice } from './vat';
@@ -50,16 +50,19 @@ export interface UnitEconomics {
   factory: number;
   factorySource: FactorySource;
   shipping: number;
-  /** What a sale leaves after VAT, returns, factory and shipping: before ads and overhead. */
+  /** The marketplace's fee, averaged over all online sales (0 when not selling there). */
+  marketplace: number;
+  /** What a sale leaves after VAT, returns, factory, shipping and marketplace fees: before ads and overhead. */
   margin: number;
 }
 
 /** Where the price of one unit sold online goes, on your estimate of the defect rate. */
 export function unitEconomics(s: GameState, defect = s.knowledge.defect.median): UnitEconomics {
-  const { price, vatRate, shippingPerUnit } = s.ops;
+  const { price, vatRate, shippingPerUnit, marketplaceShare } = s.ops;
   const returns = price * defect;
   const vat = vatRate > 0 ? vatInPrice(price - returns, vatRate) : 0;
   const factory = factoryCost(s);
+  const marketplace = (price - returns) * marketplaceShare * MARKETPLACE_FEE;
   return {
     price,
     returns,
@@ -67,6 +70,7 @@ export function unitEconomics(s: GameState, defect = s.knowledge.defect.median):
     factory: factory.perUnit,
     factorySource: factory.source,
     shipping: shippingPerUnit,
-    margin: price - returns - vat - factory.perUnit - shippingPerUnit,
+    marketplace,
+    margin: price - returns - vat - factory.perUnit - shippingPerUnit - marketplace,
   };
 }

@@ -134,42 +134,65 @@ export function UpgradeReadyDetail({ event }: { event: GameEvent }) {
   );
 }
 
+/** A 90% range of extra margin a month, with its middle, against a monthly cost marker. */
+function MarginVsCost({
+  label,
+  lo,
+  mid,
+  hi,
+  cost,
+}: {
+  label: string;
+  lo: number;
+  mid: number;
+  hi: number;
+  cost: number;
+}) {
+  const scale = Math.max(hi, cost) * 1.1 || 1;
+  const x = (v: number) => `${(Math.max(0, v) / scale) * 100}%`;
+  return (
+    <div
+      className="growth-range"
+      aria-label={`Extra margin a month ${gbp(lo)} to ${gbp(hi)} against a cost of ${gbp(cost)}`}
+    >
+      <span className="growth-label">{label}</span>
+      <div className="growth-track">
+        <motion.div
+          className="growth-band"
+          style={{ left: x(lo), width: `calc(${x(hi)} - ${x(lo)})`, transformOrigin: 'left' }}
+          initial={{ scaleX: 0 }}
+          animate={{ scaleX: 1 }}
+          transition={{ duration: 0.7, ease: 'easeOut' }}
+        />
+        <span className="growth-mid" style={{ left: x(mid) }} />
+        <span className="growth-cost" style={{ left: x(cost) }}>
+          {gbp(cost)}
+        </span>
+      </div>
+      <div className="growth-ticks">
+        <span>£0</span>
+        <span>
+          9 in 10 on your market estimate: {gbp(lo)} to {gbp(hi)}
+        </span>
+        <span>{gbp(scale)}</span>
+      </div>
+    </div>
+  );
+}
+
 export function HelperDetail({ event }: { event: GameEvent }) {
   const d = event.data;
   const cost = d.monthlyCost ?? 0;
   const mid = (d.extraUnits ?? 0) * (d.margin ?? 0);
-  const lo = d.extraMarginLow ?? mid;
-  const hi = d.extraMarginHigh ?? mid;
-  const scale = Math.max(hi, cost) * 1.1 || 1;
-  const x = (v: number) => `${(Math.max(0, v) / scale) * 100}%`;
   return (
     <div className="growth-detail">
-      <div
-        className="growth-range"
-        aria-label={`Extra margin a month ${gbp(lo)} to ${gbp(hi)} against a cost of ${gbp(cost)}`}
-      >
-        <span className="growth-label">Extra margin a month he might bring, against his cost</span>
-        <div className="growth-track">
-          <motion.div
-            className="growth-band"
-            style={{ left: x(lo), width: `calc(${x(hi)} - ${x(lo)})`, transformOrigin: 'left' }}
-            initial={{ scaleX: 0 }}
-            animate={{ scaleX: 1 }}
-            transition={{ duration: 0.7, ease: 'easeOut' }}
-          />
-          <span className="growth-mid" style={{ left: x(mid) }} />
-          <span className="growth-cost" style={{ left: x(cost) }}>
-            {gbp(cost)}
-          </span>
-        </div>
-        <div className="growth-ticks">
-          <span>£0</span>
-          <span>
-            9 in 10 on your market estimate: {gbp(lo)} to {gbp(hi)}
-          </span>
-          <span>{gbp(scale)}</span>
-        </div>
-      </div>
+      <MarginVsCost
+        label="Extra margin a month he might bring, against his cost"
+        lo={d.extraMarginLow ?? mid}
+        mid={mid}
+        hi={d.extraMarginHigh ?? mid}
+        cost={cost}
+      />
       <div className="growth-facts">
         <div className="panel-soft dark">
           <span className="label">Every month</span>
@@ -189,6 +212,55 @@ export function HelperDetail({ event }: { event: GameEvent }) {
           <span className="label">Your shop now</span>
           <strong>{num(d.recentSales ?? 0)} a month</strong>
           <span>about {num(d.organic ?? 0)} of them find you without ads, on your estimates</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function MarketplaceDetail({ event }: { event: GameEvent }) {
+  const d = event.data;
+  const fees = d.fees ?? 0;
+  const mid = d.extraMargin ?? 0;
+  const net = d.net ?? 0;
+  const payback = d.paybackMonths ?? Infinity;
+  return (
+    <div className="growth-detail">
+      <MarginVsCost
+        label="Extra margin a month from new shoppers, against the fees"
+        lo={d.extraMarginLow ?? mid}
+        mid={mid}
+        hi={d.extraMarginHigh ?? mid}
+        cost={fees}
+      />
+      <div className="growth-facts">
+        <div className="panel-soft">
+          <span className="label">New shoppers</span>
+          <strong>+{num(d.extraUnits ?? 0)} a month</strong>
+          <span>
+            {pct(d.reach ?? 0)} more than the {num(d.organic ?? 0)} who find you without ads now, at{' '}
+            {gbp(d.margin ?? 0)} margin each
+          </span>
+        </div>
+        <div className="panel-soft dark">
+          <span className="label">Fees every month</span>
+          <strong>{gbp(fees)}</strong>
+          <span>
+            {pct(d.feeRate ?? 0)} of the price on {pct(d.share ?? 0)} of about{' '}
+            {num(d.webUnits ?? 0)} online sales, old buyers included: {pence(d.feePerSale ?? 0)} a
+            sale
+          </span>
+        </div>
+        <div className="panel-soft">
+          <span className="label">On your estimates</span>
+          <strong>{net >= 0 ? `+${gbp(net)} a month` : `−${gbp(-net)} a month`}</strong>
+          <span>
+            {Number.isFinite(payback)
+              ? `Pays back the ${gbp(d.setup ?? 0)} setup in about ${num(Math.ceil(payback))} months, with ${num(d.monthsLeft ?? 0)} left. `
+              : `Never pays back the ${gbp(d.setup ?? 0)} setup at today's price and ads. `}
+            The more of your sales come from ads, the more of the fee falls on buyers you had
+            anyway.
+          </span>
         </div>
       </div>
     </div>

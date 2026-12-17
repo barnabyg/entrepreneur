@@ -6,7 +6,7 @@ import { ToolingReveal } from './manufacturing';
 import { GrantReveal } from './businessCase';
 import { TaxBillDetail, TaxPaidDetail } from './tax';
 import { VatChoiceDetail } from './vat';
-import { HelperDetail, UpgradeDetail, UpgradeReadyDetail } from './growth';
+import { HelperDetail, MarketplaceDetail, UpgradeDetail, UpgradeReadyDetail } from './growth';
 
 /**
  * Extra content for a full pop-up, shown under the event's body in `EventModal`: a chart,
@@ -38,6 +38,8 @@ export function MomentDetail({ event }: { event: GameEvent }): ReactNode {
       return <UpgradeReadyDetail event={event} />;
     case 'helperOffer':
       return <HelperDetail event={event} />;
+    case 'marketplaceOffer':
+      return <MarketplaceDetail event={event} />;
     default:
       return null;
   }

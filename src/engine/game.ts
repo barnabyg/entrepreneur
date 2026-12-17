@@ -110,6 +110,7 @@ export function newGame(productId: string, seed: number): GameState {
       vatRate: 0,
       vatCollected: 0,
       payroll: 0,
+      marketplaceShare: 0,
     },
     ownership: 1,
     status: 'playing',

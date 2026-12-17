@@ -16,6 +16,7 @@ import { stepTax, TAX_PLAN_OFFER } from './tax';
 import { stepVat, VAT_REGISTERED } from './vat';
 import { stepUpgrade, UPGRADE_OFFER, UPGRADE_READY } from './upgrade';
 import { HELPER_OFFER, stepHelper } from './helper';
+import { MARKETPLACE_OFFER, stepMarketplace } from './marketplace';
 import { stepAutoReorder } from './autoReorder';
 import type { GameEvent, GameState, ResearchResult } from './state';
 
@@ -51,6 +52,7 @@ export function monthSteps(): Record<MonthPhase, MonthStep[]> {
       stepCustoms,
       stepUpgrade,
       stepHelper,
+      stepMarketplace,
       stepAutoReorder,
     ],
   };
@@ -71,5 +73,6 @@ export function systemEvents(): EventDef[] {
     UPGRADE_OFFER,
     UPGRADE_READY,
     HELPER_OFFER,
+    MARKETPLACE_OFFER,
   ];
 }

@@ -22,6 +22,7 @@ export type CharacterId =
   | 'boss'
   | 'family'
   | 'backers'
+  | 'marketplace'
   | 'helper';
 
 export interface Choice {
@@ -55,7 +56,8 @@ export type EventKind =
   | 'vatRegistered'
   | 'upgradeOffer'
   | 'upgradeReady'
-  | 'helperOffer';
+  | 'helperOffer'
+  | 'marketplaceOffer';
 
 export interface GameEvent {
   id: number;
