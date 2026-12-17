@@ -5,10 +5,11 @@ import { PROTOTYPE_COST, runway } from './game';
 import { leadTime, manufacturingTip } from './manufacturing';
 import { taxTip } from './tax';
 import { isLaunched, type GameState } from './state';
+import { unitEconomics } from './unitEconomics';
 
 export function mentorTip(s: GameState): string {
   const lastSold = s.history[s.history.length - 1]?.unitsSold ?? 0;
-  const margin = s.ops.price - s.knowledge.unitCost.median - s.ops.shippingPerUnit;
+  const margin = unitEconomics(s).margin;
 
   if (isLaunched(s) && runway(s) < 3) {
     return 'Under three months of runway. Cut spending or raise money now: investors can smell desperation.';

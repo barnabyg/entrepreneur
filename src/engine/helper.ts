@@ -13,6 +13,7 @@ import { FACT_IDS } from './knowledge';
 import { stream } from './rng';
 import type { MonthContext } from './systems';
 import { addFeed, isLaunched, type GameState } from './state';
+import { unitEconomics } from './unitEconomics';
 
 export const HELPER_SALARY = 1_900;
 /** Employer National Insurance and pension on top of the salary. */
@@ -40,7 +41,8 @@ export interface HelperOutlook {
   organic: number;
   /** Extra units a month the helper should bring, on the same estimates. */
   extraUnits: number;
-  /** Profit per unit sold online after VAT, factory cost, shipping and returns. */
+  /** Profit per unit sold online after VAT, factory cost, shipping and returns: the price
+   * panel's margin. */
   margin: number;
   /** Extra sales a month needed to cover the wage. */
   breakEvenUnits: number;
@@ -49,9 +51,8 @@ export interface HelperOutlook {
 
 export function helperOutlook(s: GameState): HelperOutlook {
   const organic = expectedDemand(s.ops, believed(s)).organic;
-  const k = s.knowledge;
-  const net = s.ops.price / (1 + s.ops.vatRate);
-  const margin = net * (1 - k.defect.median) - k.unitCost.median - s.ops.shippingPerUnit;
+  // The price panel's figure: one factory cost, VAT and returns treated the same way.
+  const margin = unitEconomics(s).margin;
   return {
     monthlyCost: HELPER_MONTHLY_COST,
     organic,

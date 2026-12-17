@@ -15,6 +15,7 @@ import { stageMonths } from './pace';
 import { normal, stream } from './rng';
 import type { MonthContext } from './systems';
 import { addFeed, isLaunched, type GameState } from './state';
+import { unitEconomics } from './unitEconomics';
 
 export const UPGRADE_COST = 9_000;
 export const UPGRADE_MONTHS = 2;
@@ -56,7 +57,8 @@ export interface UpgradeOutlook {
   upliftHigh: number;
   /** Extra factory cost per unit, on today's estimate. */
   extraUnitCost: number;
-  /** Extra profit per unit at the middle estimate, if the price rises with it (after VAT). */
+  /** Extra profit per unit at the middle estimate, if the price rises with it (after VAT,
+   * returns and the extra factory cost). */
   gainPerUnit: number;
   /** Units to sell at the middle estimate before the upgrade has paid for itself. */
   breakEvenUnits: number;
@@ -67,9 +69,12 @@ export interface UpgradeOutlook {
 /** What the upgrade looks like on the player's own estimates. */
 export function upgradeOutlook(s: GameState): UpgradeOutlook {
   const months = stageMonths(s, UPGRADE_MONTHS);
-  const extraUnitCost = s.knowledge.unitCost.median * UNIT_COST_RISE;
-  const priceRise = (s.knowledge.wtp.median * UPLIFT_MEDIAN * 0.92) / (1 + s.ops.vatRate);
-  const gainPerUnit = priceRise - extraUnitCost;
+  const now = unitEconomics(s);
+  const extraUnitCost = now.factory * UNIT_COST_RISE;
+  // The price panel's sums at the higher price: VAT and returns rise with the price.
+  const priceRise = s.knowledge.wtp.median * UPLIFT_MEDIAN * 0.92;
+  const raised = unitEconomics({ ...s, ops: { ...s.ops, price: s.ops.price + priceRise } });
+  const gainPerUnit = raised.margin - now.margin - extraUnitCost;
   return {
     cost: UPGRADE_COST,
     months,

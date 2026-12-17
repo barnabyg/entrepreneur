@@ -9,6 +9,7 @@ import { leadTime } from './manufacturing';
 import { HELPER_MONTHLY_COST } from './helper';
 import { CASH_WARNING, canSkip, skipAhead } from './skipAhead';
 import type { EventKind, GameState } from './state';
+import { unitEconomics } from './unitEconomics';
 import { UPGRADE_COST } from './upgrade';
 
 /** Play the careful bot until an event of `kind` waits for an answer. */
@@ -108,6 +109,14 @@ describe('hiring a helper', () => {
     expect(hired.overhead).toBe(not.overhead);
     expect(hired.wages - not.wages).toBe(HELPER_MONTHLY_COST);
     expect(hired.demandWeb).toBeGreaterThan(not.demandWeb * 1.05);
+  });
+
+  it('quotes the same margin per unit as the price panel', () => {
+    for (const productId of ['sprig', 'lumo', 'snug']) {
+      const s = untilOffered('helperOffer', productId);
+      const offer = eventOf(s, 'helperOffer');
+      expect(offer.data.margin).toBeCloseTo(unitEconomics(s).margin, 6);
+    }
   });
 
   it('is offered at most once a run', () => {
