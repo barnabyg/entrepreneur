@@ -270,7 +270,7 @@ Pop-ups lose impact if overused. Three tiers:
 
 ### 9.3 Screens in the mockup
 
-1. Level select, with future levels marked "Coming soon" (they are not built yet), the world seed and a plain statement of how the score works. Each idea card states the founder's hunch honestly at the volumes they can afford: the unit cost in a first small batch (250) before the cost at scale (5,000), with a small cost-by-batch-size chart (make plus ship) against the price people pay. Being punished for skipping research is intended; being misled by the game's own hint is not.
+1. Level select, with future levels marked "Coming soon" (they are not built yet), the world seed and a plain statement of how the score works. Each idea card states the founder's hunch honestly at the volumes they can afford: the unit cost in a first small batch (250) before the cost at scale (5,000) with the tooling and minimum order that scale needs, with a small cost-by-batch-size chart (make plus ship) against the price people pay. Being punished for skipping research is intended; being misled by the game's own hint is not.
 2. Monthly dashboard.
 3. Launch decision, with research options and the forecast distribution.
 4. Result reveal.

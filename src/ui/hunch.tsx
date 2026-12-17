@@ -26,7 +26,11 @@ export function HunchCost({ product }: { product: ProductDef }) {
       <p>
         Your hunch: people pay about {gbp(wtp)}. Each one costs about{' '}
         <strong>{gbp(firstBatch.unitCost)}</strong> to make in a first small batch of{' '}
-        {num(firstBatch.qty)}, and about {gbp(atScale.unitCost)} at {num(atScale.qty)} a time.
+        {num(firstBatch.qty)}, and about {gbp(atScale.unitCost)} at {num(atScale.qty)} a time
+        {atScale.tooling > 0
+          ? `, after ${gbp(atScale.tooling)} of tooling and with orders of at least ${num(atScale.minOrder)}`
+          : ''}
+        .
       </p>
       <svg
         viewBox={`0 0 ${String(W)} ${String(H)}`}

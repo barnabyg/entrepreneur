@@ -261,12 +261,16 @@ export interface HunchPoint {
   qty: number;
   method: MethodId;
   unitCost: number;
+  /** Tooling the method needs before the first unit (0 for none). */
+  tooling: number;
+  /** The smallest order the method's maker takes. */
+  minOrder: number;
 }
 
 export interface HunchCosts {
   /** A first batch a founder on savings can afford: small, so every unit is dear. */
   firstBatch: HunchPoint;
-  /** Volume production, once the money is there. Tooling not included. */
+  /** Volume production, once the money is there. Tooling not in the unit cost: see `tooling`. */
   atScale: HunchPoint;
   /** Every batch size any maker takes, smallest first. */
   curve: HunchPoint[];
@@ -289,7 +293,9 @@ export function hunchCosts(product: ProductDef): HunchCosts {
     for (const m of product.methods) {
       if (!m.sizes.includes(qty)) continue;
       const unitCost = unitCostFor(qty, base * m.effects.unitCost.median);
-      if (!best || unitCost < best.unitCost) best = { qty, method: m.id, unitCost };
+      if (!best || unitCost < best.unitCost) {
+        best = { qty, method: m.id, unitCost, tooling: m.toolingCost, minOrder: m.sizes[0] ?? qty };
+      }
     }
     if (!best) throw new Error(`No maker takes ${String(qty)}`);
     return best;

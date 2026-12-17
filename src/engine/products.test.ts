@@ -14,6 +14,14 @@ describe('the hunch on the idea card', () => {
     expect(h.atScale.unitCost).toBeCloseTo(9.9, 1);
   });
 
+  it('says what the cost at scale needs first: the tooling and the smallest order', () => {
+    // Snug overseas: tooling at 60% of the £14,000 mould, rounded to £500; orders from 2,500.
+    const h = hunchCosts(productById('snug'));
+    expect(h.atScale.tooling).toBe(8_500);
+    expect(h.atScale.minOrder).toBe(2_500);
+    expect(h.firstBatch.tooling).toBe(0);
+  });
+
   it('plots the cheapest way to make each batch size, falling with volume', () => {
     const curve = hunchCosts(productById('sprig')).curve;
     expect(curve.map((p) => p.qty)).toEqual([100, 250, 500, 1000, 2500, 5000, 10000]);
