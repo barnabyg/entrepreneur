@@ -5,11 +5,11 @@
  */
 
 import { MAX_MONTHS } from './calendar';
-import { expectedDemand, REST_OF_RUN, type Facts } from './economics';
+import { expectedDemand, REST_OF_RUN } from './economics';
 import { raiseEvent, type EventDef } from './events';
 import { gbp, num, pct } from './format';
 import { recentSales } from './growth';
-import { FACT_IDS, range90 } from './knowledge';
+import { believedFacts, range90 } from './knowledge';
 import { stream } from './rng';
 import type { MonthContext } from './systems';
 import { postLaunchOfferDue, type OfferWindow } from './postLaunchOffer';
@@ -33,13 +33,6 @@ const WINDOW: OfferWindow = {
 };
 export const HELPER_NAME = 'Ravi Mehta';
 
-/** The player's own estimates as one world, for "what would this do" sums. */
-function believed(s: GameState): Facts {
-  const facts = {} as Facts;
-  for (const id of FACT_IDS) facts[id] = s.knowledge[id].median;
-  return facts;
-}
-
 export interface HelperOutlook {
   monthlyCost: number;
   /** Customers a month who find you without ads, on the player's estimates. */
@@ -59,7 +52,7 @@ export interface HelperOutlook {
 }
 
 export function helperOutlook(s: GameState): HelperOutlook {
-  const organic = expectedDemand(s.ops, believed(s)).organic;
+  const organic = expectedDemand(s.ops, believedFacts(s.knowledge)).organic;
   // The price panel's figure: one factory cost, VAT and returns treated the same way.
   const margin = unitEconomics(s).margin;
   const extraUnits = organic * HELPER_BOOST;

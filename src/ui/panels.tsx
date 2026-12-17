@@ -12,7 +12,7 @@ import {
 } from '../engine/game';
 import { manufacturingBlock } from '../engine/manufacturing';
 import { stageMonths } from '../engine/pace';
-import { confidence, range90, type Estimate } from '../engine/knowledge';
+import { believedFacts, confidence, range90, type Estimate } from '../engine/knowledge';
 import { currentStage, STAGES, stagesDone, type StageId } from '../engine/roadmap';
 import { FACT_LABELS, productById, type FactId } from '../engine/products';
 import type { FeedItem, GameState, ResearchKind } from '../engine/state';
@@ -328,14 +328,7 @@ export function EconomicsPanel({
   onAds: (budget: number) => void;
 }) {
   const { ops, knowledge } = state;
-  const medians = {
-    wtp: knowledge.wtp.median,
-    market: knowledge.market.median,
-    cac: knowledge.cac.median,
-    unitCost: knowledge.unitCost.median,
-    defect: knowledge.defect.median,
-  };
-  const demand = expectedDemand(ops, medians);
+  const demand = expectedDemand(ops, believedFacts(knowledge));
   const units = Math.max(1, demand.web);
   // The same per-unit figures as the business case and the warehouse.
   const unit = unitEconomics(state);

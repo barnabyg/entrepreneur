@@ -4,9 +4,9 @@
  * on how precise those estimates are: research pays twice.
  */
 
-import { expectedDemand, OVERHEAD_SELLING, unitCostFor, type Facts } from './economics';
+import { expectedDemand, OVERHEAD_SELLING, unitCostFor } from './economics';
 import { PROTOTYPE_COST } from './game';
-import { confidence, range90, type Confidence } from './knowledge';
+import { believedFacts, confidence, range90, type Confidence } from './knowledge';
 import { FACT_LABELS, type FactId } from './products';
 import type { GameState } from './state';
 import { defaultOrderSize, unitEconomics } from './unitEconomics';
@@ -132,13 +132,7 @@ export function buildBusinessCase(s: GameState): BusinessCase {
   const precision = assumptions.reduce((sum, a) => sum + a.precision * a.weight, 0);
 
   // Plan-level numbers from the estimates' medians, as if selling from a standing start.
-  const facts: Facts = {
-    wtp: k.wtp.median,
-    market: k.market.median,
-    cac: k.cac.median,
-    unitCost: k.unitCost.median,
-    defect: k.defect.median,
-  };
+  const facts = believedFacts(k);
   const ops = s.ops;
   const demand = expectedDemand(
     { ...ops, cumulativeSold: 0, retailActive: false, modifiers: [], reputation: 4 },

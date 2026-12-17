@@ -54,6 +54,14 @@ export function refine(
   return { median: truth * Math.exp(newSigma * z), sigma: newSigma, source };
 }
 
+/** The player's own estimates as one world (each fact at its median), for "what would this
+ * do" sums. */
+export function believedFacts(knowledge: Knowledge): Facts {
+  const facts = {} as Facts;
+  for (const id of FACT_IDS) facts[id] = knowledge[id].median;
+  return facts;
+}
+
 /** Draw one plausible world from the player's beliefs. */
 export function sampleFacts(knowledge: Knowledge, rng: Rng): Facts {
   const facts = {} as Facts;
