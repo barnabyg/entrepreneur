@@ -71,6 +71,31 @@ describe('profit per unit', () => {
   });
 });
 
+describe('the business case first batch', () => {
+  it("budgets the chosen maker's default order at that size's price", () => {
+    const base = prototyped(3);
+    base.ops.cash = 0;
+    // Small batch: the dialog opens on 250 units; overseas on 5,000 (it takes no fewer than 2,500).
+    for (const [method, units] of [
+      ['smallBatch', 250],
+      ['overseas', 5_000],
+    ] as const) {
+      const s = chooseMethod(base, method);
+      const c = buildBusinessCase(s);
+      expect(c.firstBatch.units).toBe(units);
+      expect(c.firstBatch.cost).toBeCloseTo(
+        units * unitCostFor(units, s.knowledge.unitCost.median),
+        6,
+      );
+      expect(c.cashNeed).toBeGreaterThanOrEqual(Math.round(c.firstBatch.cost));
+    }
+  });
+
+  it('is nothing once a batch has been ordered', () => {
+    expect(buildBusinessCase(placeOrder(prototyped(5), 500)).firstBatch.cost).toBe(0);
+  });
+});
+
 describe('factory deliveries', () => {
   it('are reported for the month they arrived in, the month the order said', () => {
     // Seed 2: no customs hold delays this shipment.

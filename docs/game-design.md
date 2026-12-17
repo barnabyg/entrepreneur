@@ -103,7 +103,7 @@ Each option has a different cost and changes how the rest of the game plays:
 - **Friends and family.** £10,000–20,000 for a small stake or as a loan. Cheap money with non-financial costs: if the company fails, the post-mortem notes whose savings were lost.
 - **Grants.** An innovation grant of around £25,000 with no equity or repayment, but it takes three months to decide and needs a business case. Only some applications succeed.
 
-**Business cases.** Grants and bank loans need a one-page business case, generated from the player's current estimates: market size, price, unit cost, cash forecast. Approval odds depend on how precise those estimates are, so a plan built on gut feeling is usually rejected. Research therefore pays twice: it improves decisions and it unlocks money. The applicant sees their business case as the lender sees it, with weak assumptions highlighted.
+**Business cases.** Grants and bank loans need a one-page business case, generated from the player's current estimates: market size, price, unit cost, cash forecast. Approval odds depend on how precise those estimates are, so a plan built on gut feeling is usually rejected. Research therefore pays twice: it improves decisions and it unlocks money. The applicant sees their business case as the lender sees it, with weak assumptions highlighted. Its "cash still needed" budgets the prototype, a first batch at the chosen maker's default order size (one it actually takes) and that size's estimated price, and three months of selling costs.
 
 Ownership is shown as a pie or bar that shrinks with each investment round.
 

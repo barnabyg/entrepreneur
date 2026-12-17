@@ -174,7 +174,11 @@ export function BusinessCaseModal({
           <Figure
             label="Cash still needed"
             value={gbp(c.cashNeed)}
-            note="prototype, first 1,000 units and three months' selling"
+            note={
+              c.firstBatch.units > 0
+                ? `prototype, a first batch of ${num(c.firstBatch.units)} (${gbp(c.firstBatch.cost)}) and three months' selling`
+                : "prototype and three months' selling"
+            }
           />
         </div>
         <div>

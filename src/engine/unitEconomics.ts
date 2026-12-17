@@ -18,7 +18,7 @@ export interface FactoryCost {
 }
 
 /** The order size the order dialog opens on, for estimates before anything is ordered. */
-function defaultOrderSize(s: GameState): number {
+export function defaultOrderSize(s: GameState): number {
   const sizes = orderSizes(s);
   return sizes[1] ?? sizes[0] ?? 1_000;
 }
