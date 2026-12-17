@@ -1360,20 +1360,6 @@ input[type='range'] {
   color: var(--teal-dark);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .stat-value.pulse {
-    animation: none;
-  }
-
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
-  }
-}
-
 /* ---------- Funding routes ---------- */
 
 .routes {
@@ -1761,12 +1747,6 @@ input[type='range'] {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .pending-app svg {
-    animation: none;
-  }
-}
-
 /* ---------- Tax ---------- */
 
 .stat-small {
@@ -2034,12 +2014,6 @@ input[type='range'] {
   color: var(--orange-dark);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .tax-pin.soon .tax-pin-dot {
-    animation: none;
-  }
-}
-
 /* ---------- VAT ---------- */
 
 .tax-strip.with-vat .tax-track {
@@ -2255,4 +2229,22 @@ input[type='range'] {
 .margin-bar .neg {
   right: 50%;
   background: var(--orange);
+}
+
+/* ---------- Reduced motion: every override lives here, after the rules it overrides ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .stat-value.pulse,
+  .pending-app svg,
+  .tax-pin.soon .tax-pin-dot {
+    animation: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
 }
