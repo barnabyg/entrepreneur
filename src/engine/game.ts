@@ -16,6 +16,7 @@ import { normal, normalCdf, stream } from './rng';
 import { applyPopupBudget } from './popups';
 import { resolveStatus } from './status';
 import { initialTax } from './tax';
+import { initialGrowth } from './growth';
 import { monthSteps, systemEvents, type MonthContext } from './systems';
 import {
   addFeed,
@@ -108,6 +109,7 @@ export function newGame(productId: string, seed: number): GameState {
       salary: DAY_JOB_INCOME,
       vatRate: 0,
       vatCollected: 0,
+      payroll: 0,
     },
     ownership: 1,
     status: 'playing',
@@ -128,8 +130,10 @@ export function newGame(productId: string, seed: number): GameState {
     prototype: { status: 'none', readyMonth: 0, iterating: false },
     crowdfunding: { status: 'none', goalUnits: 0, pledgedUnits: 0, success: false },
     offersMade: [],
+    eventHistory: {},
     funding: initialFunding(),
     tax: initialTax(),
+    growth: initialGrowth(),
     stats: {
       firstOrder: null,
       unitsOrdered: 0,

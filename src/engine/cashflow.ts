@@ -25,6 +25,7 @@ export const CASH_CATEGORIES = [
   'shipping',
   'storage',
   'overhead',
+  'wages',
   'research',
   'development',
   'fees',
@@ -52,6 +53,7 @@ export const CASH_LABELS: Record<CashCategory, string> = {
   shipping: 'Shipping & fees',
   storage: 'Storage',
   overhead: 'Running costs',
+  wages: 'Staff wages',
   research: 'Research',
   development: 'Prototype & tooling',
   fees: 'Fees',
@@ -119,6 +121,7 @@ export function recordTurn(s: GameState, core: CoreResult): void {
   note(s, 'shipping', -core.shipping);
   note(s, 'storage', -core.storage);
   note(s, 'overhead', -core.overhead);
+  note(s, 'wages', -core.wages);
   note(s, 'interest', -core.loanInterest);
   note(s, 'loanRepayment', -(core.loanPayments - core.loanInterest));
 }

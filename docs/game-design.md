@@ -130,6 +130,7 @@ Turning down an investor or the bank is a real choice, but when the company then
 - Events come from a weighted deck, partly shared, partly level-specific: supplier price rises, defects, retailer interest, a competitor's move, press coverage, an employee's raise request.
 - Many events present a choice with a trade-off (time, cash or risk).
 - See section 9.2 for how events are presented.
+- **No identical repeats.** Recurring dice events (press, rival price cuts, defects, delays, warehouse damage) have a cooldown of several months and come back in different words each time (a different rival, a different cut, a podcast instead of a blog). One-off events, such as the supplier price rise, happen once. Defects and warehouse damage have short cooldowns on purpose: a fault you live with, or a warehouse full of stock, keeps costing you.
 
 ### 6.7 Mentor
 
@@ -217,6 +218,19 @@ The product isn't free. Before prototyping, the player makes two choices, each d
 The true cost, quality, lead time and customs risk of each combination are hidden facts; order minimums are quoted and known. A prototype narrows cost and quality and brings a firm lead-time quote, and each shipment received narrows the customs risk; a second prototype round costs more time and money but can lower the defect rate before the player commits to tooling. The chosen design appears on the dashboard as a spec sheet: material, method, estimated unit cost, defect risk and lead time.
 
 The fixed-versus-variable cost trade-off is the point. The cheapest unit cost needs the most money up front, which collides with the tight starting cash.
+
+#### 8.2.2 After launch: the middle game
+
+Once the shop is selling, the player is offered a few decisions with real trade-offs, each once a run and at most one a month. Each shows its numbers and its uncertainty, and each can be judged well or badly from what the player already knows: their sales rate, their margin, their market estimate and the months left.
+
+- **Product upgrade** (months 12–26, at least three months after launch). Mei Lin can make an improved version for £9,000, ready in two months (four on the day job). Customers will pay more for it: 9 times in 10 between 0% and 14% more, 6% in the middle, revealed when it goes on sale. Each unit costs 5% more to make, and the price does not rise by itself. The pop-up shows how many units it takes to pay back at the middle estimate, next to the player's sales rate and the months left. Good for a busy shop with time left; a loss for a small shop or late in the level.
+- **Hire a helper** (months 14–30, at least four months after launch). Ravi Mehta would cost £1,900 a month plus £350 of employer National Insurance and pension: £2,250 a month for the rest of the run, shown as "Staff wages" in the cash breakdown. He brings 40% more customers who find you without ads. The pop-up shows the extra margin he might bring as a range (it scales with the market-size estimate, so research narrows it) against his cost, and how many extra sales a month he needs to pay his way. Worth it with a big market and a good margin; a drain otherwise.
+- **Shop chain** (existing retail offer): more volume at half the price, paid 60 days later.
+
+Quiet months need less clicking:
+
+- **Auto-reorder.** A standing instruction: when stock plus orders on the way cover fewer than N months of recent sales (1–6, default lead time + 1), order the chosen batch again at the end of the month. It only orders when the cash covers the whole batch, deposit and balance, and notes in the feed when it could not.
+- **Skip ahead** (to the next decision). Ends months one after another, at most 12, until something needs the player: any full pop-up, any bad news, a launch result, cash under £10,000, bills due within two months that the cash cannot meet, stock that runs out before a new batch could arrive, a decision waiting in the inbox, or the last month (always played by hand). It is not available before launch.
 
 ### 8.3 Research options
 

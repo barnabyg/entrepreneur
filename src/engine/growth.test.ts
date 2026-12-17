@@ -1,0 +1,194 @@
+import { describe, expect, it } from 'vitest';
+import { setAutoReorder } from './autoReorder';
+import { careful } from './bots';
+import { OVERHEAD_SELLING } from './economics';
+import { blockingEvents, endMonth, newGame, respond } from './game';
+import { HELPER_MONTHLY_COST } from './helper';
+import { CASH_WARNING, canSkip, skipAhead } from './skipAhead';
+import type { EventKind, GameState } from './state';
+import { UPGRADE_COST } from './upgrade';
+
+/** Play the careful bot until an event of `kind` waits for an answer. */
+function untilOffered(kind: EventKind, productId = 'sprig', seeds = 20): GameState {
+  for (let seed = 1; seed <= seeds; seed++) {
+    let s = newGame(productId, seed);
+    while (s.status === 'playing') {
+      s = endMonth(careful(s)).state;
+      if (s.inbox.some((e) => e.kind === kind)) return s;
+    }
+  }
+  throw new Error(`No ${kind} in ${seeds} seeds`);
+}
+
+function eventOf(s: GameState, kind: EventKind) {
+  const e = s.inbox.find((x) => x.kind === kind);
+  if (!e) throw new Error(`No ${kind} waiting`);
+  return e;
+}
+
+/** Answer whatever else is waiting, then end months with no other player action. */
+function endMonths(input: GameState, n: number): GameState {
+  let s = input;
+  for (let i = 0; i < n && s.status === 'playing'; i++) {
+    for (const e of blockingEvents(s)) s = respond(s, e.id, 'decline');
+    s = endMonth(s).state;
+  }
+  return s;
+}
+
+/** A launched shop well stocked and with money in the bank: a quiet month. */
+function quietShop(): GameState {
+  let s = newGame('sprig', 3);
+  while (s.status === 'playing' && s.ops.month < 18) s = endMonth(careful(s)).state;
+  s = careful(s);
+  s.ops.cash = 80_000;
+  s.ops.stock = 20_000;
+  return s;
+}
+
+describe('product upgrade', () => {
+  it('is offered at most once a run, after launch, with its cost and a range for the gain', () => {
+    let offered = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      let s = newGame('lumo', seed);
+      let count = 0;
+      while (s.status === 'playing') {
+        const { state, report } = endMonth(careful(s));
+        for (const e of report.events.filter((x) => x.kind === 'upgradeOffer')) {
+          count++;
+          expect(state.stats.launchMonth).not.toBeNull();
+          expect(e.month).toBeGreaterThan(state.stats.launchMonth ?? Infinity);
+          expect(e.data.cost).toBe(UPGRADE_COST);
+          expect(e.data.upliftLow).toBeLessThan(e.data.upliftMid ?? 0);
+          expect(e.data.upliftMid).toBeLessThan(e.data.upliftHigh ?? 0);
+        }
+        s = state;
+      }
+      expect(count).toBeLessThanOrEqual(1);
+      offered += count;
+    }
+    expect(offered).toBeGreaterThan(5);
+  });
+
+  it('costs money now and raises what customers will pay once it is ready', () => {
+    const s = untilOffered('upgradeOffer');
+    const offer = eventOf(s, 'upgradeOffer');
+    const accepted = respond(s, offer.id, 'accept');
+    expect(accepted.ops.cash).toBe(s.ops.cash - UPGRADE_COST);
+    const later = endMonths(accepted, 4);
+    expect(later.world.wtp).toBeGreaterThan(s.world.wtp);
+    // Early buyers tell the player roughly what the new version is worth.
+    expect(later.knowledge.wtp.source).toBe('Upgrade buyers');
+    expect(later.world.unitCost).toBeGreaterThan(s.world.unitCost);
+    expect(later.feed.some((f) => f.text.includes('upgrade'))).toBe(true);
+
+    const declined = endMonths(respond(s, offer.id, 'decline'), 4);
+    expect(declined.world.wtp).toBe(s.world.wtp);
+  });
+
+  it('cannot be paid for without the cash', () => {
+    const s = untilOffered('upgradeOffer');
+    s.ops.cash = UPGRADE_COST - 1;
+    const after = respond(s, eventOf(s, 'upgradeOffer').id, 'accept');
+    expect(after.ops.cash).toBe(UPGRADE_COST - 1);
+    expect(endMonths(after, 4).world.wtp).toBe(s.world.wtp);
+  });
+});
+
+describe('hiring a helper', () => {
+  it('adds a monthly wage to running costs and brings in more customers', () => {
+    const s = untilOffered('helperOffer');
+    const offer = eventOf(s, 'helperOffer');
+    expect(offer.data.monthlyCost).toBe(HELPER_MONTHLY_COST);
+    const hired = endMonth(respond(s, offer.id, 'accept')).report.core;
+    const not = endMonth(respond(s, offer.id, 'decline')).report.core;
+    expect(hired.overhead).toBe(not.overhead);
+    expect(hired.wages - not.wages).toBe(HELPER_MONTHLY_COST);
+    expect(hired.demandWeb).toBeGreaterThan(not.demandWeb * 1.05);
+  });
+
+  it('is offered at most once a run', () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      let s = newGame('snug', seed);
+      let count = 0;
+      while (s.status === 'playing') {
+        const { state, report } = endMonth(careful(s));
+        count += report.events.filter((e) => e.kind === 'helperOffer').length;
+        s = state;
+      }
+      expect(count).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+describe('auto-reorder', () => {
+  it('reorders the same size when cover falls below the threshold', () => {
+    let s = quietShop();
+    s.ops.stock = 10;
+    s.ops.orders = [];
+    s = setAutoReorder(s, { qty: 2_500, belowMonths: 3 });
+    const next = endMonth(s).state;
+    expect(next.ops.orders.map((o) => o.qty)).toEqual([2_500]);
+    // Plenty on order now: no second order next month.
+    expect(endMonth(next).state.ops.orders.length).toBe(1);
+  });
+
+  it('does nothing while cover is above the threshold, or when cash cannot pay for the batch', () => {
+    const stocked = setAutoReorder(quietShop(), { qty: 2_500, belowMonths: 3 });
+    expect(endMonth(stocked).state.ops.orders).toEqual(stocked.ops.orders);
+
+    let broke = quietShop();
+    broke.ops.stock = 10;
+    broke.ops.orders = [];
+    broke.ops.cash = 12_000;
+    broke = setAutoReorder(broke, { qty: 2_500, belowMonths: 3 });
+    expect(endMonth(broke).state.ops.orders).toEqual([]);
+  });
+
+  it('is off by default', () => {
+    const s = quietShop();
+    s.ops.stock = 10;
+    s.ops.orders = [];
+    expect(endMonth(s).state.ops.orders).toEqual([]);
+  });
+});
+
+describe('skip to the next decision', () => {
+  it('is not available before launch or while a decision waits', () => {
+    expect(canSkip(newGame('sprig', 1))).not.toBeNull();
+    const offered = untilOffered('upgradeOffer');
+    expect(canSkip(offered)).not.toBeNull();
+    expect(canSkip(quietShop())).toBeNull();
+  });
+
+  it('ends quiet months until something needs the player, and says why it stopped', () => {
+    const start = quietShop();
+    const { state, reports, reason } = skipAhead(start);
+    expect(reports.length).toBeGreaterThan(0);
+    expect(state.ops.month).toBe(start.ops.month + reports.length);
+    expect(reason.length).toBeGreaterThan(0);
+    // It stopped because the player is needed, or because skipping on would be unsafe.
+    const needed = blockingEvents(state).length > 0 || canSkip(state) !== null;
+    expect(needed).toBe(true);
+    // Every month before the last was quiet: nothing to answer.
+    for (const r of reports.slice(0, -1)) {
+      expect(r.events.filter((e) => e.tier === 'modal')).toEqual([]);
+    }
+  });
+
+  it('stops at once when cash runs low', () => {
+    const s = quietShop();
+    s.ops.cash = 9_000;
+    s.ops.adBudget = 0;
+    expect(canSkip(s)).toMatch(/cash/i);
+    // Just above the line, and a month that loses money: one month played, then it stops.
+    const low = quietShop();
+    low.ops.cash = CASH_WARNING + OVERHEAD_SELLING / 2;
+    low.ops.price = 1;
+    low.ops.adBudget = 0;
+    low.offersMade.push('upgradeOffer', 'helperOffer');
+    const { reports, reason } = skipAhead(low);
+    expect(reports.length).toBe(1);
+    expect(reason).toMatch(/cash/i);
+  });
+});

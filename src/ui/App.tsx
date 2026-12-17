@@ -40,6 +40,8 @@ import { MonthProgress, OwnershipStat } from './score';
 import { EndScreen, StartScreen } from './screens';
 import { NextTaxStat, TaxCalendar } from './tax';
 import { AnimatedNumber } from './widgets';
+import { SkipControls } from './autopilot';
+import { skipToasts } from './skipToasts';
 import type { Update } from './update';
 
 function readSetup(): { seed: number; productId: string } {
@@ -195,18 +197,30 @@ function Game({
         <OwnershipStat ownership={game.ownership} />
         <NextTaxStat state={game} />
         <MonthProgress month={game.ops.month} />
-        <button
-          type="button"
-          className="btn btn-primary btn-big"
-          disabled={busy || blocking.length > 0}
-          title={blocking.length > 0 ? 'Answer the open decision first' : undefined}
-          onClick={() => {
-            const result = endMonth(game);
-            setPlayback({ report: result.report, next: result.state });
-          }}
-        >
-          End month →
-        </button>
+        <div className="end-month">
+          <SkipControls
+            state={game}
+            busy={busy}
+            update={update}
+            onSkipped={(r) => {
+              setToasts((t) => [...skipToasts(r, () => toastId.current++), ...t].slice(0, 6));
+              const last = r.reports.at(-1);
+              if (last) setPlayback({ report: last, next: r.state });
+            }}
+          />
+          <button
+            type="button"
+            className="btn btn-primary btn-big"
+            disabled={busy || blocking.length > 0}
+            title={blocking.length > 0 ? 'Answer the open decision first' : undefined}
+            onClick={() => {
+              const result = endMonth(game);
+              setPlayback({ report: result.report, next: result.state });
+            }}
+          >
+            End month →
+          </button>
+        </div>
       </header>
 
       <div className="layout">

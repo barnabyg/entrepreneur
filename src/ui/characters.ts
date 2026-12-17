@@ -34,6 +34,13 @@ export const CHARACTERS: Record<CharacterId, Character> = {
     bg: '#0E7490',
     fg: '#FFFFFF',
   },
+  helper: {
+    name: 'Ravi Mehta',
+    role: 'Wants to join you',
+    initials: 'RM',
+    bg: '#0F766E',
+    fg: '#FFFFFF',
+  },
   rival: { name: 'A rival', role: 'Competition', initials: 'RV', bg: '#B91C1C', fg: '#FFFFFF' },
   boss: {
     name: 'Sue Park',

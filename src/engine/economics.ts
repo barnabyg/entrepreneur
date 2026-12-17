@@ -68,6 +68,8 @@ export interface Ops {
   vatRate: number;
   /** VAT collected this quarter and not yet billed: in the bank, but the tax office's. */
   vatCollected: number;
+  /** Monthly wages and employer costs of staff: a running cost like overhead. */
+  payroll: number;
 }
 
 export interface CoreResult {
@@ -88,6 +90,8 @@ export interface CoreResult {
   shipping: number;
   ads: number;
   overhead: number;
+  /** Staff wages and employer costs. */
+  wages: number;
   storage: number;
   loanPayments: number;
   /** Interest part of this month's loan payments: a cost for profit tax. */
@@ -194,6 +198,7 @@ export function simulateMonth(ops: Ops, facts: Facts, zWeb: number, zRetail: num
 
   const shipping = (unitsWeb + unitsBackers) * ops.shippingPerUnit;
   const overhead = selling || ops.cumulativeSold > 0 ? OVERHEAD_SELLING : OVERHEAD_PRE_LAUNCH;
+  const wages = ops.payroll;
   const storage = ops.stock * ops.storagePerUnit;
   let loanPayments = 0;
   let loanInterest = 0;
@@ -214,6 +219,7 @@ export function simulateMonth(ops: Ops, facts: Facts, zWeb: number, zRetail: num
     ads -
     shipping -
     overhead -
+    wages -
     storage -
     loanPayments +
     ops.salary;
@@ -229,7 +235,7 @@ export function simulateMonth(ops: Ops, facts: Facts, zWeb: number, zRetail: num
   ops.vatCollected += vat;
 
   const operatingProfit =
-    revenueWeb + revenueRetail - refunds - vat - cogs - shipping - ads - overhead - storage;
+    revenueWeb + revenueRetail - refunds - vat - cogs - shipping - ads - overhead - wages - storage;
 
   return {
     arrivedUnits,
@@ -249,6 +255,7 @@ export function simulateMonth(ops: Ops, facts: Facts, zWeb: number, zRetail: num
     shipping,
     ads,
     overhead,
+    wages,
     storage,
     loanPayments,
     loanInterest,

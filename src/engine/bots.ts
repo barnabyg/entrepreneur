@@ -32,7 +32,8 @@ import {
 import { applyGrant } from './grant';
 import { productById } from './products';
 import { percentile } from './rng';
-import type { GameState } from './state';
+import { recentSales } from './growth';
+import type { GameEvent, GameState } from './state';
 import { taxCalendar } from './tax';
 
 export type Strategy = (s: GameState) => GameState;
@@ -78,9 +79,9 @@ function makeAbout(input: GameState, units: number, keep = 0): GameState {
   return s;
 }
 
-function answerAll(s: GameState, pick: (kind: string) => string): GameState {
+function answerAll(s: GameState, pick: (kind: string, e: GameEvent) => string): GameState {
   let state = s;
-  for (const e of blockingEvents(state)) state = respond(state, e.id, pick(e.kind));
+  for (const e of blockingEvents(state)) state = respond(state, e.id, pick(e.kind, e));
   return state;
 }
 
@@ -131,8 +132,19 @@ function borrowIfSound(s: GameState): GameState {
 }
 
 export const careful: Strategy = (input) => {
-  let s = answerAll(input, (kind) => {
+  let s = answerAll(input, (kind, e) => {
     if (kind === 'defectFound') return 'fix';
+    // An upgrade only pays with the sales and the months to earn it back, and spare cash.
+    if (kind === 'upgradeOffer') {
+      const units = recentSales(input) * (e.data.monthsToSell ?? 0);
+      const spare = input.ops.cash - (e.data.cost ?? 0) - taxReserve(input) - 2 * OVERHEAD_SELLING;
+      return units > 1.5 * (e.data.breakEvenUnits ?? Infinity) && spare > 0 ? 'accept' : 'decline';
+    }
+    // A hire must bring clearly more margin than the wage, on the bot's own estimates.
+    if (kind === 'helperOffer') {
+      const pays = (e.data.extraUnits ?? 0) > 1.3 * (e.data.breakEvenUnits ?? Infinity);
+      return pays && (e.data.monthsLeft ?? 0) >= 8 ? 'accept' : 'decline';
+    }
     if (kind === 'competitorCut') return 'hold';
     // Raise while there is no revenue yet, or when cash is running short.
     if (kind === 'angelOffer') {
