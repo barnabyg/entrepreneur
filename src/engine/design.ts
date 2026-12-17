@@ -38,6 +38,8 @@ export interface DesignState {
   toolingBought: number;
   /** Extra prototype rounds run to lower the defect rate. */
   iterations: number;
+  /** The first tooling paid for: when, how much, and whether demand was still untested. */
+  firstTooling: { month: number; cost: number; demandUntested: boolean } | null;
 }
 
 /** Rebuilding the prototype in a new material. Takes as long as a prototype. */
@@ -55,6 +57,7 @@ export function initialDesign(): DesignState {
     tooling: { status: 'none', method: null, readyMonth: 0 },
     toolingBought: 0,
     iterations: 0,
+    firstTooling: null,
   };
 }
 
@@ -69,7 +72,7 @@ export function chosenMaterial(s: GameState): MaterialDef | null {
 
 /** Hidden multipliers for one material. Drawn from its own stream, so the same seed and
  * the same choice always give the same truth, whatever was picked before. */
-function materialTruth(s: GameState, material: MaterialDef): Record<DesignFact, number> {
+export function materialTruth(s: GameState, material: MaterialDef): Record<DesignFact, number> {
   const truth = { ...NEUTRAL };
   for (const fact of DESIGN_FACTS) {
     const e = material.effects[fact];

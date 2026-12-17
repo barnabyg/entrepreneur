@@ -2166,3 +2166,93 @@ input[type='range'] {
   padding: 0 4px;
   color: #fde68a;
 }
+
+.design-truth {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  margin-top: 6px;
+}
+
+.design-truth + .design-truth {
+  margin-top: 18px;
+}
+
+.design-truth th,
+.design-truth td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.design-truth thead th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.design-truth th:first-child {
+  text-align: left;
+  font-weight: 600;
+}
+
+.design-truth tr.chosen {
+  background: rgba(15, 118, 110, 0.07);
+}
+
+.design-truth-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.design-truth-tag {
+  margin-left: 8px;
+}
+
+.design-truth .margin-col {
+  width: 34%;
+}
+
+.design-truth td.margin-col {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+.margin-bar {
+  position: relative;
+  flex: 1;
+  height: 10px;
+  min-width: 80px;
+}
+
+.margin-bar::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  bottom: -3px;
+  width: 1px;
+  background: var(--ink-2);
+}
+
+.margin-bar span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 3px;
+}
+
+.margin-bar .pos {
+  left: 50%;
+  background: var(--teal);
+}
+
+.margin-bar .neg {
+  right: 50%;
+  background: var(--orange);
+}

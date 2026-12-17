@@ -6,6 +6,7 @@
 import type { Application } from './applications';
 import { raiseEvent, type EventDef } from './events';
 import type { Lesson } from './postmortem';
+import { companyValue } from './score';
 import { stream } from './rng';
 import type { MonthContext } from './systems';
 import { addFeed, isLaunched, type GameState } from './state';
@@ -42,10 +43,12 @@ export interface FundingState {
   family: FamilyMoney | null;
   /** Grant and bank loan applications, pending and decided. */
   applications: Application[];
+  /** Month a rival launched first while you kept the day job, if one did. */
+  rivalMonth: number | null;
 }
 
 export function initialFunding(): FundingState {
-  return { dayJob: true, family: null, applications: [] };
+  return { dayJob: true, family: null, applications: [], rivalMonth: null };
 }
 
 const fmt = (n: number) => Math.round(n).toLocaleString('en-GB');
@@ -155,22 +158,64 @@ export function stepRival(s: GameState, ctx: MonthContext): void {
   const rng = stream(s.seed, 'rival', ctx.month);
   if (rng() >= RIVAL_CHANCE) return;
   s.offersMade.push(RIVAL_LAUNCH.kind);
+  s.funding.rivalMonth = ctx.month;
   ctx.events.push(raiseEvent(s, RIVAL_LAUNCH, rng));
 }
 
-/** Post-mortem: whose savings went down with the company. */
+/** Post-mortem: family savings lost, funding that came too slowly or cost too much, and a
+ * rival who beat a part-time founder to market. */
 export function fundingLessons(s: GameState): Lesson[] {
+  const lessons: Lesson[] = [];
   const family = s.funding.family;
-  if (s.status !== 'lost' || !family) return [];
-  return [
-    {
+  if (s.status === 'lost' && family) {
+    lessons.push({
       big: `€${fmt(family.amount)}`,
       title: `of ${family.whose} savings, lost`,
       body: `${capitalise(family.who)} put it in for ${pct(family.share)} of the company in month ${family.month}. It went down with the business.`,
       lesson: 'Family money is cheap until it is gone. Only take what they can afford to lose.',
       severity: family.amount * 1.2,
-    },
-  ];
+    });
+  }
+
+  const waiting = s.funding.applications.find((a) => a.status === 'pending');
+  if (s.status === 'lost' && waiting) {
+    const what = waiting.kind === 'grant' ? 'grant' : 'bank loan';
+    lessons.push({
+      big: `€${fmt(waiting.amount)}`,
+      title: `waiting on a ${what} decision when the cash ran out`,
+      body: `You applied in month ${waiting.appliedMonth}. The decision was due at the end of month ${waiting.decideMonth}, too late to help.`,
+      lesson: 'Slow money needs a long runway. Apply while there are months of cash left.',
+      severity: 18_000 + waiting.amount * 0.2,
+    });
+  }
+
+  const given = 1 - s.ownership;
+  if (s.status === 'won' && s.stats.investorTaken && given >= 0.3) {
+    const value = companyValue(s);
+    const grant = s.funding.applications.some((a) => a.kind === 'grant');
+    lessons.push({
+      big: pct(given),
+      title: 'of the company given away for funding',
+      body: `The company is worth about €${fmt(value)}, and €${fmt(value * given)} of that is now your funders'. ${grant ? 'Grants and loans cost no shares at all.' : 'You never tried the innovation grant, which costs no shares at all.'}`,
+      lesson: 'Equity is the dearest money there is. Use it for what grants and loans cannot fund.',
+      severity: 4_000 + value * given * 0.1,
+    });
+  }
+
+  if (s.funding.rivalMonth !== null) {
+    const launched = isLaunched(s);
+    lessons.push({
+      big: `Month ${s.funding.rivalMonth}`,
+      title: 'a rival launched first',
+      body: launched
+        ? 'You were still building in the evenings around the day job. The rival took about a quarter of the customers who would have found you by word of mouth.'
+        : 'You were still building in the evenings around the day job, and never caught up.',
+      lesson:
+        'The day job pays the bills but doubles every stage. Go full time once the idea is proven.',
+      severity: 8_000 + s.stats.unitsSold * 2,
+    });
+  }
+  return lessons;
 }
 
 function capitalise(text: string): string {

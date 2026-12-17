@@ -1,5 +1,6 @@
 /** End-of-run analysis: separates bad luck from bad decisions. */
 
+import { designLessons } from './designTruth';
 import { fundingLessons } from './funding';
 import { taxHeadline, taxLessons } from './tax';
 import { range90 } from './knowledge';
@@ -46,10 +47,8 @@ export function luckLabel(p: number | null): string {
   return 'Lucky';
 }
 
-export function analyse(s: GameState): PostMortem {
-  const product = productById(s.productId);
-  const lucks = s.stats.lucks;
-  const luckAverage = lucks.length > 0 ? lucks.reduce((a, b) => a + b, 0) / lucks.length : null;
+/** Every lesson the run teaches, most important first. `analyse` shows the top three. */
+export function findLessons(s: GameState): Lesson[] {
   const avgPrice = s.stats.unitsSold > 0 ? s.stats.priceUnits / s.stats.unitsSold : s.ops.price;
   const avgUnitCost = s.ops.stock > 0 ? s.ops.stockValue / s.ops.stock : s.world.unitCost;
   const stockValue = s.ops.stockValue;
@@ -170,8 +169,18 @@ export function analyse(s: GameState): PostMortem {
 
   lessons.push(...fundingLessons(s));
   lessons.push(...taxLessons(s));
+  lessons.push(...designLessons(s));
 
-  lessons.sort((a, b) => b.severity - a.severity);
+  return lessons.sort((a, b) => b.severity - a.severity);
+}
+
+export function analyse(s: GameState): PostMortem {
+  const product = productById(s.productId);
+  const lucks = s.stats.lucks;
+  const luckAverage = lucks.length > 0 ? lucks.reduce((a, b) => a + b, 0) / lucks.length : null;
+  const stockValue = s.ops.stockValue;
+  const owed = s.ops.receivables.reduce((n, r) => n + r.amount, 0);
+  const lessons = findLessons(s);
 
   let headline: string;
   if (s.status === 'won') {

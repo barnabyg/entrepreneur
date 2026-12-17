@@ -7,7 +7,16 @@ import {
   MATERIAL_CHANGE_COST,
   materialOutlook,
 } from './design';
-import { buildPrototype, canBuildPrototype, endMonth, newGame, PROTOTYPE_COST } from './game';
+import {
+  buildPrototype,
+  buyResearch,
+  canBuildPrototype,
+  endMonth,
+  newGame,
+  PROTOTYPE_COST,
+} from './game';
+import { approvalChance, buildBusinessCase, GRANT_APPETITE } from './businessCase';
+import { confidence } from './knowledge';
 import { PRODUCTS, productById } from './products';
 import { currentStage, stagesDone } from './roadmap';
 import type { GameState } from './state';
@@ -141,5 +150,20 @@ describe('design: materials', () => {
     const s = prototyped('sprig', 21, 'glass');
     s.stats.unitsOrdered = 500;
     expect(canChangeMaterial(s, 'ceramic')).toMatch(/order/i);
+  });
+});
+
+describe('choosing a material after a survey', () => {
+  it('keeps what the survey taught about willingness to pay', () => {
+    let s = buyResearch(newGame('sprig', 7), 'survey');
+    s = advance(s, 1);
+    expect(s.knowledge.wtp.source).toBe('Customer survey');
+    const before = approvalChance(buildBusinessCase(s), GRANT_APPETITE);
+    const after = chooseMaterial(s, 'glass');
+    expect(after.knowledge.wtp.source).toBe('Customer survey');
+    expect(confidence(after.knowledge.wtp)).toBe('solid');
+    // Only the material's own uncertainty is added on top of the survey.
+    expect(after.knowledge.wtp.sigma).toBeLessThan(0.11);
+    expect(approvalChance(buildBusinessCase(after), GRANT_APPETITE)).toBeGreaterThan(before * 0.95);
   });
 });

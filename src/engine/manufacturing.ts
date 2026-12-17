@@ -37,7 +37,7 @@ export function chosenMethod(s: GameState): MethodDef | null {
 }
 
 /** Hidden multipliers for one method, from its own stream: same seed, same choice, same truth. */
-function methodTruth(s: GameState, method: MethodDef): Record<MethodFact, number> {
+export function methodTruth(s: GameState, method: MethodDef): Record<MethodFact, number> {
   const truth = { ...NEUTRAL };
   for (const fact of METHOD_FACTS) {
     const e = method.effects[fact];
@@ -146,6 +146,11 @@ export function commissionTooling(state: GameState): GameState {
   s.ops.cash -= method.toolingCost;
   s.ledger.prototype += method.toolingCost;
   s.design.toolingBought++;
+  s.design.firstTooling ??= {
+    month: s.ops.month,
+    cost: method.toolingCost,
+    demandUntested: demandUntested(s),
+  };
   const readyMonth = s.ops.month + method.toolingMonths - 1;
   s.design.tooling = { status: 'building', method: method.id, readyMonth };
   addFeed(
@@ -153,6 +158,12 @@ export function commissionTooling(state: GameState): GameState {
     `Paid €${fmt(method.toolingCost)} for the ${toolingName(method)}. Ready at the end of month ${readyMonth}.${scrapped ? ' The old one is scrap.' : ''}`,
   );
   return s;
+}
+
+/** No sales yet, and what customers pay, how many there are or what they cost is a guess. */
+function demandUntested(s: GameState): boolean {
+  const k = s.knowledge;
+  return s.stats.unitsSold === 0 && Math.max(k.wtp.sigma, k.market.sigma, k.cac.sigma) > 0.3;
 }
 
 export function toolingName(method: MethodDef): string {

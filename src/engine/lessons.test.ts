@@ -1,0 +1,127 @@
+import { describe, expect, it } from 'vitest';
+import { careful, reckless } from './bots';
+import { applyGrant } from './grant';
+import { buildPrototype, endMonth, newGame } from './game';
+import { quitDayJob } from './funding';
+import { chooseMaterial } from './design';
+import { chooseMethod, commissionTooling } from './manufacturing';
+import { findLessons } from './postmortem';
+import { designTruth } from './designTruth';
+import { productById } from './products';
+import type { GameState } from './state';
+
+function playOut(s: GameState, strategy: (s: GameState) => GameState = (x) => x): GameState {
+  let state = s;
+  while (state.status === 'playing') state = endMonth(strategy(state)).state;
+  return state;
+}
+
+const titles = (s: GameState) => findLessons(s).map((l) => l.title);
+
+describe('lesson: tooling before demand was proven', () => {
+  it('fires when a mould bought on guesses goes down with the company', () => {
+    const end = playOut(newGame('sprig', 4), reckless);
+    expect(end.status).toBe('lost');
+    expect(titles(end)).toContain('on tooling before anyone had bought one');
+  });
+
+  it('stays quiet when the mould came after real sales evidence', () => {
+    let s = quitDayJob(newGame('sprig', 4));
+    s = buildPrototype(chooseMaterial(s, 'glass'));
+    s.ops.cash += 50_000;
+    // Pretend the research is in: every demand estimate is tight.
+    for (const f of ['wtp', 'market', 'cac'] as const) s.knowledge[f].sigma = 0.1;
+    s = commissionTooling(chooseMethod(s, 'injection'));
+    const end = playOut(s);
+    expect(titles(end)).not.toContain('on tooling before anyone had bought one');
+  });
+});
+
+describe('lesson: a material that hurt margin or quality', () => {
+  const ranked = (seed: number) => {
+    const s = newGame('lumo', seed);
+    const truth = designTruth(chooseMaterial(s, productById('lumo').materials[0]?.id ?? ''));
+    return [...truth.materials].sort((a, b) => a.margin - b.margin);
+  };
+
+  it('names the material and the better alternative', () => {
+    const [worst, , top] = ranked(9);
+    if (!worst || !top) throw new Error('needs three materials');
+    const end = chooseMaterial(newGame('lumo', 9), worst.id);
+    const lesson = findLessons(end).find((l) => l.title.includes('lost by choosing'));
+    expect(lesson?.title).toContain(worst.name.toLowerCase());
+    expect(lesson?.body).toContain(top.name.toLowerCase());
+  });
+
+  it('stays quiet when the best material was chosen', () => {
+    const top = ranked(9).at(-1);
+    const end = chooseMaterial(newGame('lumo', 9), top?.id ?? '');
+    expect(findLessons(end).some((l) => l.title.includes('lost by choosing'))).toBe(false);
+  });
+});
+
+describe('truth reveal for the design', () => {
+  it('compares the chosen material and method with the alternatives', () => {
+    let s = chooseMaterial(newGame('snug', 2), 'bamboo');
+    s = chooseMethod(s, 'overseas');
+    const truth = designTruth(s);
+    expect(truth.materials.map((m) => m.chosen)).toEqual(
+      productById('snug').materials.map((m) => m.id === 'bamboo'),
+    );
+    expect(truth.methods.find((m) => m.chosen)?.id).toBe('overseas');
+    // The chosen rows are the world's own truth.
+    expect(truth.methods.find((m) => m.chosen)?.unitCost).toBe(s.world.unitCost);
+    // Alternatives differ from the chosen design.
+    expect(new Set(truth.methods.map((m) => m.unitCost)).size).toBe(3);
+  });
+
+  it('does not depend on which material was picked first', () => {
+    const a = designTruth(chooseMaterial(newGame('snug', 2), 'bamboo'));
+    const b = designTruth(
+      chooseMaterial(chooseMaterial(newGame('snug', 2), 'recycledMesh'), 'bamboo'),
+    );
+    for (const [i, m] of a.materials.entries()) {
+      expect(b.materials[i]?.unitCost).toBeCloseTo(m.unitCost, 6);
+      expect(b.materials[i]?.wtp).toBeCloseTo(m.wtp, 6);
+    }
+  });
+});
+
+describe('lesson: a funding route too slow or too expensive', () => {
+  it('fires when the cash ran out while the grant panel was still deciding', () => {
+    let s = buildPrototype(chooseMaterial(quitDayJob(newGame('sprig', 3)), 'glass'));
+    s = endMonth(s).state;
+    s = applyGrant(s); // Decided at the end of month 4; the cash runs out in month 3.
+    const end = playOut(s);
+    expect(end.status).toBe('lost');
+    expect(titles(end)).toContain('waiting on a grant decision when the cash ran out');
+  });
+
+  it('fires when a winner gave away a big share for money', () => {
+    const end = playOut(newGame('sprig', 3), careful);
+    expect(end.status).toBe('won');
+    expect(end.stats.investorTaken).toBe(true);
+    expect(titles(end)).toContain('of the company given away for funding');
+  });
+
+  it('stays quiet for a founder who kept the company', () => {
+    const end = playOut(quitDayJob(newGame('sprig', 3)));
+    expect(titles(end).some((t) => t.includes('given away') || t.includes('grant decision'))).toBe(
+      false,
+    );
+  });
+});
+
+describe('lesson: a rival launched while keeping the day job', () => {
+  it('fires when a rival beat a part-time founder to market', () => {
+    const end = playOut(newGame('lumo', 1));
+    expect(end.funding.rivalMonth).not.toBeNull();
+    expect(titles(end)).toContain('a rival launched first');
+  });
+
+  it('cannot happen to a founder who went full time', () => {
+    const end = playOut(quitDayJob(newGame('lumo', 1)));
+    expect(end.funding.rivalMonth).toBeNull();
+    expect(titles(end)).not.toContain('a rival launched first');
+  });
+});

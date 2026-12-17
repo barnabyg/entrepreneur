@@ -5,6 +5,7 @@ import { analyse } from '../engine/postmortem';
 import { PRODUCTS, productById } from '../engine/products';
 import type { GameState } from '../engine/state';
 import { CashChart } from './charts';
+import { DesignTruthCard } from './designTruth';
 import { ScoreReveal } from './score';
 import { eur, formatFact, num, ordinal } from './format';
 import { ProductArt } from './widgets';
@@ -292,6 +293,8 @@ export function EndScreen({
             );
           })}
         </section>
+
+        <DesignTruthCard state={state} />
 
         <section className="card" style={{ color: 'var(--ink)' }}>
           <h2>Your cash, month by month</h2>
