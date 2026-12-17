@@ -8,7 +8,7 @@ import { recentSales } from './growth';
 import { leadTime } from './manufacturing';
 import { HELPER_MONTHLY_COST } from './helper';
 import { CASH_WARNING, canSkip, skipAhead } from './skipAhead';
-import type { EventKind, GameState } from './state';
+import type { EventKind, GameEvent, GameState } from './state';
 import { unitEconomics } from './unitEconomics';
 import { UPGRADE_COST } from './upgrade';
 
@@ -96,6 +96,51 @@ describe('product upgrade', () => {
     const after = respond(s, eventOf(s, 'upgradeOffer').id, 'accept');
     expect(after.ops.cash).toBe(UPGRADE_COST - 1);
     expect(endMonths(after, 4).world.wtp).toBe(s.world.wtp);
+  });
+});
+
+/** Accept the upgrade in every seed that offers it, and collect the pop-up when it is on sale. */
+function upgradeReveals(seeds: number) {
+  const out: { event: GameEvent; truth: number; wtpBefore: number; wtpAfter: number }[] = [];
+  for (let seed = 1; seed <= seeds; seed++) {
+    let s = newGame('lumo', seed);
+    let wtpBefore = 0;
+    while (s.status === 'playing') {
+      const offer = s.inbox.find((e) => e.kind === 'upgradeOffer');
+      if (offer) s = respond(s, offer.id, 'accept');
+      if (s.growth.upgrade.status === 'building') wtpBefore = s.knowledge.wtp.median;
+      const { state, report } = endMonth(careful(s));
+      s = state;
+      const event = report.events.find((e) => e.kind === 'upgradeReady');
+      if (event) {
+        const truth = s.growth.upgrade.uplift ?? NaN;
+        out.push({ event, truth, wtpBefore, wtpAfter: s.knowledge.wtp.median });
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+describe('upgrade reveal', () => {
+  it('shows a noisy estimate of the uplift, not the hidden truth, and agrees with the new price estimate', () => {
+    const reveals = upgradeReveals(40);
+    expect(reveals.length).toBeGreaterThan(10);
+    let inside = 0;
+    for (const { event, truth, wtpBefore, wtpAfter } of reveals) {
+      const d = event.data;
+      expect(d.uplift).toBeUndefined();
+      const mid = d.upliftEstimate ?? NaN;
+      expect(mid).not.toBe(truth);
+      expect(d.upliftEstimateLow).toBeLessThan(mid);
+      expect(d.upliftEstimateHigh).toBeGreaterThan(mid);
+      if (truth >= (d.upliftEstimateLow ?? 0) && truth <= (d.upliftEstimateHigh ?? 0)) inside++;
+      // The price estimate moves by the same reading.
+      expect(wtpAfter).toBeCloseTo(wtpBefore * (1 + mid), 6);
+      expect(event.tone === 'good').toBe(mid >= (d.upliftMid ?? 0));
+    }
+    // An honest 90% range holds the truth most of the time.
+    expect(inside / reveals.length).toBeGreaterThan(0.7);
   });
 });
 

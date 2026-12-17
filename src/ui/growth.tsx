@@ -8,20 +8,31 @@ import './growth.css';
 const SCALE = 0.3;
 const at = (share: number) => `${(Math.min(SCALE, Math.max(0, share)) / SCALE) * 100}%`;
 
-/** The uplift range as a bar from 0% to 30%, with the real result once it is known. */
-function UpliftRange({ d, actual }: { d: GameEvent['data']; actual?: number }) {
+/** What the first buyers say, as a 90% range and a middle figure. */
+interface Found {
+  low: number;
+  mid: number;
+  high: number;
+}
+
+/** The uplift range as a bar from 0% to 30%, with the first buyers' reading once it is known. */
+function UpliftRange({ d, found }: { d: GameEvent['data']; found?: Found }) {
   const lo = d.upliftLow ?? 0;
   const mid = d.upliftMid ?? 0;
   const hi = d.upliftHigh ?? 0;
   return (
     <div
       className="growth-range"
-      aria-label={`9 in 10 chance customers pay ${pct(lo)} to ${pct(hi)} more`}
+      aria-label={
+        found
+          ? `Early buyers: about ${pct(found.mid)} more, 9 in 10 between ${pct(found.low)} and ${pct(found.high)}`
+          : `9 in 10 chance customers pay ${pct(lo)} to ${pct(hi)} more`
+      }
     >
       <span className="growth-label">How much more customers would pay</span>
       <div className="growth-track">
         <motion.div
-          className="growth-band"
+          className={`growth-band ${found ? 'before' : ''}`}
           style={{ left: at(lo), width: `calc(${at(hi)} - ${at(lo)})`, transformOrigin: 'left' }}
           initial={{ scaleX: 0 }}
           animate={{ scaleX: 1 }}
@@ -32,22 +43,37 @@ function UpliftRange({ d, actual }: { d: GameEvent['data']; actual?: number }) {
           style={{ left: at(mid) }}
           title={`Middle estimate ${pct(mid)}`}
         />
-        {actual !== undefined && (
-          <motion.span
-            className="growth-actual"
-            style={{ left: at(actual) }}
-            initial={{ opacity: 0, y: -14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.6, type: 'spring', stiffness: 300, damping: 18 }}
-          >
-            {pct(actual)}
-          </motion.span>
+        {found && (
+          <>
+            <motion.div
+              className="growth-band found"
+              style={{
+                left: at(found.low),
+                width: `calc(${at(found.high)} - ${at(found.low)})`,
+                transformOrigin: 'center',
+              }}
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: 1 }}
+              transition={{ delay: 0.4, duration: 0.5, ease: 'easeOut' }}
+            />
+            <motion.span
+              className="growth-actual"
+              style={{ left: at(found.mid) }}
+              initial={{ opacity: 0, y: -14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.6, type: 'spring', stiffness: 300, damping: 18 }}
+            >
+              about {pct(found.mid)}
+            </motion.span>
+          </>
         )}
       </div>
       <div className="growth-ticks">
         <span>0%</span>
         <span>
-          9 in 10: {pct(lo)} to {pct(hi)}, middle {pct(mid)}
+          {found
+            ? `Early buyers, 9 in 10: ${pct(found.low)} to ${pct(found.high)} (you expected ${pct(lo)} to ${pct(hi)})`
+            : `9 in 10: ${pct(lo)} to ${pct(hi)}, middle ${pct(mid)}`}
         </span>
         <span>{pct(SCALE)}</span>
       </div>
@@ -91,12 +117,18 @@ export function UpgradeDetail({ event }: { event: GameEvent }) {
 
 export function UpgradeReadyDetail({ event }: { event: GameEvent }) {
   const d = event.data;
+  const found = {
+    low: d.upliftEstimateLow ?? 0,
+    mid: d.upliftEstimate ?? 0,
+    high: d.upliftEstimateHigh ?? 0,
+  };
   return (
     <div className="growth-detail">
-      <UpliftRange d={d} actual={d.uplift ?? 0} />
+      <UpliftRange d={d} found={found} />
       <span className="hint">
-        Customers now value it about {pct(d.uplift ?? 0)} higher. New estimate of the price most
-        people will pay: {gbp(d.wtp ?? 0)}.
+        The first month's buyers say they value it about {pct(found.mid)} higher, 9 times in 10
+        between {pct(found.low)} and {pct(found.high)}. New estimate of the price most people will
+        pay: {gbp(d.wtp ?? 0)}.
       </span>
     </div>
   );

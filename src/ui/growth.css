@@ -33,6 +33,15 @@
   opacity: 0.8;
 }
 
+.growth-band.before {
+  opacity: 0.3;
+}
+
+.growth-band.found {
+  background: var(--orange);
+  opacity: 0.85;
+}
+
 .growth-mid {
   position: absolute;
   top: -3px;

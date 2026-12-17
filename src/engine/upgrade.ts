@@ -8,9 +8,9 @@
 import { MAX_MONTHS } from './calendar';
 import { moveCash } from './cashflow';
 import { raiseEvent, type EventDef } from './events';
-import { gbp, num } from './format';
+import { gbp, num, pct } from './format';
 import { recentSales } from './growth';
-import { refine } from './knowledge';
+import { range90, refine, type Estimate } from './knowledge';
 import { stageMonths } from './pace';
 import { normal, stream } from './rng';
 import type { MonthContext } from './systems';
@@ -22,6 +22,8 @@ export const UPGRADE_MONTHS = 2;
 /** Rise in willingness to pay: normal, this median and spread, clamped to 0..30%. */
 export const UPLIFT_MEDIAN = 0.06;
 export const UPLIFT_SD = 0.05;
+/** Error (log scale) of what the first month's buyers say about the rise. */
+export const UPLIFT_READING_SD = 0.03;
 /** Each upgraded unit costs this much more to make. */
 export const UNIT_COST_RISE = 0.05;
 /** Selling months after launch before the factory suggests an upgrade. */
@@ -137,6 +139,7 @@ export const UPGRADE_OFFER: EventDef = {
       status: 'building',
       readyMonth: s.ops.month + stageMonths(s, UPGRADE_MONTHS) - 1,
       uplift: null,
+      estimate: null,
     };
     addFeed(s, `The ${version(s).name} upgrade is in design.`);
   },
@@ -147,27 +150,41 @@ export const UPGRADE_READY: EventDef = {
   weight: () => 0,
   create: (s) => {
     const v = version(s);
-    const uplift = s.growth.upgrade.uplift ?? 0;
     const o = upgradeOutlook(s);
-    const strong = uplift >= UPLIFT_MEDIAN;
+    // Everything here comes from the player's reading of the first buyers, never the truth.
+    const estimate = s.growth.upgrade.estimate ?? upliftPrior();
+    const [low, high] = range90(estimate);
+    const mid = estimate.median - 1;
+    const strong = mid >= UPLIFT_MEDIAN;
     return {
       title: `The ${v.name} is on sale`,
-      body: `Early buyers say they would pay about ${gbp(s.knowledge.wtp.median)} for it. ${strong ? 'Better than hoped.' : 'Less than hoped.'} Your price does not change by itself: raise it to earn the difference.`,
+      body: `Early buyers say they would pay about ${pct(mid)} more: about ${gbp(s.knowledge.wtp.median)}. ${strong ? 'Better than hoped.' : 'Less than hoped.'} Your price does not change by itself: raise it to earn the difference.`,
       character: 'factory',
       tone: strong ? 'good' : 'neutral',
       tier: 'modal',
       choices: [],
       data: {
-        uplift,
+        upliftEstimate: mid,
+        upliftEstimateLow: low - 1,
+        upliftEstimateHigh: high - 1,
         wtp: s.knowledge.wtp.median,
         upliftLow: o.upliftLow,
         upliftMid: o.upliftMid,
         upliftHigh: o.upliftHigh,
       },
-      luck: uplift < UPLIFT_MEDIAN - UPLIFT_SD ? 'unlucky' : null,
+      luck: high - 1 < UPLIFT_MEDIAN - UPLIFT_SD ? 'unlucky' : null,
     };
   },
 };
+
+/** What the player expects of the rise before it is on sale, as 1 + the rise. */
+function upliftPrior(): Estimate {
+  return {
+    median: 1 + UPLIFT_MEDIAN,
+    sigma: UPLIFT_SD / (1 + UPLIFT_MEDIAN),
+    source: 'Mei Lin',
+  };
+}
 
 function offerDue(s: GameState, ctx: MonthContext): boolean {
   const launch = s.stats.launchMonth;
@@ -186,25 +203,26 @@ export function stepUpgrade(s: GameState, ctx: MonthContext): void {
   if (u.status === 'building' && ctx.month >= u.readyMonth) {
     const z = normal(stream(s.seed, 'upgrade', 'uplift'));
     const uplift = Math.min(0.3, Math.max(0, UPLIFT_MEDIAN + UPLIFT_SD * z));
-    s.growth.upgrade = { ...u, status: 'done', uplift };
+    // The first month's buyers give one noisy reading of the rise; the price estimate moves
+    // by the same reading, so the pop-up's two figures agree.
+    const estimate = refine(
+      upliftPrior(),
+      1 + uplift,
+      UPLIFT_READING_SD,
+      normal(stream(s.seed, 'upgrade', 'wtp')),
+      'Upgrade buyers',
+    );
+    s.growth.upgrade = { ...u, status: 'done', uplift, estimate };
     s.world.wtp *= 1 + uplift;
     s.world.unitCost *= 1 + UNIT_COST_RISE;
     const k = s.knowledge;
     k.unitCost = { ...k.unitCost, median: k.unitCost.median * (1 + UNIT_COST_RISE) };
-    // Early buyers tell you roughly what the new version is worth.
-    const guess = {
-      ...k.wtp,
-      median: k.wtp.median * (1 + UPLIFT_MEDIAN),
-      sigma: Math.max(k.wtp.sigma, 0.1),
-    };
     const before = k.wtp;
-    k.wtp = refine(
-      guess,
-      s.world.wtp,
-      0.06,
-      normal(stream(s.seed, 'upgrade', 'wtp')),
-      'Upgrade buyers',
-    );
+    k.wtp = {
+      median: before.median * estimate.median,
+      sigma: Math.hypot(before.sigma, estimate.sigma),
+      source: 'Upgrade buyers',
+    };
     ctx.research.push({ fact: 'wtp', before, after: k.wtp });
     addFeed(s, `The ${version(s).name} upgrade is ready.`, 'good');
     ctx.events.push(raiseEvent(s, UPGRADE_READY, stream(s.seed, 'upgrade', 'ready')));

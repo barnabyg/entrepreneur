@@ -1,11 +1,15 @@
 /** State for the post-launch systems: a product upgrade, a hire and the auto-reorder setting. */
 
+import type { Estimate } from './knowledge';
+
 export interface UpgradeState {
   status: 'none' | 'building' | 'done';
   /** Month at whose end the upgrade is ready. */
   readyMonth: number;
-  /** The true rise in what customers will pay, revealed when it is ready. */
+  /** The true rise in what customers will pay (hidden truth), drawn when it is ready. */
   uplift: number | null;
+  /** The player's estimate of 1 + the rise, from its first month on sale. */
+  estimate: Estimate | null;
 }
 
 export interface AutoReorderSettings {
@@ -24,7 +28,7 @@ export interface GrowthState {
 
 export function initialGrowth(): GrowthState {
   return {
-    upgrade: { status: 'none', readyMonth: 0, uplift: null },
+    upgrade: { status: 'none', readyMonth: 0, uplift: null, estimate: null },
     helperMonth: null,
     autoReorder: null,
   };
