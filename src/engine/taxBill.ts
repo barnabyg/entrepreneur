@@ -86,6 +86,8 @@ interface Copy {
 
 /** What one kind of bill says, and the data its pop-up reads. */
 export interface BillCopy<B extends TaxBill> {
+  /** The notice three months before the bill. */
+  warning: (bill: B) => Copy;
   /** The pop-up a month before the bill; `short` when the cash will not cover it. */
   due: (bill: B, s: GameState, short: boolean) => Copy;
   paid: (bill: B) => Copy;
@@ -130,13 +132,7 @@ function billEventText<B extends TaxBill>(
   const base = { character: 'tax' as const, choices: [] };
   switch (kind) {
     case 'taxWarning':
-      return {
-        ...base,
-        title: `${bill.label}: ${eur(bill.amount)} due in month ${bill.dueMonth}`,
-        body: 'Three months to go. Make sure the cash is there when it lands.',
-        tone: 'neutral',
-        tier: 'toast',
-      };
+      return { ...base, ...copy.warning(bill), tone: 'neutral', tier: 'toast' };
     case 'taxDue': {
       const short = s.ops.cash < bill.amount;
       return {

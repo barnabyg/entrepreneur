@@ -5,6 +5,7 @@ import { quitDayJob } from './funding';
 import { blockingEvents, endMonth, newGame, respond } from './game';
 import type { GameEvent, GameState, MonthReport } from './state';
 import { taxCalendar } from './tax';
+import { readBillEvent } from './taxBill';
 import { VAT_RATE, VAT_THRESHOLD } from './vat';
 
 /** A full-time founder already selling plenty of cheap, flawless stock. */
@@ -110,6 +111,20 @@ describe('quarterly VAT bills', () => {
       r.state.ops.cash,
       6,
     );
+  });
+
+  it('gives three months notice of each quarter as an estimated bill', () => {
+    const { state, reports } = advance(registered(), 2); // end of month 3: quarter 1 closes
+    const notice = reports[1]?.events.find(
+      (e) => e.kind === 'taxWarning' && readBillEvent(e).kind === 'vat',
+    );
+    // Read at the start of month 4: quarter 2's VAT is due in month 7, three months on.
+    expect(notice).toMatchObject({ tier: 'toast', character: 'tax' });
+    expect(notice?.data.dueMonth).toBe(7);
+    expect(notice?.title).toMatch(/about/i);
+    expect(taxCalendar(state).find((e) => e.kind === 'vat' && e.estimated)).toMatchObject({
+      month: 7,
+    });
   });
 
   it('shows the quarter in progress as an estimate the forecast already pays', () => {

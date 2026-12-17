@@ -102,6 +102,11 @@ export const VAT_REGISTERED: EventDef = {
 
 /** What VAT bills say, for the tax module's warnings, payment and payment plan. */
 export const VAT_COPY: BillCopy<VatBill> = {
+  // Raised for the quarter just starting, from an estimate (see `stepVat`).
+  warning: (bill) => ({
+    title: `${bill.label}: about ${eur(bill.amount)} due in month ${bill.dueMonth}`,
+    body: 'Three months to go. An estimate from your recent sales: it firms up as the quarter goes on. That money is already the tax office’s.',
+  }),
   due: (bill, s, short) => ({
     title: `${bill.label}: ${eur(bill.amount)} due next month`,
     body:
@@ -151,6 +156,27 @@ function closeQuarter(s: GameState, ctx: MonthContext, quarter: number): void {
   ctx.events.push(raiseEvent(s, def, stream(s.seed, 'vat', 'bill', ctx.month)));
 }
 
+/** Three months' notice of the quarter starting next month, as an estimated bill. */
+function noticeNextQuarter(s: GameState, ctx: MonthContext, quarter: number): void {
+  const estimate = vatEstimate(s);
+  if (!estimate || estimate.amount <= 0) return;
+  const first = quarterEnd(quarter) - VAT_QUARTER_MONTHS + 1;
+  const bill: VatBill = {
+    id: estimate.id,
+    kind: 'vat',
+    label: quarterLabel(quarter),
+    period: quarter,
+    dueMonth: vatDue(quarter),
+    amount: estimate.amount,
+    status: 'due',
+    sales: (estimate.amount * (1 + VAT_RATE)) / VAT_RATE,
+    firstMonth: first,
+    lastMonth: quarterEnd(quarter),
+  };
+  const def = billEvent('taxWarning', bill, VAT_COPY);
+  ctx.events.push(raiseEvent(s, def, stream(s.seed, 'vat', 'notice', ctx.month)));
+}
+
 /**
  * Month step (after the tax step): record sales, close the quarter into a bill, and register
  * the company once the last twelve months' sales cross the threshold.
@@ -160,7 +186,10 @@ export function stepVat(s: GameState, ctx: MonthContext): void {
   const vat = s.tax.vat;
   vat.sales[m - 1] = ctx.core.revenueWeb - ctx.core.refunds + ctx.core.revenueRetail;
   vat.monthly[m - 1] = ctx.core.vat;
-  if (endsQuarter(m)) closeQuarter(s, ctx, quarterOf(m));
+  if (endsQuarter(m)) {
+    closeQuarter(s, ctx, quarterOf(m));
+    noticeNextQuarter(s, ctx, quarterOf(m) + 1);
+  }
 
   if (vat.registeredMonth === null && annualSales(s) >= VAT_THRESHOLD) {
     vat.registeredMonth = m + 1;

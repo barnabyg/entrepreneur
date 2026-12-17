@@ -208,6 +208,10 @@ export function taxSettled(s: GameState, year: number): boolean {
 
 /** What profit-tax bills say. VAT's copy is `VAT_COPY` in `vat.ts`. */
 const PROFIT_COPY: BillCopy<ProfitBill> = {
+  warning: (bill) => ({
+    title: `${bill.label}: ${eur(bill.amount)} due in month ${bill.dueMonth}`,
+    body: 'Three months to go. Make sure the cash is there when it lands.',
+  }),
   due: (bill, s, short) => ({
     title: `Your tax bill: ${eur(bill.amount)}`,
     body:
