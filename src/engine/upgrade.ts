@@ -14,7 +14,8 @@ import { range90, refine, Z90, type Estimate } from './knowledge';
 import { stageMonths } from './pace';
 import { normal, stream } from './rng';
 import type { MonthContext } from './systems';
-import { addFeed, isLaunched, type GameState } from './state';
+import { postLaunchOfferDue, type OfferWindow } from './postLaunchOffer';
+import { addFeed, type GameState } from './state';
 import { unitEconomics } from './unitEconomics';
 
 export const UPGRADE_COST = 9_000;
@@ -29,14 +30,16 @@ export const UPLIFT_READING_SD = 0.03;
 export const PRICE_SHARE_OF_WTP = 0.92;
 /** Each upgraded unit costs this much more to make. */
 export const UNIT_COST_RISE = 0.05;
-/** Selling months after launch before the factory suggests an upgrade. */
-const AFTER_LAUNCH = 3;
-/** Months in which the offer can come: early enough to pay back. */
-const FIRST_MONTH = 12;
-const LAST_MONTH = 26;
-const CHANCE = 0.35;
-/** From this month the offer comes for sure, so every run that gets this far sees it. */
-const SURE_MONTH = 20;
+/** When the factory suggests an upgrade: early enough to pay back. */
+const WINDOW: OfferWindow = {
+  kind: 'upgradeOffer',
+  namespace: 'upgrade',
+  afterLaunch: 3,
+  firstMonth: 12,
+  lastMonth: 26,
+  chance: 0.35,
+  sureMonth: 20,
+};
 
 const VERSIONS: Record<string, { name: string; feature: string }> = {
   sprig: { name: 'Sprig Plus', feature: 'a self-watering reservoir' },
@@ -193,17 +196,6 @@ function upliftPrior(): Estimate {
   };
 }
 
-function offerDue(s: GameState, ctx: MonthContext): boolean {
-  const launch = s.stats.launchMonth;
-  if (!isLaunched(s) || launch === null || s.offersMade.includes('upgradeOffer')) return false;
-  if (ctx.month - launch < AFTER_LAUNCH || ctx.month < FIRST_MONTH || ctx.month > LAST_MONTH) {
-    return false;
-  }
-  // One new decision a month is plenty.
-  if (ctx.events.some((e) => e.choices.length > 0)) return false;
-  return ctx.month >= SURE_MONTH || stream(s.seed, 'upgrade', 'offer', ctx.month)() < CHANCE;
-}
-
 /** Month step (after events): finish an upgrade in design, or offer one. */
 export function stepUpgrade(s: GameState, ctx: MonthContext): void {
   const u = s.growth.upgrade;
@@ -235,7 +227,7 @@ export function stepUpgrade(s: GameState, ctx: MonthContext): void {
     ctx.events.push(raiseEvent(s, UPGRADE_READY, stream(s.seed, 'upgrade', 'ready')));
     return;
   }
-  if (u.status !== 'none' || !offerDue(s, ctx)) return;
+  if (u.status !== 'none' || !postLaunchOfferDue(s, ctx, WINDOW)) return;
   s.offersMade.push('upgradeOffer');
   ctx.events.push(raiseEvent(s, UPGRADE_OFFER, stream(s.seed, 'upgrade', 'event', ctx.month)));
 }

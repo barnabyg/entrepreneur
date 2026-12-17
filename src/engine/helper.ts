@@ -12,7 +12,8 @@ import { recentSales } from './growth';
 import { FACT_IDS, range90 } from './knowledge';
 import { stream } from './rng';
 import type { MonthContext } from './systems';
-import { addFeed, isLaunched, type GameState } from './state';
+import { postLaunchOfferDue, type OfferWindow } from './postLaunchOffer';
+import { addFeed, type GameState } from './state';
 import { unitEconomics } from './unitEconomics';
 
 export const HELPER_SALARY = 1_900;
@@ -21,11 +22,15 @@ export const HELPER_EMPLOYER_COSTS = 350;
 export const HELPER_MONTHLY_COST = HELPER_SALARY + HELPER_EMPLOYER_COSTS;
 /** Extra customers who find you without ads, while the helper works for you. */
 export const HELPER_BOOST = 0.4;
-const AFTER_LAUNCH = 4;
-const FIRST_MONTH = 14;
-const LAST_MONTH = 30;
-const CHANCE = 0.3;
-const SURE_MONTH = 24;
+const WINDOW: OfferWindow = {
+  kind: 'helperOffer',
+  namespace: 'helper',
+  afterLaunch: 4,
+  firstMonth: 14,
+  lastMonth: 30,
+  chance: 0.3,
+  sureMonth: 24,
+};
 export const HELPER_NAME = 'Ravi Mehta';
 
 /** The player's own estimates as one world, for "what would this do" sums. */
@@ -140,14 +145,7 @@ function sellingSteadily(s: GameState, ctx: MonthContext): boolean {
 /** Month step (after events): a steady shop gets one chance to hire. Never while stocked
  * out or after a month without sales: the offer waits for a steady month. */
 export function stepHelper(s: GameState, ctx: MonthContext): void {
-  const launch = s.stats.launchMonth;
-  if (!isLaunched(s) || launch === null || s.offersMade.includes('helperOffer')) return;
-  if (ctx.month - launch < AFTER_LAUNCH || ctx.month < FIRST_MONTH || ctx.month > LAST_MONTH) {
-    return;
-  }
-  if (ctx.events.some((e) => e.choices.length > 0)) return;
-  if (!sellingSteadily(s, ctx)) return;
-  if (ctx.month < SURE_MONTH && stream(s.seed, 'helper', 'offer', ctx.month)() >= CHANCE) return;
+  if (!sellingSteadily(s, ctx) || !postLaunchOfferDue(s, ctx, WINDOW)) return;
   s.offersMade.push('helperOffer');
   ctx.events.push(raiseEvent(s, HELPER_OFFER, stream(s.seed, 'helper', 'event', ctx.month)));
 }
