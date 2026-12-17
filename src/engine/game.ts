@@ -4,6 +4,7 @@ import { initialDesign } from './design';
 import { applyChoice, checkOffers, drawEvent } from './events';
 import { OVERHEAD_PRE_LAUNCH, simulateMonth, unitCostFor, type Facts } from './economics';
 import { forecastSellingMonth } from './forecast';
+import { noteDeclinedOffer } from './declinedFunding';
 import { DAY_JOB_INCOME, initialFunding } from './funding';
 import { stageMonths } from './pace';
 import { FACT_IDS, initialKnowledge, refine } from './knowledge';
@@ -287,6 +288,7 @@ export function startCrowdfunding(state: GameState, goalUnits: number): GameStat
 
 export function respond(state: GameState, eventId: number, choiceId: string): GameState {
   const s = draft(state);
+  noteDeclinedOffer(s, eventId, choiceId);
   applyChoice(s, eventId, choiceId, systemEvents());
   return s;
 }

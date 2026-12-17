@@ -106,6 +106,8 @@ Each option has a different cost and changes how the rest of the game plays:
 
 Ownership is shown as a pie or bar that shrinks with each investment round.
 
+Turning down an investor or the bank is a real choice, but when the company then runs out of cash and the declined money would have covered the gap (loan repayments included), the post-mortem leads with that decision, naming the amount and the month.
+
 ### 6.3 Founder time and energy
 
 - The founder has a fixed number of hours per week to allocate: building, selling, marketing, admin, hiring, rest.
@@ -253,7 +255,7 @@ Pop-ups lose impact if overused. Three tiers:
 
 ### 9.3 Screens in the mockup
 
-1. Level select, with locked future levels and the world seed.
+1. Level select, with locked future levels and the world seed. Each idea card states the founder's hunch honestly at the volumes they can afford: the unit cost in a first small batch (250) before the cost at scale (5,000), with a small cost-by-batch-size chart (make plus ship) against the price people pay. Being punished for skipping research is intended; being misled by the game's own hint is not.
 2. Monthly dashboard.
 3. Launch decision, with research options and the forecast distribution.
 4. Result reveal.

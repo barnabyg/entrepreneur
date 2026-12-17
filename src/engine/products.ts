@@ -2,6 +2,8 @@
  * the hidden truth for a run is drawn from the same prior, so the player's starting
  * estimate is honest but vague. */
 
+import { unitCostFor } from './economics';
+
 export type FactId = 'wtp' | 'market' | 'cac' | 'unitCost' | 'defect';
 
 export interface Prior {
@@ -253,6 +255,52 @@ export const PRODUCTS: readonly ProductDef[] = [
     ],
   },
 ];
+
+/** A batch size and the gut-feeling cost of one unit made the cheapest way at that size. */
+export interface HunchPoint {
+  qty: number;
+  method: MethodId;
+  unitCost: number;
+}
+
+export interface HunchCosts {
+  /** A first batch a founder on savings can afford: small, so every unit is dear. */
+  firstBatch: HunchPoint;
+  /** Volume production, once the money is there. Tooling not included. */
+  atScale: HunchPoint;
+  /** Every batch size any maker takes, smallest first. */
+  curve: HunchPoint[];
+}
+
+export const HUNCH_FIRST_BATCH = 250;
+export const HUNCH_AT_SCALE = 5000;
+
+/**
+ * What the founder's hunch says a unit costs at each batch size, before any research: the
+ * product's prior median, the method's expected effect and the volume discount. Never the
+ * hidden truth. The prior alone is a cost at a 1,000 batch with no method effect, which no
+ * maker actually quotes, so the idea card states these instead.
+ */
+export function hunchCosts(product: ProductDef): HunchCosts {
+  const base = product.priors.unitCost.median;
+  const sizes = [...new Set(product.methods.flatMap((m) => m.sizes))].sort((a, b) => a - b);
+  const curve = sizes.map((qty) => {
+    let best: HunchPoint | null = null;
+    for (const m of product.methods) {
+      if (!m.sizes.includes(qty)) continue;
+      const unitCost = unitCostFor(qty, base * m.effects.unitCost.median);
+      if (!best || unitCost < best.unitCost) best = { qty, method: m.id, unitCost };
+    }
+    if (!best) throw new Error(`No maker takes ${String(qty)}`);
+    return best;
+  });
+  const at = (qty: number) => {
+    const point = curve.find((p) => p.qty === qty) ?? curve.at(-1);
+    if (!point) throw new Error(`${product.id} has no makers`);
+    return point;
+  };
+  return { firstBatch: at(HUNCH_FIRST_BATCH), atScale: at(HUNCH_AT_SCALE), curve };
+}
 
 export function productById(id: string): ProductDef {
   const product = PRODUCTS.find((p) => p.id === id);

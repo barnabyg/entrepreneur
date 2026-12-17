@@ -1,6 +1,7 @@
 /** End-of-run analysis: separates bad luck from bad decisions. */
 
 import { gbp, num } from './format';
+import { declinedFundingLessons } from './declinedFunding';
 import { designLessons } from './designTruth';
 import { fundingLessons } from './funding';
 import { taxHeadline, taxLessons } from './tax';
@@ -196,6 +197,7 @@ export function findLessons(s: GameState): Lesson[] {
   }
 
   lessons.push(...fundingLessons(s));
+  lessons.push(...declinedFundingLessons(s));
   lessons.push(...taxLessons(s));
   lessons.push(...designLessons(s));
 

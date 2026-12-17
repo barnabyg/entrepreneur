@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { careful } from './bots';
 import { applyGrant } from './grant';
-import { buildPrototype, endMonth, newGame } from './game';
-import { quitDayJob } from './funding';
+import { blockingEvents, buildPrototype, buyResearch, endMonth, newGame, respond } from './game';
+import { ACKNOWLEDGE } from './events';
+import { askFamily, quitDayJob } from './funding';
 import { chooseMaterial } from './design';
 import { chooseMethod, commissionTooling } from './manufacturing';
 import { findLessons } from './postmortem';
 import { designTruth } from './designTruth';
 import { productById } from './products';
-import type { GameState } from './state';
+import type { GameEvent, GameState } from './state';
 
 function playOut(s: GameState, strategy: (s: GameState) => GameState = (x) => x): GameState {
   let state = s;
@@ -136,5 +137,53 @@ describe('lesson: a rival launched while keeping the day job', () => {
     const end = playOut(quitDayJob(newGame('lumo', 1)));
     expect(end.funding.rivalMonth).toBeNull();
     expect(titles(end)).not.toContain('a rival launched first');
+  });
+});
+
+describe('lesson: turning down money the company needed', () => {
+  /** Run 2 of the playtest: Snug in bamboo, full time, family stake, researched, prototype. */
+  function boldStart(): GameState {
+    let s = askFamily(quitDayJob(newGame('snug', 17094)), 'stake');
+    s = chooseMaterial(s, 'bamboo');
+    s = buyResearch(buyResearch(s, 'desk'), 'survey');
+    return buildPrototype(s);
+  }
+
+  /** Play to the end, answering the angel with `angel` and everything else with its first choice. */
+  function playAnswering(s: GameState, angel: string, tweak?: (e: GameEvent) => void): GameState {
+    let state = s;
+    while (state.status === 'playing') {
+      for (const e of blockingEvents(state)) {
+        if (e.kind === 'angelOffer') tweak?.(e);
+        const choice = e.kind === 'angelOffer' ? angel : (e.choices[0]?.id ?? ACKNOWLEDGE);
+        state = respond(state, e.id, choice);
+      }
+      state = endMonth(state).state;
+    }
+    return state;
+  }
+
+  it('names the declined offer, its amount and month, when it would have covered the gap', () => {
+    const end = playAnswering(boldStart(), 'decline');
+    expect(end.status).toBe('lost');
+    const lesson = findLessons(end).find((l) => l.title.startsWith('turned down'));
+    expect(lesson?.big).toBe('£80,000');
+    expect(lesson?.title).toMatch(/turned down in month \d+/);
+    expect(lesson?.body).toContain('Marta');
+    // It is the decisive mistake, so the post-mortem leads with it.
+    expect(findLessons(end)[0]).toEqual(lesson);
+  });
+
+  it('stays quiet when the offer was taken', () => {
+    const end = playAnswering(boldStart(), 'accept');
+    expect(titles(end).some((t) => t.startsWith('turned down'))).toBe(false);
+  });
+
+  it('stays quiet when the offer was too small to have saved the company', () => {
+    const end = playAnswering(boldStart(), 'decline', (e) => {
+      e.data.amount = 500;
+    });
+    expect(end.status).toBe('lost');
+    expect(titles(end).some((t) => t.startsWith('turned down'))).toBe(false);
   });
 });

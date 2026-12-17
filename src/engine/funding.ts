@@ -5,6 +5,7 @@
 
 import { capitalise, gbp, num, pct } from './format';
 import type { Application } from './applications';
+import type { DeclinedOffer } from './declinedFunding';
 import { loanPayment, unitCostFor } from './economics';
 import { DAY_JOB_SLOWDOWN } from './pace';
 import { methodOutlook, toolingDue } from './manufacturing';
@@ -61,10 +62,12 @@ export interface FundingState {
   applications: Application[];
   /** Month a rival launched first while you kept the day job, if one did. */
   rivalMonth: number | null;
+  /** Investor and bank offers turned down, for the post-mortem. */
+  declined: DeclinedOffer[];
 }
 
 export function initialFunding(): FundingState {
-  return { dayJob: true, family: null, applications: [], rivalMonth: null };
+  return { dayJob: true, family: null, applications: [], rivalMonth: null, declined: [] };
 }
 
 export { DAY_JOB_SLOWDOWN, stageMonths } from './pace';

@@ -6,6 +6,7 @@ import { PRODUCTS, productById } from '../engine/products';
 import type { GameState } from '../engine/state';
 import { CashChart } from './charts';
 import { DesignTruthCard } from './designTruth';
+import { HunchCost } from './hunch';
 import { ScoreReveal } from './score';
 import { gbp, formatFact, num, ordinal } from './format';
 import { ProductArt } from './widgets';
@@ -86,10 +87,7 @@ export function StartScreen({
                 </span>
                 <h3 style={{ fontSize: 22 }}>{p.name}</h3>
                 <p>{p.tagline}</p>
-                <p>
-                  Your hunch: people pay about £{p.priors.wtp.median}, and it costs about £
-                  {p.priors.unitCost.median} to make.
-                </p>
+                <HunchCost product={p} />
               </motion.button>
             ))}
           </div>
