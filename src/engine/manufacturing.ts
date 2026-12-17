@@ -8,6 +8,7 @@
  * design: changing the material afterwards scraps it (see `chooseMaterial`).
  */
 
+import { moveCash } from './cashflow';
 import { gbp } from './format';
 import { ORDER_LEAD_TIME, unitCostFor } from './economics';
 import { raiseEvent, type EventDef } from './events';
@@ -152,7 +153,7 @@ export function commissionTooling(state: GameState): GameState {
   const method = chosenMethod(s);
   if (!method) return state;
   const scrapped = s.design.tooling.status === 'done';
-  s.ops.cash -= method.toolingCost;
+  moveCash(s, 'development', -method.toolingCost);
   s.ledger.prototype += method.toolingCost;
   s.design.toolingBought++;
   s.design.firstTooling ??= {
@@ -192,7 +193,7 @@ export function canRefinePrototype(s: GameState): string | null {
 export function refinePrototype(state: GameState): GameState {
   if (canRefinePrototype(state)) return state;
   const s = structuredClone(state);
-  s.ops.cash -= REFINE_COST;
+  moveCash(s, 'development', -REFINE_COST);
   s.ledger.prototype += REFINE_COST;
   s.design.iterations++;
   const z = normal(stream(s.seed, 'design', s.productId, 'iteration'));

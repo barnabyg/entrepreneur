@@ -21,6 +21,7 @@ import { chooseMethod } from '../engine/manufacturing';
 import { mentorTip } from '../engine/mentor';
 import { FACT_LABELS, PRODUCTS, productById } from '../engine/products';
 import type { GameState, LaunchResult, MonthReport } from '../engine/state';
+import { CashBreakdown } from './cashBreakdown';
 import { CashChart, SalesChart } from './charts';
 import { gbp, formatFact, months } from './format';
 import { DesignModal, SpecSheet } from './design';
@@ -258,6 +259,7 @@ function Game({
                 maxMonths={24}
               />
               <TaxCalendar state={game} />
+              <CashBreakdown state={game} />
             </section>
             <KnowledgePanel
               state={game}

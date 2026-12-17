@@ -1,5 +1,6 @@
 /** The event deck (dice) and offers (earned by progress). */
 
+import { moveCash } from './cashflow';
 import { gbp, num } from './format';
 import { productById } from './products';
 import { weightedPick, type Rng } from './rng';
@@ -201,7 +202,7 @@ const DECK: EventDef[] = [
     apply: (s, e, choice) => {
       if (choice === 'fix') {
         const cost = e.data.cost ?? 5000;
-        s.ops.cash -= cost;
+        moveCash(s, 'development', -cost);
         s.ledger.prototype += cost;
         s.ops.defectFixed = true;
       } else {
@@ -283,7 +284,7 @@ const OFFERS: EventDef[] = [
     apply: (s, e, choice) => {
       if (choice !== 'accept') return;
       const amount = e.data.amount ?? 0;
-      s.ops.cash += amount;
+      moveCash(s, 'investment', amount);
       s.ledger.funding += amount;
       s.ownership *= 1 - (e.data.share ?? 0);
       s.stats.investorTaken = true;

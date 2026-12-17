@@ -76,6 +76,7 @@ Shared screens render whatever the level module provides. For example, the dashb
 - Money moves on real timing: deposits paid up front, retailers paying 30–90 days after delivery, loan repayments monthly.
 - The cash chart shows history as a line and the future as a fan of likely outcomes under the current plan.
 - The cash chart should feel threatening when it should. It marks the projected **out-of-cash month** with a red line, shades the part of the fan below zero in red, and shows known future bills (tax, loan repayments, stock balances) as cliffs on the chart. The runway figure in the top bar pulses under three months.
+- A **monthly cash breakdown** under the cash chart names every pound that entered or left the bank in the month just played: sales, running costs (rent, tools, living costs), the day job, ads, stock deposits and delivery balances, research, prototype and tooling, loans, interest, VAT, profit tax, grants and investment. It is a waterfall from opening to closing cash, and a strip of every month played lets the player look back. Opening cash plus the month's lines is always exactly the closing cash.
 
 #### 6.1.1 Tax
 

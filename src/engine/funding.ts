@@ -3,6 +3,7 @@
  * reach a factory order, so every player picks a route early.
  */
 
+import { moveCash } from './cashflow';
 import { capitalise, gbp, num, pct } from './format';
 import type { Application } from './applications';
 import { loanPayment, unitCostFor } from './economics';
@@ -111,7 +112,7 @@ export function askFamily(state: GameState, terms: FamilyTerms = 'stake'): GameS
   const offer = familyOffer(s);
   const share = terms === 'stake' ? offer.share : 0;
   s.funding.family = { ...offer, share, terms, month: s.ops.month };
-  s.ops.cash += offer.amount;
+  moveCash(s, terms === 'stake' ? 'investment' : 'loanIn', offer.amount);
   s.ledger.funding += offer.amount;
   if (terms === 'stake') {
     s.ownership *= 1 - share;

@@ -4,6 +4,7 @@
  * accepting adds a loan whose repayments are bills from the next month on.
  */
 
+import { moveCash } from './cashflow';
 import { gbp } from './format';
 import { decideDue, lastDecided, pendingApplications, submitApplication } from './applications';
 import { BANK_APPETITE } from './businessCase';
@@ -84,7 +85,7 @@ export const BANK_OFFER: EventDef = {
       return;
     }
     const amount = e.data.amount ?? BANK_AMOUNT;
-    s.ops.cash += amount;
+    moveCash(s, 'loanIn', amount);
     s.ledger.funding += amount;
     s.ops.loans.push({
       name: BANK_NAME,

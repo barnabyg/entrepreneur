@@ -1,4 +1,5 @@
 import type { DesignState } from './design';
+import type { Cashbook } from './cashflow';
 import type { CoreResult, Facts, Ops } from './economics';
 import type { FundingState } from './funding';
 import type { Estimate, Knowledge } from './knowledge';
@@ -152,6 +153,8 @@ export interface GameState {
   feed: FeedItem[];
   ledger: Ledger;
   monthStartCash: number;
+  /** Every cash movement by named category, per month. */
+  cashbook: Cashbook;
   /** Research under way, and the month at whose end its results land. */
   pendingResearch: { kind: ResearchKind; readyMonth: number }[];
   /** Chosen design. `world` already holds the truth for it. */

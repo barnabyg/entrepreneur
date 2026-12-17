@@ -3,6 +3,7 @@
  * after applying, on the strength of the business case.
  */
 
+import { moveCash } from './cashflow';
 import { gbp } from './format';
 import { decideDue, lastDecided, pendingApplications, submitApplication } from './applications';
 import { GRANT_APPETITE } from './businessCase';
@@ -80,7 +81,7 @@ export const GRANT_REJECTED: EventDef = {
 export function stepGrant(s: GameState, ctx: MonthContext): void {
   for (const app of decideDue(s, 'grant', ctx.month)) {
     if (app.status === 'approved') {
-      s.ops.cash += app.amount;
+      moveCash(s, 'grant', app.amount);
       s.ledger.funding += app.amount;
     }
     const def = app.status === 'approved' ? GRANT_APPROVED : GRANT_REJECTED;

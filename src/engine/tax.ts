@@ -5,6 +5,7 @@
  * plan and the warnings, and keeps the calendar. What VAT bills say lives in `vat.ts`.
  */
 
+import { moveCash } from './cashflow';
 import { MAX_MONTHS, YEAR_MONTHS, yearOf } from './calendar';
 import { raiseEvent, type EventDef } from './events';
 import { gbp } from './format';
@@ -265,8 +266,8 @@ function raise(s: GameState, ctx: MonthContext, kind: BillEventKind, bill: TaxBi
   return event;
 }
 
-function pay(s: GameState, amount: number): void {
-  s.ops.cash -= amount;
+function pay(s: GameState, bill: TaxBill | undefined, amount: number): void {
+  moveCash(s, bill?.kind === 'vat' ? 'vat' : 'profitTax', -amount);
   s.tax.paid += amount;
 }
 
@@ -289,7 +290,7 @@ export const TAX_PLAN_OFFER: EventDef = {
       };
       addFeed(s, `Payment plan agreed: ${PLAN_MONTHS} × ${gbp(planInstalment(bill))}.`);
     } else if (s.ops.cash >= bill.amount) {
-      pay(s, bill.amount);
+      pay(s, bill, bill.amount);
       bill.status = 'paid';
       addFeed(s, `${bill.label} paid in full: ${gbp(bill.amount)}.`, 'good');
     } else {
@@ -359,7 +360,7 @@ export function stepTax(s: GameState, ctx: MonthContext): void {
   if (plan?.months[0] === m) {
     const bill = s.tax.bills.find((b) => b.id === plan.billId);
     if (s.ops.cash >= plan.instalment) {
-      pay(s, plan.instalment);
+      pay(s, bill, plan.instalment);
       plan.months.shift();
       addFeed(s, `Tax plan instalment paid: ${gbp(plan.instalment)}.`);
       if (plan.months.length === 0 && bill) {
@@ -382,7 +383,7 @@ export function stepTax(s: GameState, ctx: MonthContext): void {
   for (const bill of s.tax.bills) {
     if (bill.status !== 'due' || bill.dueMonth !== m) continue;
     if (s.ops.cash >= bill.amount) {
-      pay(s, bill.amount);
+      pay(s, bill, bill.amount);
       bill.status = 'paid';
       raise(s, ctx, 'taxPaid', bill);
     } else if (!s.tax.planOffered) {
