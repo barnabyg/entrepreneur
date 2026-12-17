@@ -8,7 +8,7 @@ import { eur, pct } from './format';
 import { chosenMaterial, materialTruth } from './design';
 import { chosenMethod, methodTruth } from './manufacturing';
 import type { Lesson } from './postmortem';
-import { productById } from './products';
+import { clampDefect, productById } from './products';
 import type { GameState } from './state';
 
 export interface DesignOption {
@@ -33,7 +33,6 @@ export interface DesignTruth {
 }
 
 const ONE = { unitCost: 1, defect: 1, wtp: 1, shipping: 1 };
-const clampDefect = (d: number) => Math.min(0.35, Math.max(0.005, d));
 
 export function designTruth(s: GameState): DesignTruth {
   const product = productById(s.productId);

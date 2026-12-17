@@ -9,6 +9,14 @@ export interface Prior {
   sigma: number;
 }
 
+/** Defect rates stay within these bounds whatever materials, methods and fixes do. */
+export const DEFECT_MIN = 0.005;
+export const DEFECT_MAX = 0.35;
+
+export function clampDefect(rate: number): number {
+  return Math.min(DEFECT_MAX, Math.max(DEFECT_MIN, rate));
+}
+
 /** Facts a material shifts. `shipping` scales the product's shipping cost per unit. */
 export type DesignFact = 'unitCost' | 'defect' | 'wtp' | 'shipping';
 

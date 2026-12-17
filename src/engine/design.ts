@@ -16,6 +16,7 @@ import { PROTOTYPE_MONTHS } from './game';
 import type { Estimate } from './knowledge';
 import { chosenMethod } from './manufacturing';
 import {
+  clampDefect,
   productById,
   type DesignFact,
   type MaterialDef,
@@ -182,7 +183,7 @@ export function chooseMaterial(state: GameState, materialId: string): GameState 
   for (const fact of ['unitCost', 'defect', 'wtp'] as const) {
     world[fact] *= after[fact] / before[fact];
   }
-  world.defect = Math.min(0.35, Math.max(0.005, world.defect));
+  world.defect = clampDefect(world.defect);
   s.ops.shippingPerUnit = product.shippingPerUnit * after.shipping;
 
   s.knowledge.unitCost = outlook.unitCost;

@@ -13,7 +13,13 @@ import { ORDER_LEAD_TIME, unitCostFor } from './economics';
 import { raiseEvent, type EventDef } from './events';
 import { stageMonths } from './funding';
 import { range90, refine, type Estimate } from './knowledge';
-import { productById, type MethodDef, type MethodFact, type ProductDef } from './products';
+import {
+  clampDefect,
+  productById,
+  type MethodDef,
+  type MethodFact,
+  type ProductDef,
+} from './products';
 import { normal, stream } from './rng';
 import { addFeed, type GameState } from './state';
 import type { MonthContext } from './systems';
@@ -91,7 +97,7 @@ export function chooseMethod(state: GameState, methodId: string): GameState {
   const before = previous ? methodTruth(s, previous) : NEUTRAL;
   const after = methodTruth(s, method);
   s.world.unitCost *= after.unitCost / before.unitCost;
-  s.world.defect = Math.min(0.35, Math.max(0.005, s.world.defect * (after.defect / before.defect)));
+  s.world.defect = clampDefect(s.world.defect * (after.defect / before.defect));
   s.knowledge.unitCost = outlook.unitCost;
   s.knowledge.defect = outlook.defect;
   if (s.prototype.status === 'done') {
@@ -187,7 +193,7 @@ export function refinePrototype(state: GameState): GameState {
   s.design.iterations++;
   const z = normal(stream(s.seed, 'design', s.productId, 'iteration'));
   const cut = Math.min(0.9, 0.55 * Math.exp(0.25 * z));
-  s.world.defect = Math.max(0.005, s.world.defect * cut);
+  s.world.defect = clampDefect(s.world.defect * cut);
   s.prototype = {
     status: 'building',
     readyMonth: s.ops.month + stageMonths(s, REFINE_MONTHS) - 1,

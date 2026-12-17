@@ -7,7 +7,7 @@ import { forecastSellingMonth } from './forecast';
 import { DAY_JOB_INCOME, initialFunding, stageMonths } from './funding';
 import { FACT_IDS, initialKnowledge, refine } from './knowledge';
 import { leadTime, manufacturingBlock, orderSizes } from './manufacturing';
-import { productById, type FactId } from './products';
+import { clampDefect, productById, type FactId } from './products';
 import { normal, normalCdf, stream } from './rng';
 import { resolveStatus } from './status';
 import { initialTax } from './tax';
@@ -73,7 +73,7 @@ export function newGame(productId: string, seed: number): GameState {
     const prior = product.priors[id];
     world[id] = prior.median * Math.exp(prior.sigma * normal(stream(seed, 'world', productId, id)));
   }
-  world.defect = Math.min(0.35, Math.max(0.005, world.defect));
+  world.defect = clampDefect(world.defect);
   return {
     seed,
     productId,
