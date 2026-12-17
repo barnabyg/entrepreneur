@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { chooseMaterial } from './design';
 import { OVERHEAD_PRE_LAUNCH } from './economics';
 import { buildPrototype, buyResearch, endMonth, newGame } from './game';
-import { askFamily, canAskFamily, DAY_JOB_INCOME, familyOffer, quitDayJob } from './funding';
+import {
+  askFamily,
+  canAskFamily,
+  DAY_JOB_INCOME,
+  familyLoanPayment,
+  familyOffer,
+  quitDayJob,
+} from './funding';
 import { mentorTip } from './mentor';
 import { analyse } from './postmortem';
 import { currentStage, STAGES, stagesDone } from './roadmap';
@@ -111,6 +118,23 @@ describe('friends and family', () => {
     expect(after.ownership).toBeLessThan(1);
     expect(after.ownership).toBeGreaterThan(0.85);
     expect(added).toBe(familyOffer(s).amount);
+  });
+
+  it('can lend the money instead, for no stake, repaid monthly', () => {
+    const s = newGame('snug', 11);
+    const after = askFamily(s, 'loan');
+    const amount = familyOffer(s).amount;
+    expect(after.ops.cash - s.ops.cash).toBe(amount);
+    expect(after.ownership).toBe(1);
+    expect(after.funding.family).toMatchObject({ terms: 'loan', share: 0, amount });
+    const loan = after.ops.loans[0];
+    expect(loan?.balance).toBe(amount);
+    expect(loan?.personalGuarantee).toBe(false);
+    expect(loan?.monthlyPayment).toBeCloseTo(familyLoanPayment(amount), 6);
+    // Repayments start with the next month's turn.
+    const { report } = endMonth(after);
+    expect(report.core.loanPayments).toBeCloseTo(familyLoanPayment(amount), 6);
+    expect(canAskFamily(after)).not.toBeNull();
   });
 
   it('can only be asked once', () => {

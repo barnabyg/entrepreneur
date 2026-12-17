@@ -1362,6 +1362,12 @@ input[type='range'] {
 
 /* ---------- Funding routes ---------- */
 
+.route-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .routes {
   display: flex;
   flex-direction: column;

@@ -5,6 +5,7 @@
 
 import { capitalise, eur, pct } from './format';
 import type { Application } from './applications';
+import { loanPayment } from './economics';
 import { raiseEvent, type EventDef } from './events';
 import type { Lesson } from './postmortem';
 import { companyValue } from './score';
@@ -22,6 +23,14 @@ export const FAMILY_MIN = 10_000;
 export const FAMILY_MAX = 20_000;
 /** What family implicitly value the company at before their money: a small stake. */
 const FAMILY_PRE_MONEY = 150_000;
+/** Or they lend it: a low family rate, paid back monthly over three years, no guarantee. */
+export const FAMILY_LOAN_RATE = 0.03;
+export const FAMILY_LOAN_MONTHS = 36;
+
+export const familyLoanPayment = (amount: number) =>
+  loanPayment(amount, FAMILY_LOAN_RATE, FAMILY_LOAN_MONTHS);
+
+export type FamilyTerms = 'stake' | 'loan';
 
 const LENDERS = [
   { who: 'your parents', whose: "your parents'" },
@@ -32,7 +41,9 @@ const LENDERS = [
 
 export interface FamilyMoney {
   amount: number;
-  /** Share of the company they get, 0..1. */
+  /** A stake in the company, or a loan repaid monthly. */
+  terms: FamilyTerms;
+  /** Share of the company they get, 0..1 (0 for a loan). */
   share: number;
   who: string;
   whose: string;
@@ -79,7 +90,7 @@ export function quitDayJob(state: GameState): GameState {
 }
 
 /** What friends and family would put in, and for what stake. Fixed per run. */
-export function familyOffer(s: GameState): Omit<FamilyMoney, 'month'> {
+export function familyOffer(s: GameState): Omit<FamilyMoney, 'month' | 'terms'> {
   const rng = stream(s.seed, 'family');
   const steps = (FAMILY_MAX - FAMILY_MIN) / 1_000;
   const amount = FAMILY_MIN + Math.floor(rng() * (steps + 1)) * 1_000;
@@ -92,19 +103,38 @@ export function canAskFamily(s: GameState): string | null {
   return null;
 }
 
-export function askFamily(state: GameState): GameState {
+/** Take the family money, for a small stake or as a loan. */
+export function askFamily(state: GameState, terms: FamilyTerms = 'stake'): GameState {
   if (canAskFamily(state)) return state;
   const s = structuredClone(state);
   const offer = familyOffer(s);
-  s.funding.family = { ...offer, month: s.ops.month };
+  const share = terms === 'stake' ? offer.share : 0;
+  s.funding.family = { ...offer, share, terms, month: s.ops.month };
   s.ops.cash += offer.amount;
   s.ledger.funding += offer.amount;
-  s.ownership *= 1 - offer.share;
-  addFeed(
-    s,
-    `${capitalise(offer.who)} put in ${eur(offer.amount)} for ${pct(offer.share)} of the company.`,
-    'good',
-  );
+  if (terms === 'stake') {
+    s.ownership *= 1 - share;
+    addFeed(
+      s,
+      `${capitalise(offer.who)} put in ${eur(offer.amount)} for ${pct(share)} of the company.`,
+      'good',
+    );
+  } else {
+    const payment = familyLoanPayment(offer.amount);
+    s.ops.loans.push({
+      name: `Loan from ${offer.who}`,
+      balance: offer.amount,
+      annualRate: FAMILY_LOAN_RATE,
+      monthlyPayment: payment,
+      monthsLeft: FAMILY_LOAN_MONTHS,
+      personalGuarantee: false,
+    });
+    addFeed(
+      s,
+      `${capitalise(offer.who)} lent you ${eur(offer.amount)}: ${eur(payment)} a month back for ${FAMILY_LOAN_MONTHS / 12} years.`,
+      'good',
+    );
+  }
   return s;
 }
 
@@ -170,7 +200,10 @@ export function fundingLessons(s: GameState): Lesson[] {
     lessons.push({
       big: eur(family.amount),
       title: `of ${family.whose} savings, lost`,
-      body: `${capitalise(family.who)} put it in for ${pct(family.share)} of the company in month ${family.month}. It went down with the business.`,
+      body:
+        family.terms === 'loan'
+          ? `${capitalise(family.who)} lent it to you in month ${family.month}. The company cannot pay it back now.`
+          : `${capitalise(family.who)} put it in for ${pct(family.share)} of the company in month ${family.month}. It went down with the business.`,
       lesson: 'Family money is cheap until it is gone. Only take what they can afford to lose.',
       severity: family.amount * 1.2,
     });

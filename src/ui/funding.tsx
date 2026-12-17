@@ -3,13 +3,16 @@ import {
   canAskFamily,
   canQuitDayJob,
   DAY_JOB_INCOME,
+  FAMILY_LOAN_MONTHS,
+  FAMILY_LOAN_RATE,
+  familyLoanPayment,
   familyOffer,
   quitDayJob,
 } from '../engine/funding';
 import type { GameState } from '../engine/state';
 import { BankRoute } from './bank';
 import { GrantRoute } from './businessCase';
-import { eur } from './format';
+import { eur, pct } from './format';
 import type { Update } from './update';
 
 /** The Funding stage on the roadmap: the early routes side by side, with their catch. */
@@ -53,25 +56,42 @@ export function FundingStage({ state, update }: { state: GameState; update: Upda
         </div>
         {family ? (
           <span className="route-catch">
-            In from {family.who} for {Math.round(family.share * 100)}%. Their savings ride on this.
+            {family.terms === 'loan'
+              ? `Lent by ${family.who}: ${eur(familyLoanPayment(family.amount))} a month back.`
+              : `In from ${family.who} for ${pct(family.share)}.`}{' '}
+            Their savings ride on this.
           </span>
         ) : (
           <>
             <span className="route-catch">
-              From {offer.who} for {Math.round(offer.share * 100)}%. If it fails, their savings go
-              with it.
+              From {offer.who}, now: for {pct(offer.share)} of the company, or as a loan at{' '}
+              {pct(FAMILY_LOAN_RATE)} ({eur(familyLoanPayment(offer.amount))} a month for{' '}
+              {FAMILY_LOAN_MONTHS / 12} years). If it fails, their savings go with it.
             </span>
-            <button
-              type="button"
-              className="btn btn-small"
-              disabled={familyBlock !== null}
-              title={familyBlock ?? undefined}
-              onClick={() => {
-                update(askFamily);
-              }}
-            >
-              Ask {offer.who}
-            </button>
+            <div className="route-actions">
+              <button
+                type="button"
+                className="btn btn-small"
+                disabled={familyBlock !== null}
+                title={familyBlock ?? undefined}
+                onClick={() => {
+                  update((g) => askFamily(g, 'stake'));
+                }}
+              >
+                For {pct(offer.share)}
+              </button>
+              <button
+                type="button"
+                className="btn btn-small"
+                disabled={familyBlock !== null}
+                title={familyBlock ?? undefined}
+                onClick={() => {
+                  update((g) => askFamily(g, 'loan'));
+                }}
+              >
+                As a loan
+              </button>
+            </div>
           </>
         )}
       </div>
