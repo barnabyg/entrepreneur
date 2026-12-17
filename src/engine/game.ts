@@ -204,9 +204,30 @@ export function buildPrototype(state: GameState): GameState {
   return s;
 }
 
-export function orderQuote(state: GameState, qty: number): { unitCost: number; deposit: number } {
+export interface OrderQuote {
+  /** The maker's firm price per unit: what the order is charged at. */
+  unitCost: number;
+  total: number;
+  /** Paid when the order is placed. */
+  deposit: number;
+  /** Paid when the stock arrives. */
+  balance: number;
+  /** What the player expected to pay per unit, for comparison with the quote. */
+  estimatedUnitCost: number;
+}
+
+/** The maker's firm quote for an order: exactly what `placeOrder` charges. */
+export function orderQuote(state: GameState, qty: number): OrderQuote {
   const unitCost = unitCostFor(qty, state.world.unitCost);
-  return { unitCost, deposit: (qty * unitCost) / 2 };
+  const total = qty * unitCost;
+  const deposit = total / 2;
+  return {
+    unitCost,
+    total,
+    deposit,
+    balance: total - deposit,
+    estimatedUnitCost: estimatedUnitCost(state, qty),
+  };
 }
 
 /** The player's own estimate of the unit cost, for display before ordering. */
@@ -226,14 +247,14 @@ export function canOrder(state: GameState, qty: number): string | null {
 export function placeOrder(state: GameState, qty: number): GameState {
   if (canOrder(state, qty)) return state;
   const s = draft(state);
-  const { unitCost, deposit } = orderQuote(s, qty);
+  const { unitCost, deposit, balance } = orderQuote(s, qty);
   s.ops.cash -= deposit;
   s.ledger.deposits += deposit;
   s.ops.orders.push({
     qty,
     unitCost,
     arrivesMonth: s.ops.month + leadTime(s),
-    balanceDue: qty * unitCost - deposit,
+    balanceDue: balance,
   });
   s.stats.unitsOrdered += qty;
   if (!s.stats.firstOrder) {
