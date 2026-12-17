@@ -35,6 +35,27 @@ export const CHARACTERS: Record<CharacterId, Character> = {
     fg: '#FFFFFF',
   },
   rival: { name: 'A rival', role: 'Competition', initials: 'RV', bg: '#B91C1C', fg: '#FFFFFF' },
+  boss: {
+    name: 'Sue Park',
+    role: 'Your day-job manager',
+    initials: 'SP',
+    bg: '#6B7280',
+    fg: '#FFFFFF',
+  },
+  family: {
+    name: 'Friends and family',
+    role: 'People who believe in you',
+    initials: 'FF',
+    bg: '#DB2777',
+    fg: '#FFFFFF',
+  },
+  backers: {
+    name: 'The crowd',
+    role: 'Crowdfunding backers',
+    initials: 'CF',
+    bg: '#7C3AED',
+    fg: '#FFFFFF',
+  },
   tax: {
     name: 'Mr Okafor',
     role: 'The tax office',

@@ -87,7 +87,7 @@ export function Pipeline({
     },
     funding: {
       title: 'Funding',
-      body: () => <FundingStage state={state} update={update} />,
+      body: () => <FundingStage state={state} update={update} onCrowdfund={onCrowdfund} />,
     },
     manufacturing: {
       title: 'Manufacturing',

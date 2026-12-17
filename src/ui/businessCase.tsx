@@ -13,8 +13,8 @@ import { productById } from '../engine/products';
 import type { GameEvent, GameState } from '../engine/state';
 import { eur, formatFact, num, pct } from './format';
 import { Modal } from './modals';
-import { Avatar } from './widgets';
 import type { Update } from './update';
+import { Avatar, RouteHead } from './widgets';
 
 // ---------- Funding route card ----------
 
@@ -28,10 +28,12 @@ export function GrantRoute({ state, update }: { state: GameState; update: Update
   const rejected = last?.status === 'rejected' ? last : undefined;
   return (
     <div className={`route ${won ? 'used' : pending ? 'active' : ''}`}>
-      <div className="route-top">
-        <strong>Innovation grant</strong>
-        <span className="route-amount">{eur(GRANT_AMOUNT)}</span>
-      </div>
+      <RouteHead
+        who="grant"
+        title="Innovation grant"
+        amount={eur(GRANT_AMOUNT)}
+        time={`Decision in ${GRANT_MONTHS} months`}
+      />
       {won ? (
         <span className="route-catch">Awarded in month {won.decideMonth}. No shares given up.</span>
       ) : pending ? (

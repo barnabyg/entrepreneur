@@ -8,7 +8,18 @@ import type { TaxState } from './tax';
 export type Status = 'playing' | 'won' | 'lost';
 export type Tone = 'good' | 'bad' | 'neutral' | 'offer';
 export type CharacterId =
-  'dev' | 'marta' | 'bank' | 'retail' | 'factory' | 'press' | 'rival' | 'grant' | 'tax';
+  | 'dev'
+  | 'marta'
+  | 'bank'
+  | 'retail'
+  | 'factory'
+  | 'press'
+  | 'rival'
+  | 'grant'
+  | 'tax'
+  | 'boss'
+  | 'family'
+  | 'backers';
 
 export interface Choice {
   id: string;

@@ -75,6 +75,30 @@ export function Avatar({ id, size = 44 }: { id: CharacterId; size?: number }) {
   );
 }
 
+/** The head of a funding route card: who offers it, what, how much and how long it takes. */
+export function RouteHead({
+  who,
+  title,
+  amount,
+  time,
+}: {
+  who: CharacterId;
+  title: string;
+  amount: string;
+  time: string;
+}) {
+  return (
+    <div className="route-head">
+      <Avatar id={who} size={32} />
+      <div className="route-top">
+        <strong>{title}</strong>
+        <span className="route-amount">{amount}</span>
+      </div>
+      <span className="route-time">{time}</span>
+    </div>
+  );
+}
+
 /** Simple product illustrations, drawn rather than photographed. */
 export function ProductArt({ id, size = 64 }: { id: string; size?: number }) {
   const stroke = 'currentColor';

@@ -13,27 +13,39 @@ import {
 import type { GameEvent, GameState } from '../engine/state';
 import { BankRoute } from './bank';
 import { GrantRoute } from './businessCase';
-import { eur, pct } from './format';
+import { eur, eurK, num, pct } from './format';
 import type { Update } from './update';
+import { RouteHead } from './widgets';
+import { ANGEL_AMOUNT, ANGEL_EVIDENCE, ANGEL_TRACTION_AMOUNT, evidence } from '../engine/events';
+import { canCrowdfund, CROWDFUNDING_FEE } from '../engine/game';
 
-/** The Funding stage on the roadmap: the early routes side by side, with their catch. */
-export function FundingStage({ state, update }: { state: GameState; update: Update }) {
+/** The Funding stage on the roadmap: every route side by side, with its amount, time and catch. */
+export function FundingStage({
+  state,
+  update,
+  onCrowdfund,
+}: {
+  state: GameState;
+  update: Update;
+  onCrowdfund: () => void;
+}) {
   const { dayJob, family } = state.funding;
   const offer = familyOffer(state);
   const familyBlock = canAskFamily(state);
   const quitBlock = canQuitDayJob(state);
+  const prototype = state.prototype.status === 'done';
   return (
     <div className="routes">
       <div className={`route ${dayJob ? 'active' : 'used'}`}>
-        <div className="route-top">
-          <strong>Day job</strong>
-          <span className="route-amount">{dayJob ? `+${eur(DAY_JOB_INCOME)}/mo` : 'Quit'}</span>
-        </div>
+        <RouteHead
+          who="boss"
+          title="Day job"
+          amount={dayJob ? `+${eur(DAY_JOB_INCOME)}/mo` : 'Quit'}
+          time={dayJob ? 'Every stage takes twice as long' : 'Full time: normal pace'}
+        />
         {dayJob ? (
           <>
-            <span className="route-catch">
-              Every stage takes twice as long. A rival may launch first.
-            </span>
+            <span className="route-catch">Slow, and a rival may launch first.</span>
             <button
               type="button"
               className="btn btn-small"
@@ -47,14 +59,16 @@ export function FundingStage({ state, update }: { state: GameState; update: Upda
             </button>
           </>
         ) : (
-          <span className="route-catch">Full time: normal pace, no salary.</span>
+          <span className="route-catch">No salary coming in any more.</span>
         )}
       </div>
       <div className={`route ${family ? 'used' : ''}`}>
-        <div className="route-top">
-          <strong>Friends and family</strong>
-          <span className="route-amount">{eur(family?.amount ?? offer.amount)}</span>
-        </div>
+        <RouteHead
+          who="family"
+          title="Friends and family"
+          amount={eur(family?.amount ?? offer.amount)}
+          time="Money now"
+        />
         {family ? (
           <span className="route-catch">
             {family.terms === 'loan'
@@ -65,7 +79,7 @@ export function FundingStage({ state, update }: { state: GameState; update: Upda
         ) : (
           <>
             <span className="route-catch">
-              From {offer.who}, now: for {pct(offer.share)} of the company, or as a loan at{' '}
+              From {offer.who}: for {pct(offer.share)} of the company, or as a loan at{' '}
               {pct(FAMILY_LOAN_RATE)} ({eur(familyLoanPayment(offer.amount))} a month for{' '}
               {FAMILY_LOAN_MONTHS / 12} years). If it fails, their savings go with it.
             </span>
@@ -98,7 +112,98 @@ export function FundingStage({ state, update }: { state: GameState; update: Upda
       </div>
       <GrantRoute state={state} update={update} />
       <BankRoute state={state} update={update} />
-      <span className="hint">Investors and crowdfunding need a finished prototype.</span>
+      <AngelRoute state={state} />
+      <CrowdfundRoute state={state} onCrowdfund={onCrowdfund} />
+      {!prototype && (
+        <span className="hint">Investors and backers want to see a finished prototype.</span>
+      )}
+    </div>
+  );
+}
+
+function Locked({ children }: { children: string }) {
+  return (
+    <span className="route-catch route-locked">
+      <span aria-hidden="true">🔒 </span>
+      {children}
+    </span>
+  );
+}
+
+/** The angel: equity for evidence. She makes the offer herself once she sees enough. */
+function AngelRoute({ state }: { state: GameState }) {
+  const prototype = state.prototype.status === 'done';
+  const made = state.offersMade.includes('angelOffer');
+  const waiting = state.inbox.some((e) => e.kind === 'angelOffer');
+  const have = Math.min(ANGEL_EVIDENCE, evidence(state));
+  return (
+    <div
+      className={`route ${prototype ? '' : 'locked'} ${state.stats.investorTaken ? 'used' : ''}`}
+    >
+      <RouteHead
+        who="marta"
+        title="Angel investor"
+        amount={`${eurK(ANGEL_AMOUNT)}–${eurK(ANGEL_TRACTION_AMOUNT)}`}
+        time="Money at once, when she offers"
+      />
+      {!prototype ? (
+        <Locked>Needs a finished prototype.</Locked>
+      ) : state.stats.investorTaken ? (
+        <span className="route-catch">Marta is on board. She owns part of the company now.</span>
+      ) : waiting ? (
+        <span className="route-catch">Marta has made you an offer.</span>
+      ) : made ? (
+        <span className="route-catch">You turned Marta down. She may not ask again.</span>
+      ) : (
+        <span className="route-catch">
+          A large stake for a big cheque. She calls once she sees evidence: {have} of{' '}
+          {ANGEL_EVIDENCE} so far (tested estimates, or 300 sales).
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Crowdfunding: pre-sell to backers. Raises money and proves demand, or raises nothing. */
+function CrowdfundRoute({ state, onCrowdfund }: { state: GameState; onCrowdfund: () => void }) {
+  const cf = state.crowdfunding;
+  const block = canCrowdfund(state);
+  const prototype = state.prototype.status === 'done';
+  return (
+    <div className={`route ${prototype ? '' : 'locked'} ${cf.success ? 'used' : ''}`}>
+      <RouteHead
+        who="backers"
+        title="Crowdfunding"
+        amount="Pre-sales"
+        time="A one-month campaign"
+      />
+      {!prototype ? (
+        <Locked>Needs a finished prototype.</Locked>
+      ) : cf.status === 'running' ? (
+        <span className="route-catch">Campaign running this month.</span>
+      ) : cf.status === 'done' ? (
+        <span className="route-catch">
+          {cf.success
+            ? `${num(cf.pledgedUnits)} backers paid up front. You owe them the product.`
+            : 'Missed its goal. No money raised.'}
+        </span>
+      ) : (
+        <>
+          <span className="route-catch">
+            {eur(CROWDFUNDING_FEE)} fee. Hit your goal and backers pay up front; miss it and you
+            raise nothing.
+          </span>
+          <button
+            type="button"
+            className="btn btn-small"
+            disabled={block !== null}
+            title={block ?? undefined}
+            onClick={onCrowdfund}
+          >
+            Plan a campaign…
+          </button>
+        </>
+      )}
     </div>
   );
 }

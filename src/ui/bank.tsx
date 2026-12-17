@@ -14,6 +14,7 @@ import type { GameEvent, GameState } from '../engine/state';
 import { BusinessCaseModal, GrantReveal, type Funder } from './businessCase';
 import { eur } from './format';
 import type { Update } from './update';
+import { RouteHead } from './widgets';
 
 const BANK_FUNDER: Funder = {
   audience: BANK_NAME.toUpperCase(),
@@ -33,10 +34,12 @@ export function BankRoute({ state, update }: { state: GameState; update: Update 
   const rejected = last?.status === 'rejected' ? last : undefined;
   return (
     <div className={`route ${loan ? 'used' : pending || offered ? 'active' : ''}`}>
-      <div className="route-top">
-        <strong>Bank start-up loan</strong>
-        <span className="route-amount">{eur(BANK_AMOUNT)}</span>
-      </div>
+      <RouteHead
+        who="bank"
+        title="Bank start-up loan"
+        amount={eur(BANK_AMOUNT)}
+        time="Decision at the end of the month"
+      />
       {loan ? (
         <span className="route-catch">
           {eur(loan.monthlyPayment)} a month, {loan.monthsLeft} months left. Personally guaranteed:

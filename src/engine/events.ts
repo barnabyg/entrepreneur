@@ -33,8 +33,14 @@ export interface EventDef {
 const selling = (s: GameState) => isLaunched(s) && s.ops.stock > 0;
 const info = (): Choice[] => [];
 
+/** Evidence an angel needs before making an offer, with a finished prototype. */
+export const ANGEL_EVIDENCE = 2;
+/** What the angel offers: more once there is real traction. */
+export const ANGEL_AMOUNT = 80_000;
+export const ANGEL_TRACTION_AMOUNT = 120_000;
+
 /** How much solid evidence the player has: researched facts plus traction. */
-function evidence(s: GameState): number {
+export function evidence(s: GameState): number {
   const researched = (['wtp', 'market', 'cac'] as const).filter(
     (f) => s.knowledge[f].sigma <= 0.3,
   ).length;
@@ -250,10 +256,10 @@ const OFFERS: EventDef[] = [
   {
     kind: 'angelOffer',
     // Angels back evidence: real research or real customers.
-    weight: (s) => (s.prototype.status === 'done' && evidence(s) >= 2 ? 1 : 0),
+    weight: (s) => (s.prototype.status === 'done' && evidence(s) >= ANGEL_EVIDENCE ? 1 : 0),
     create: (s) => {
       const traction = s.ops.cumulativeSold >= 300;
-      const amount = traction ? 120_000 : 80_000;
+      const amount = traction ? ANGEL_TRACTION_AMOUNT : ANGEL_AMOUNT;
       const preMoney = Math.round((200_000 + s.stats.revenue * 3) / 10_000) * 10_000;
       const share = amount / (preMoney + amount);
       return {
