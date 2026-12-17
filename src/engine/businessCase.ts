@@ -89,6 +89,8 @@ export interface Appetite {
 }
 
 export const GRANT_APPETITE: Appetite = { floor: 0.05, ceiling: 0.85, curve: 1.5 };
+/** Banks barely touch guesswork, but lend readily against a well-evidenced plan. */
+export const BANK_APPETITE: Appetite = { floor: 0.02, ceiling: 0.9, curve: 2.5 };
 
 /** A plan that loses money on every unit is cut to this share of its chance. */
 const LOSS_PENALTY = 0.3;

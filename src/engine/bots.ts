@@ -19,6 +19,7 @@ import {
   setAdBudget,
   setPrice,
 } from './game';
+import { applyBankLoan } from './bank';
 import { applyGrant } from './grant';
 import { productById } from './products';
 import { percentile } from './rng';
@@ -107,6 +108,8 @@ export const reckless: Strategy = (input) => {
     s = buildPrototype(s);
   }
   s = setAdBudget(s, 3000);
+  // Borrow whenever the bank might say yes; the guarantee is tomorrow's problem.
+  s = applyBankLoan(s);
   // Go big: the largest order the deposit allows.
   for (const qty of [...ORDER_SIZES].reverse()) {
     if (s.prototype.status === 'done' && s.stats.unitsOrdered === 0) s = placeOrder(s, qty);

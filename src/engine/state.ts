@@ -29,7 +29,8 @@ export type EventKind =
   | 'retailOffer'
   | 'rivalLaunch'
   | 'grantApproved'
-  | 'grantRejected';
+  | 'grantRejected'
+  | 'bankRejected';
 
 export interface GameEvent {
   id: number;

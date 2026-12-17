@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { GameEvent } from '../engine/state';
+import { BankDecision } from './bank';
 import { GrantReveal } from './businessCase';
 
 /**
@@ -12,6 +13,9 @@ export function MomentDetail({ event }: { event: GameEvent }): ReactNode {
     case 'grantApproved':
     case 'grantRejected':
       return <GrantReveal event={event} />;
+    case 'bankOffer':
+    case 'bankRejected':
+      return <BankDecision event={event} />;
     default:
       return null;
   }

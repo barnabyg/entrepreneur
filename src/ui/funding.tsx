@@ -7,6 +7,7 @@ import {
   quitDayJob,
 } from '../engine/funding';
 import type { GameState } from '../engine/state';
+import { BankRoute } from './bank';
 import { GrantRoute } from './businessCase';
 import { eur } from './format';
 
@@ -80,6 +81,7 @@ export function FundingStage({
         )}
       </div>
       <GrantRoute state={state} update={update} />
+      <BankRoute state={state} update={update} />
       <span className="hint">Investors and crowdfunding need a finished prototype.</span>
     </div>
   );

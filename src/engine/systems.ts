@@ -7,6 +7,7 @@
  */
 
 import type { CoreResult } from './economics';
+import { BANK_OFFER, BANK_REJECTED, stepBank } from './bank';
 import type { EventDef } from './events';
 import { RIVAL_LAUNCH, stepRival } from './funding';
 import { GRANT_APPROVED, GRANT_REJECTED, stepGrant } from './grant';
@@ -36,12 +37,12 @@ export type MonthPhase = 'afterSales' | 'afterBuilds' | 'afterEvents';
 export function monthSteps(): Record<MonthPhase, MonthStep[]> {
   return {
     afterSales: [],
-    afterBuilds: [stepGrant],
+    afterBuilds: [stepGrant, stepBank],
     afterEvents: [stepRival],
   };
 }
 
 /** Event definitions owned by other modules, so `respond` can resolve their choices. */
 export function systemEvents(): EventDef[] {
-  return [RIVAL_LAUNCH, GRANT_APPROVED, GRANT_REJECTED];
+  return [RIVAL_LAUNCH, GRANT_APPROVED, GRANT_REJECTED, BANK_OFFER, BANK_REJECTED];
 }
