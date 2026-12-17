@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import { scheduledBills } from './bills';
 import { chooseMaterial } from './design';
+import { forecastCash, outOfCashMonth } from './forecast';
+import { eur } from './format';
+import { chooseMethod, orderSizes } from './manufacturing';
+import { PRODUCTS } from './products';
 import { OVERHEAD_PRE_LAUNCH } from './economics';
-import { buildPrototype, buyResearch, endMonth, newGame } from './game';
+import { buildPrototype, buyResearch, canOrder, endMonth, newGame, orderQuote } from './game';
 import {
   askFamily,
   canAskFamily,
   DAY_JOB_INCOME,
   familyLoanPayment,
   familyOffer,
+  fundingNeed,
   quitDayJob,
 } from './funding';
 import { mentorTip } from './mentor';
@@ -34,6 +40,53 @@ describe('starting cash and the day job', () => {
   it('stops the salary after quitting', () => {
     const { state } = endMonth(quitDayJob(newGame('sprig', 1)));
     expect(state.ops.cash).toBe(15_000 - OVERHEAD_PRE_LAUNCH);
+  });
+});
+
+describe('cash pressure at the start', () => {
+  const fan = (s: GameState) =>
+    forecastCash(s.ops, s.knowledge, s.seed, 12, 140, scheduledBills(s));
+
+  it('forecasts cash running out within 8 to 10 months on the day job, doing nothing', () => {
+    for (const p of PRODUCTS) {
+      const s = newGame(p.id, 1);
+      const out = outOfCashMonth(fan(s));
+      expect(out).not.toBeNull();
+      expect(out).toBeGreaterThanOrEqual(9);
+      expect(out).toBeLessThanOrEqual(11);
+    }
+  });
+
+  it('forecasts about five months full time', () => {
+    const s = quitDayJob(newGame('sprig', 1));
+    const out = outOfCashMonth(fan(s));
+    expect(out).toBeGreaterThanOrEqual(5);
+    expect(out).toBeLessThanOrEqual(7);
+  });
+
+  it('cannot reach a sensible first batch on savings alone, even with no research', () => {
+    for (const p of PRODUCTS) {
+      for (const dayJob of [true, false]) {
+        let s = newGame(p.id, 1);
+        if (!dayJob) s = quitDayJob(s);
+        s = buildPrototype(chooseMethod(chooseMaterial(s, p.materials[0]?.id ?? ''), 'smallBatch'));
+        while (s.prototype.status !== 'done' && s.ops.cash >= 0) s = endMonth(s).state;
+        // A sensible first batch: enough to sell for a while, not a hundred test units.
+        const sensible = orderSizes(s).find((q) => q >= 250) ?? 0;
+        expect(canOrder(s, sensible)).not.toBeNull();
+        // Even a 100-unit test batch would leave less than a month of running costs.
+        expect(s.ops.cash - orderQuote(s, 100).deposit).toBeLessThan(OVERHEAD_PRE_LAUNCH);
+      }
+    }
+  });
+
+  it('the mentor quotes what the smallest batch really needs up front', () => {
+    const s = newGame('sprig', 1);
+    const tip = mentorTip(s);
+    expect(tip).toMatch(/won't get you to a factory order/);
+    const upfront = fundingNeed(s);
+    expect(upfront.units).toBe(100);
+    expect(tip).toContain(eur(upfront.upFront));
   });
 });
 

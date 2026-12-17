@@ -98,7 +98,7 @@ Each option has a different cost and changes how the rest of the game plays:
 - **Bank loan.** Fixed monthly repayments regardless of results. Early-stage companies need a personal guarantee, so a failure leaves personal debt.
 - **Angel or venture investment.** No repayments, but the player gives up ownership, shares control of big decisions, and takes on the investor's growth expectations. Investors have personalities and push the player in their preferred direction.
 - **Crowdfunded pre-orders.** Customers pay before the product exists. It's funding and research at once: hitting the target narrows the demand forecast. It also creates a delivery obligation and reputational risk.
-- **Bootstrapping.** Keeping a day job brings in about €2,500 a month but halves founder time, so every stage takes roughly twice as long and a rival may get to market first.
+- **Bootstrapping.** Keeping a day job lets the founder put in about €1,300 a month (savings then last about nine months instead of five) but halves founder time, so every stage takes roughly twice as long and a rival may get to market first.
 - **Friends and family.** €10,000–20,000 for a small stake or as a loan. Cheap money with non-financial costs: if the company fails, the post-mortem notes whose savings were lost.
 - **Grants.** An innovation grant of around €25,000 with no equity or repayment, but it takes three months to decide and needs a business case. Only some applications succeed.
 

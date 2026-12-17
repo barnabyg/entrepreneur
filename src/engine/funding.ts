@@ -3,9 +3,12 @@
  * reach a factory order, so every player picks a route early.
  */
 
-import { capitalise, eur, pct } from './format';
+import { capitalise, eur, num, pct } from './format';
 import type { Application } from './applications';
-import { loanPayment } from './economics';
+import { loanPayment, unitCostFor } from './economics';
+import { PROTOTYPE_COST } from './game';
+import { methodOutlook, toolingDue } from './manufacturing';
+import { productById } from './products';
 import { raiseEvent, type EventDef } from './events';
 import type { Lesson } from './postmortem';
 import { companyValue } from './score';
@@ -13,8 +16,9 @@ import { stream } from './rng';
 import type { MonthContext } from './systems';
 import { addFeed, isLaunched, type GameState } from './state';
 
-/** Monthly take-home pay from the day job, paid into the company. */
-export const DAY_JOB_INCOME = 2_500;
+/** What the founder can spare from the day job's pay each month, paid into the company. With
+ * €3,000 of pre-launch costs, savings last about nine months on the job and five without. */
+export const DAY_JOB_INCOME = 1_300;
 /** Stage times multiply by this while the founder keeps the day job. */
 export const DAY_JOB_SLOWDOWN = 2;
 /** Monthly chance that a rival launches first while you work part-time, before launch. */
@@ -150,11 +154,26 @@ export function fundingDone(s: GameState): boolean {
   );
 }
 
+/** The cheapest first batch on the player's estimates: the smallest order any maker takes,
+ * priced with its method and volume discount, and what it needs up front (deposit and tooling). */
+export function fundingNeed(s: GameState): { units: number; method: string; upFront: number } {
+  let best = { units: 0, method: '', upFront: Infinity };
+  for (const m of productById(s.productId).methods) {
+    const units = m.sizes[0] ?? 0;
+    const unitCost = unitCostFor(units, methodOutlook(s, m.id).unitCost.median);
+    const upFront = toolingDue(s, m.id) + (units * unitCost) / 2;
+    if (upFront < best.upFront) best = { units, method: m.name, upFront };
+  }
+  return best;
+}
+
 /** Mentor's early warning: savings won't reach a factory order. */
 export function fundingTip(s: GameState): string | null {
   if (s.ops.month > 2 || s.funding.family || s.stats.investorTaken) return null;
-  const deposit = (500 * s.knowledge.unitCost.median) / 2;
-  return `${eur(s.ops.cash)} won't get you to a factory order. A prototype is €8,000, and even 500 units need about ${eur(deposit)} up front, plus the rest on delivery. Decide now how you'll fund it.`;
+  const need = fundingNeed(s);
+  const prototype =
+    s.prototype.status === 'none' ? `A prototype is ${eur(PROTOTYPE_COST)}, and e` : 'E';
+  return `${eur(s.ops.cash)} won't get you to a factory order. ${prototype}ven the smallest batch, ${num(need.units)} units (${need.method.toLowerCase()}), needs about ${eur(need.upFront)} up front, plus the rest on delivery and months of running costs. Decide now how you'll fund it.`;
 }
 
 export const RIVAL_LAUNCH: EventDef = {
