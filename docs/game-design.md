@@ -107,7 +107,7 @@ Each option has a different cost and changes how the rest of the game plays:
 
 Ownership is shown as a pie or bar that shrinks with each investment round.
 
-Turning down an investor or the bank is a real choice, but when the company then runs out of cash and the declined money would have covered the gap (loan repayments included), the post-mortem leads with that decision, naming the amount and the month.
+Turning down an investor or the bank is a real choice, but when the company then runs out of cash, or cannot pay a tax or VAT bill or plan instalment, and the declined money would have covered the gap (loan repayments included; for a tax failure, the bill on top of the cash in the bank), the post-mortem leads with that decision, naming the amount and the month.
 
 ### 6.3 Founder time and energy
 

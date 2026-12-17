@@ -187,3 +187,57 @@ describe('lesson: turning down money the company needed', () => {
     expect(titles(end).some((t) => t.startsWith('turned down'))).toBe(false);
   });
 });
+
+describe('lesson: turning down money, when an unpaid tax bill ended the run', () => {
+  /** Closed in month 20 over a £10,000 VAT bill with £3,000 in the bank; an angel was declined. */
+  function woundUp(offer: number, instalment?: number): GameState {
+    const s = structuredClone(newGame('sprig', 1));
+    s.status = 'lost';
+    s.ops.month = 21;
+    s.ops.cash = 3_000;
+    const bill = {
+      id: 'vat-6',
+      kind: 'vat' as const,
+      label: 'Q6 VAT',
+      period: 6,
+      dueMonth: 20,
+      amount: 10_000,
+      status: 'missed' as const,
+      sales: 60_000,
+      firstMonth: 16,
+      lastMonth: 18,
+    };
+    s.tax.bills.push(bill);
+    s.tax.failed = bill;
+    if (instalment) s.tax.plan = { billId: bill.id, instalment, months: [20, 21] };
+    s.funding.declined.push({
+      kind: 'angelOffer',
+      month: 8,
+      amount: offer,
+      share: 0.2,
+      payment: 0,
+    });
+    return s;
+  }
+
+  const declined = (s: GameState) => findLessons(s).find((l) => l.title.startsWith('turned down'));
+
+  it('names the bill and the gap to it, not a cash-out', () => {
+    const body = declined(woundUp(20_000))?.body ?? '';
+    expect(body).not.toMatch(/cash ran out/);
+    expect(body).toContain('Q6 VAT');
+    expect(body).toContain('£7,000 short');
+    // £3,000 + £20,000 - £10,000.
+    expect(body).toContain('£13,000 to spare');
+  });
+
+  it('measures the gap to a missed plan instalment', () => {
+    const body = declined(woundUp(20_000, 4_000))?.body ?? '';
+    expect(body).toContain('£1,000 short');
+    expect(body).toContain('£19,000 to spare');
+  });
+
+  it('stays quiet when the offer would not have paid the bill', () => {
+    expect(declined(woundUp(5_000))).toBeUndefined();
+  });
+});
