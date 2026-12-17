@@ -14,10 +14,22 @@ import { recentSales, type AutoReorderSettings } from './growth';
 import { addFeed, isLaunched, type GameState } from './state';
 
 export const COVER_CHOICES = [1, 2, 3, 4, 6] as const;
-/** Cash auto-reorder always leaves in the bank on top of the batch and the bills: a month of
- * running costs and wages. */
+/**
+ * Cash auto-reorder always leaves in the bank on top of the batch and the bills: a month of
+ * running costs and wages, plus one more for every month before the batch lands that the stock
+ * on the shelf and on its way will not cover, since those months bring in no sales.
+ */
 export function autoReorderBuffer(s: GameState): number {
-  return OVERHEAD_SELLING + s.ops.payroll;
+  const lead = leadTime(s);
+  const lands = s.ops.month + lead;
+  const monthly = recentSales(s);
+  const arriving = s.ops.orders
+    .filter((o) => o.arrivesMonth < lands)
+    .reduce((n, o) => n + o.qty, 0);
+  const units = s.ops.stock + arriving;
+  const covered = monthly > 0 ? units / monthly : units > 0 ? Infinity : 0;
+  const bare = Math.max(0, Math.ceil(lead - covered));
+  return (OVERHEAD_SELLING + s.ops.payroll) * (1 + bare);
 }
 
 /**

@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { monthsOfCover, setAutoReorder, stockOutlook, stockRunsShort } from './autoReorder';
+import {
+  autoReorderBuffer,
+  monthsOfCover,
+  setAutoReorder,
+  stockOutlook,
+  stockRunsShort,
+} from './autoReorder';
 import { careful } from './bots';
 import { endMonth, newGame } from './game';
 import { recentSales } from './growth';
+import { OVERHEAD_SELLING } from './economics';
 import { leadTime, orderSizes } from './manufacturing';
 import type { GameState, HistoryPoint } from './state';
 
@@ -114,5 +121,26 @@ describe('stockRunsShort', () => {
     expect(stockRunsShort(s)).toBe(true);
     s = setAutoReorder(s, { qty: orderSizes(s)[0] ?? 0, belowMonths: leadTime(s) + 1 });
     expect(stockRunsShort(s)).toBe(false);
+  });
+});
+
+describe('autoReorderBuffer', () => {
+  const monthCost = (s: GameState) => OVERHEAD_SELLING + s.ops.payroll;
+
+  it('keeps one month of running costs when the shelf lasts until the batch lands', () => {
+    const s = shop(10_000, 200);
+    expect(autoReorderBuffer(s)).toBe(monthCost(s));
+  });
+
+  it('keeps running costs for every month the shelf is empty before the batch lands', () => {
+    const s = shop(0, 200);
+    const lead = leadTime(s);
+    expect(autoReorderBuffer(s)).toBe(monthCost(s) * (1 + lead));
+  });
+
+  it('counts only the months the stock on the shelf does not cover', () => {
+    const s = shop(200, 200);
+    const lead = leadTime(s);
+    expect(autoReorderBuffer(s)).toBe(monthCost(s) * (1 + Math.max(0, lead - 1)));
   });
 });

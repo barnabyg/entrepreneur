@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { autoReorderBlock, setAutoReorder } from './autoReorder';
+import { autoReorderBlock, autoReorderBuffer, setAutoReorder } from './autoReorder';
 import { careful, carefulOnAutopilot } from './bots';
 import { PRODUCTS } from './products';
 import { OVERHEAD_SELLING } from './economics';
@@ -230,8 +230,8 @@ describe('auto-reorder', () => {
       s.ops.stock = 10;
       s.ops.orders = [];
       s = setAutoReorder(s, { qty: 2_500, belowMonths: 3 });
-      // The batch, a month of running costs (£4,500) and £3,500 to spare.
-      s.ops.cash = orderQuote(s, 2_500).total + 8_000;
+      // The batch, the running costs auto-reorder keeps back and £3,500 to spare.
+      s.ops.cash = orderQuote(s, 2_500).total + autoReorderBuffer(s) + 3_500;
       return s;
     };
     expect(autoReorderBlock(shop())).toBeNull();
