@@ -5,7 +5,7 @@ import { blockingEvents, buyResearch, endMonth, newGame } from './game';
 import { analyse } from './postmortem';
 import { resolveStatus } from './status';
 import type { GameEvent, GameState } from './state';
-import { PLAN_INTEREST, PLAN_MONTHS, taxCalendar, taxSettled } from './tax';
+import { PLAN_INTEREST, PLAN_MONTHS, taxCalendar, taxSettled, type ProfitBill } from './tax';
 
 function advance(s: GameState, months: number): { state: GameState; events: GameEvent[] } {
   let state = s;
@@ -34,6 +34,9 @@ function selling(seed: number, cash = 1_000_000): GameState {
   return s;
 }
 
+const profitBill = (s: GameState, year: number) =>
+  s.tax.bills.find((b): b is ProfitBill => b.kind === 'profit' && b.period === year);
+
 const yearProfit = (s: GameState, year: number) =>
   s.tax.monthly.slice((year - 1) * 12, year * 12).reduce((a, b) => a + b, 0);
 
@@ -55,13 +58,13 @@ describe('profit tax', () => {
     const { state } = advance(selling(5), 12);
     const profit = yearProfit(state, 1);
     expect(profit).toBeGreaterThan(0);
-    const bill = state.tax.bills.find((b) => b.period === 1);
+    const bill = profitBill(state, 1);
     expect(bill?.dueMonth).toBe(21);
     expect(bill?.amount).toBeCloseTo(profit * 0.25 * 1.5, 6);
     expect(bill?.breakdown.onAccountDue).toBeCloseTo(profit * 0.25 * 0.5, 6);
     // The payment on account is credited against year 2's bill, which has no second one.
     const { state: later } = advance(state, 12);
-    const year2 = later.tax.bills.find((b) => b.period === 2);
+    const year2 = profitBill(later, 2);
     expect(year2?.breakdown.credit).toBeCloseTo(profit * 0.25 * 0.5, 6);
     expect(year2?.breakdown.onAccountDue).toBe(0);
     expect(year2?.amount).toBeCloseTo(yearProfit(later, 2) * 0.25 - profit * 0.125, 6);
@@ -83,7 +86,7 @@ describe('profit tax', () => {
     s.stats.launchMonth = 13;
     s.tax.vat = fresh.tax.vat;
     const { state } = advance(s, 12);
-    const bill = state.tax.bills.find((b) => b.period === 2);
+    const bill = profitBill(state, 2);
     const profit = yearProfit(state, 2);
     expect(bill?.breakdown.lossesUsed).toBeCloseTo(loss, 6);
     expect(bill?.breakdown.tax).toBeCloseTo((profit - loss) * 0.25, 6);

@@ -1,50 +1,52 @@
 /**
  * Tax: the cash trap that sinks profitable start-ups. Profit tax is assessed on each
  * financial year (accrual profit: stock is a cost only when sold) and billed nine months
- * later. Bills live in `s.tax.bills` whatever their kind, so VAT (#8) can add its own kind
- * and reuse the calendar, warnings, payment and payment plan below.
+ * later. Bills of every kind live in `s.tax.bills`; this module pays them, runs the payment
+ * plan and the warnings, and keeps the calendar. What VAT bills say lives in `vat.ts`.
  */
 
+import { MAX_MONTHS, YEAR_MONTHS, yearOf } from './calendar';
+import { raiseEvent } from './events';
 import { eur } from './format';
-import { raiseEvent, type EventDef, type EventDraft } from './events';
 import type { Lesson } from './postmortem';
 import { stream } from './rng';
-import { MAX_MONTHS } from './status';
 import type { MonthContext } from './systems';
 import { addFeed, type GameEvent, type GameState } from './state';
-import { initialVat, vatEstimate, type VatState } from './vat';
+import {
+  billEvent,
+  PLAN_INTEREST,
+  PLAN_MONTHS,
+  POPUP_MONTHS,
+  WARNING_MONTHS,
+  type Assessment,
+  type BillCopy,
+  type BillEventKind,
+  type CalendarEntry,
+  type ProfitBill,
+  type TaxBill,
+} from './taxBill';
+import { initialVat, VAT_COPY, vatEstimate, type VatState } from './vat';
+
+export { YEAR_MONTHS, yearOf } from './calendar';
+export {
+  PLAN_INTEREST,
+  PLAN_MONTHS,
+  POPUP_MONTHS,
+  WARNING_MONTHS,
+  type Assessment,
+  type BillStatus,
+  type CalendarEntry,
+  type ProfitBill,
+  type TaxBill,
+  type TaxKind,
+  type VatBill,
+} from './taxBill';
 
 export const PROFIT_TAX_RATE = 0.25;
-export const YEAR_MONTHS = 12;
 /** Months after the year end that the bill is due: year 1's bill is due in month 21. */
 export const PROFIT_TAX_DELAY = 9;
 /** Share of next year's expected tax paid in advance alongside the first bill. */
 export const PAYMENT_ON_ACCOUNT = 0.5;
-/** A payment plan: the bill plus this surcharge, in equal monthly instalments. */
-export const PLAN_INTEREST = 0.06;
-export const PLAN_MONTHS = 3;
-/** The warning arrives this many months before a bill; the full pop-up one month before. */
-export const WARNING_MONTHS = 3;
-export const POPUP_MONTHS = 1;
-
-export type TaxKind = 'profit' | 'vat';
-export type BillStatus = 'due' | 'paid' | 'plan' | 'missed';
-
-export interface TaxBill {
-  id: string;
-  kind: TaxKind;
-  label: string;
-  /** Financial year (profit tax) or period the bill is for. */
-  period: number;
-  dueMonth: number;
-  /** Euros to pay. Negative means a refund of overpaid tax. */
-  amount: number;
-  status: BillStatus;
-  /** How the amount was worked out, for the pop-up and post-mortem. */
-  breakdown: Assessment;
-  /** VAT bills: the quarter's sales (VAT included) and its months. */
-  vat?: { sales: number; firstMonth: number; lastMonth: number };
-}
 
 export interface PaymentPlan {
   billId: string;
@@ -88,21 +90,6 @@ export function initialTax(): TaxState {
   };
 }
 
-export interface Assessment {
-  /** Taxable profit for the year (negative: a loss). */
-  profit: number;
-  /** Earlier losses used to reduce it. */
-  lossesUsed: number;
-  /** Tax on this year's profit. */
-  tax: number;
-  /** Payment on account for next year, added to a first bill. */
-  onAccountDue: number;
-  /** Earlier payments on account credited against this year's tax. */
-  credit: number;
-  /** What the bill comes to. */
-  amount: number;
-}
-
 /** Work out a year's profit tax. Pure: the same rule for closing a year and for estimates. */
 export function assessYear(
   profit: number,
@@ -122,7 +109,6 @@ export function assessYear(
   };
 }
 
-export const yearOf = (month: number) => Math.ceil(month / YEAR_MONTHS);
 export const profitTaxDue = (year: number) => year * YEAR_MONTHS + PROFIT_TAX_DELAY;
 
 /** Taxable profit of a month: operating profit less one-off costs and loan interest. */
@@ -142,21 +128,8 @@ function yearProfit(s: GameState, year: number): number {
     .reduce((sum, p) => sum + p, 0);
 }
 
-export interface CalendarEntry {
-  /** Bill id, or `estimate-<year>` for a year still running. */
-  id: string;
-  kind: TaxKind | 'instalment';
-  label: string;
-  month: number;
-  amount: number;
-  /** True while the year is still running, so the amount may change. */
-  estimated: boolean;
-  status: BillStatus;
-  breakdown: Assessment | null;
-}
-
 /**
- * The tax calendar: closed bills, plan instalments and an estimate for the year in progress,
+ * The tax calendar: closed bills, plan instalments and estimates for the periods in progress,
  * within the run (up to month 36). Estimates take the profit so far plus the recent monthly
  * rate for the rest of the year, so they firm up as the year goes on.
  */
@@ -164,7 +137,17 @@ export function taxCalendar(s: GameState): CalendarEntry[] {
   const entries: CalendarEntry[] = [];
   for (const bill of s.tax.bills) {
     if (bill.dueMonth > MAX_MONTHS || bill.status === 'plan') continue;
-    entries.push({ ...bill, month: bill.dueMonth, estimated: false });
+    const { id, kind, label, dueMonth, amount, status } = bill;
+    entries.push({
+      id,
+      kind,
+      label,
+      month: dueMonth,
+      amount,
+      status,
+      estimated: false,
+      accrued: false,
+    });
   }
   const plan = s.tax.plan;
   if (plan) {
@@ -176,23 +159,22 @@ export function taxCalendar(s: GameState): CalendarEntry[] {
         month,
         amount: plan.instalment,
         estimated: false,
+        accrued: false,
         status: 'due',
-        breakdown: null,
       });
     }
   }
   const year = yearOf(s.ops.month);
-  if (profitTaxDue(year) <= MAX_MONTHS && !s.tax.bills.some((b) => b.period === year)) {
-    const breakdown = assessYear(projectedProfit(s, year), s.tax);
+  if (profitTaxDue(year) <= MAX_MONTHS && !s.tax.bills.some((b) => b.id === `profit-${year}`)) {
     entries.push({
       id: `estimate-${year}`,
       kind: 'profit',
       label: `Year ${year} profit tax`,
       month: profitTaxDue(year),
-      amount: breakdown.amount,
+      amount: assessYear(projectedProfit(s, year), s.tax).amount,
       estimated: true,
+      accrued: false,
       status: 'due',
-      breakdown,
     });
   }
   const vat = vatEstimate(s);
@@ -220,118 +202,52 @@ export function taxSettled(s: GameState, year: number): boolean {
   return bill.status === 'paid';
 }
 
-type BillEventKind = 'taxWarning' | 'taxDue' | 'taxPlan' | 'taxPaid';
-
-/** The event definition for one bill: warnings, the big pop-up, the plan offer, the receipt. */
-export function billEvent(kind: BillEventKind, bill: TaxBill): EventDef {
-  return {
-    kind,
-    weight: () => 0,
-    create: (s) => ({ ...billEventText(kind, bill, s), data: eventData(bill, s), luck: null }),
-  };
-}
-
-function billEventText(
-  kind: BillEventKind,
-  bill: TaxBill,
-  s: GameState,
-): Omit<EventDraft, 'data' | 'luck'> {
-  const base = { character: 'tax' as const, choices: [] };
-  switch (kind) {
-    case 'taxWarning':
-      return {
-        ...base,
-        title: `${bill.label}: ${eur(bill.amount)} due in month ${bill.dueMonth}`,
-        body: 'Three months to go. Make sure the cash is there when it lands.',
-        tone: 'neutral',
-        tier: 'toast',
-      };
-    case 'taxDue': {
-      const short = s.ops.cash < bill.amount;
-      if (bill.kind === 'vat') {
-        return {
-          ...base,
-          title: `${bill.label}: ${eur(bill.amount)} due next month`,
-          body:
-            `The VAT your customers paid in months ${bill.vat?.firstMonth ?? ''}–${bill.vat?.lastMonth ?? ''} is due in month ${bill.dueMonth}. It was never your money.` +
-            (short ? ` You have ${eur(s.ops.cash)}. That is not enough.` : ''),
-          tone: short ? 'bad' : 'neutral',
-          tier: 'modal',
-        };
-      }
-      return {
-        ...base,
-        title: `Your tax bill: ${eur(bill.amount)}`,
-        body:
-          `Year ${bill.period} profit tax is due next month, in month ${bill.dueMonth}.` +
-          (bill.breakdown.onAccountDue > 0
-            ? ' As your first bill, it includes half of next year’s tax, paid in advance.'
-            : '') +
-          (short
-            ? ` You have ${eur(s.ops.cash)}. That is not enough.`
-            : ' We do not do surprises. Only deadlines.'),
-        tone: short ? 'bad' : 'neutral',
-        tier: 'modal',
-      };
-    }
-    case 'taxPlan': {
-      const instalment = s.tax.plan?.instalment ?? 0;
-      return {
-        ...base,
-        title: 'A payment plan, once',
-        body: `You could not pay the ${eur(bill.amount)} bill. We will take it in ${PLAN_MONTHS} monthly instalments of ${eur(instalment)}, interest included. This offer is not repeated. Miss an instalment and the company is wound up.`,
-        tone: 'offer',
-        tier: 'modal',
-      };
-    }
-    case 'taxPaid':
-      return {
-        ...base,
-        title:
-          bill.amount < 0
-            ? `Tax refund: ${eur(-bill.amount)}`
-            : `${bill.kind === 'vat' ? 'VAT' : 'Tax'} paid: ${eur(bill.amount)}`,
-        body:
-          bill.kind === 'vat'
-            ? `${bill.label} is settled with the tax office.`
-            : bill.amount >= 0
-              ? `Year ${bill.period} is settled with the tax office. You survived it.`
-              : `You paid too much in advance for year ${bill.period}. The difference is back in the bank.`,
-        tone: 'good',
-        tier: 'toast',
-      };
-  }
-}
-
-function eventData(bill: TaxBill, s: GameState): Record<string, number> {
-  const b = bill.breakdown;
-  const plan = s.tax.plan;
-  return {
-    amount: bill.amount,
-    dueMonth: bill.dueMonth,
-    period: bill.period,
-    cash: s.ops.cash,
-    profit: b.profit,
-    lossesUsed: b.lossesUsed,
-    tax: b.tax,
-    onAccountDue: b.onAccountDue,
-    credit: b.credit,
-    ...(bill.vat
+/** What profit-tax bills say. VAT's copy is `VAT_COPY` in `vat.ts`. */
+const PROFIT_COPY: BillCopy<ProfitBill> = {
+  due: (bill, s, short) => ({
+    title: `Your tax bill: ${eur(bill.amount)}`,
+    body:
+      `Year ${bill.period} profit tax is due next month, in month ${bill.dueMonth}.` +
+      (bill.breakdown.onAccountDue > 0
+        ? ' As your first bill, it includes half of next year’s tax, paid in advance.'
+        : '') +
+      (short
+        ? ` You have ${eur(s.ops.cash)}. That is not enough.`
+        : ' We do not do surprises. Only deadlines.'),
+  }),
+  paid: (bill) =>
+    bill.amount < 0
       ? {
-          vat: 1,
-          sales: bill.vat.sales,
-          vatFrom: bill.vat.firstMonth,
-          vatTo: bill.vat.lastMonth,
+          title: `Tax refund: ${eur(-bill.amount)}`,
+          body: `You paid too much in advance for year ${bill.period}. The difference is back in the bank.`,
         }
-      : {}),
-    ...(plan?.billId === bill.id
-      ? { instalment: plan.instalment, firstMonth: plan.months[0] ?? 0, months: plan.months.length }
-      : {}),
-  };
+      : {
+          title: `Tax paid: ${eur(bill.amount)}`,
+          body: `Year ${bill.period} is settled with the tax office. You survived it.`,
+        },
+  data: (bill) => {
+    const { profit, lossesUsed, tax, onAccountDue, credit } = bill.breakdown;
+    return { profit, lossesUsed, tax, onAccountDue, credit };
+  },
+  failedLesson: (bill) => ({
+    big: eur(bill.amount),
+    title: 'tax bill you could not pay',
+    body: `Year ${bill.period} made ${eur(bill.breakdown.profit)} of taxable profit, but stock only counts as a cost when it sells, so the profit was not in the bank. ${bill.breakdown.onAccountDue > 0 ? `The first bill also took ${eur(bill.breakdown.onAccountDue)} in advance for next year.` : ''}`.trim(),
+    lesson: 'Profit is not cash. Put a quarter of every profitable month aside for tax.',
+    severity: 50_000 + bill.amount,
+  }),
+  headline: (bill) =>
+    `The tax office wound you up over a ${eur(bill.amount)} year ${bill.period} tax bill.`,
+};
+
+/** Every tax module question about a bill goes through its kind's copy, here. */
+function copyOf<R>(bill: TaxBill, read: <B extends TaxBill>(b: B, copy: BillCopy<B>) => R): R {
+  return bill.kind === 'vat' ? read(bill, VAT_COPY) : read(bill, PROFIT_COPY);
 }
 
 function raise(s: GameState, ctx: MonthContext, kind: BillEventKind, bill: TaxBill): GameEvent {
-  const event = raiseEvent(s, billEvent(kind, bill), stream(s.seed, 'tax', ctx.month));
+  const def = copyOf(bill, (b, copy) => billEvent(kind, b, copy));
+  const event = raiseEvent(s, def, stream(s.seed, 'tax', ctx.month));
   ctx.events.push(event);
   return event;
 }
@@ -451,24 +367,11 @@ export function stepTax(s: GameState, ctx: MonthContext): void {
 export function taxLessons(s: GameState): Lesson[] {
   const lessons: Lesson[] = [];
   const failed = s.tax.failed;
-  if (failed?.kind === 'vat') {
-    lessons.push({
-      big: eur(failed.amount),
-      title: 'VAT bill you could not pay',
-      body: `Your customers paid ${eur(failed.amount)} of VAT in months ${failed.vat?.firstMonth ?? ''}–${failed.vat?.lastMonth ?? ''}. It sat in your bank account, and you spent it.`,
-      lesson: 'VAT is never your money. A sixth of every sale belongs to the tax office.',
-      severity: 50_000 + failed.amount,
-    });
-  } else if (failed) {
-    lessons.push({
-      big: eur(failed.amount),
-      title: 'tax bill you could not pay',
-      body: `Year ${failed.period} made ${eur(failed.breakdown.profit)} of taxable profit, but stock only counts as a cost when it sells, so the profit was not in the bank. ${failed.breakdown.onAccountDue > 0 ? `The first bill also took ${eur(failed.breakdown.onAccountDue)} in advance for next year.` : ''}`.trim(),
-      lesson: 'Profit is not cash. Put a quarter of every profitable month aside for tax.',
-      severity: 50_000 + failed.amount,
-    });
-  }
-  const used = s.tax.bills.reduce((sum, b) => sum + b.breakdown.lossesUsed, 0);
+  if (failed) lessons.push(copyOf(failed, (b, copy) => copy.failedLesson(b)));
+  const used = s.tax.bills.reduce(
+    (sum, b) => sum + (b.kind === 'profit' ? b.breakdown.lossesUsed : 0),
+    0,
+  );
   if (used > 0) {
     lessons.push({
       big: eur(used * PROFIT_TAX_RATE),
@@ -484,9 +387,7 @@ export function taxLessons(s: GameState): Lesson[] {
 /** Headline when tax ended the run. */
 export function taxHeadline(s: GameState): string | null {
   const failed = s.tax.failed;
-  return failed
-    ? `The tax office wound you up over a ${eur(failed.amount)} ${failed.kind === 'vat' ? failed.label : `year ${failed.period} tax`} bill.`
-    : null;
+  return failed ? copyOf(failed, (b, copy) => copy.headline(b)) : null;
 }
 
 /** Mentor: warn about a bill the cash won't cover, or nudge to put tax aside. */

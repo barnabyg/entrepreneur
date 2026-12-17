@@ -2,17 +2,18 @@
  * VAT: prices include it, and once a year's sales cross the registration threshold a sixth of
  * every sale belongs to the tax office. The month simulation (`simulateMonth`) splits VAT off
  * sales into `ops.vatCollected`, so profit and forecasts see it; this module registers the
- * company, closes each quarter into a bill in `s.tax.bills` (kind `'vat'`) and lets the tax
- * module's calendar, warnings, payment and payment plan handle it from there.
+ * company, closes each quarter into a bill in `s.tax.bills` (kind `'vat'`) and says what VAT
+ * bills say (`VAT_COPY`); the tax module's calendar, warnings, payment and plan do the rest.
  */
 
 import { eur } from './format';
+import { YEAR_MONTHS } from './calendar';
 import { VAT_QUARTER_MONTHS } from './economics';
 import { raiseEvent, type EventDef } from './events';
 import { stream } from './rng';
 import { addFeed, type GameState } from './state';
 import type { MonthContext } from './systems';
-import { billEvent, YEAR_MONTHS, type CalendarEntry, type TaxBill } from './tax';
+import { billEvent, type BillCopy, type CalendarEntry, type VatBill } from './taxBill';
 
 export const VAT_RATE = 0.2;
 /** Sales over the last twelve months that force registration. */
@@ -93,6 +94,29 @@ export const VAT_REGISTERED: EventDef = {
   },
 };
 
+/** What VAT bills say, for the tax module's warnings, payment and payment plan. */
+export const VAT_COPY: BillCopy<VatBill> = {
+  due: (bill, s, short) => ({
+    title: `${bill.label}: ${eur(bill.amount)} due next month`,
+    body:
+      `The VAT your customers paid in months ${bill.firstMonth}–${bill.lastMonth} is due in month ${bill.dueMonth}. It was never your money.` +
+      (short ? ` You have ${eur(s.ops.cash)}. That is not enough.` : ''),
+  }),
+  paid: (bill) => ({
+    title: `VAT paid: ${eur(bill.amount)}`,
+    body: `${bill.label} is settled with the tax office.`,
+  }),
+  data: (bill) => ({ sales: bill.sales, vatFrom: bill.firstMonth, vatTo: bill.lastMonth }),
+  failedLesson: (bill) => ({
+    big: eur(bill.amount),
+    title: 'VAT bill you could not pay',
+    body: `Your customers paid ${eur(bill.amount)} of VAT in months ${bill.firstMonth}–${bill.lastMonth}. It sat in your bank account, and you spent it.`,
+    lesson: 'VAT is never your money. A sixth of every sale belongs to the tax office.',
+    severity: 50_000 + bill.amount,
+  }),
+  headline: (bill) => `The tax office wound you up over a ${eur(bill.amount)} ${bill.label} bill.`,
+};
+
 /** Close a quarter's VAT into a bill due next month, and tell the player. */
 function closeQuarter(s: GameState, ctx: MonthContext, quarter: number): void {
   const amount = s.ops.vatCollected;
@@ -100,7 +124,7 @@ function closeQuarter(s: GameState, ctx: MonthContext, quarter: number): void {
   if (amount <= 0) return;
   const first = Math.max(quarterEnd(quarter) - VAT_QUARTER_MONTHS + 1, 1);
   const sales = s.tax.vat.sales.slice(first - 1, quarterEnd(quarter)).reduce((a, b) => a + b, 0);
-  const bill: TaxBill = {
+  const bill: VatBill = {
     id: `vat-${quarter}`,
     kind: 'vat',
     label: quarterLabel(quarter),
@@ -108,13 +132,18 @@ function closeQuarter(s: GameState, ctx: MonthContext, quarter: number): void {
     dueMonth: vatDue(quarter),
     amount,
     status: 'due',
-    breakdown: { profit: 0, lossesUsed: 0, tax: amount, onAccountDue: 0, credit: 0, amount },
-    vat: { sales, firstMonth: first, lastMonth: quarterEnd(quarter) },
+    sales,
+    firstMonth: first,
+    lastMonth: quarterEnd(quarter),
   };
   s.tax.bills.push(bill);
   const short = s.ops.cash < amount;
   const busy = ctx.events.filter((e) => e.tier === 'modal').length >= 2;
-  const event = raiseEvent(s, billEvent('taxDue', bill), stream(s.seed, 'vat', ctx.month));
+  const event = raiseEvent(
+    s,
+    billEvent('taxDue', bill, VAT_COPY),
+    stream(s.seed, 'vat', ctx.month),
+  );
   // A full pop-up only when the cash will not cover it, and only in a quiet month.
   if (!short || busy) {
     event.tier = 'toast';
@@ -163,7 +192,8 @@ export function vatEstimate(s: GameState): CalendarEntry | null {
     month: vatDue(quarter),
     amount,
     estimated: true,
+    // `simulateMonth` accrues the quarter in progress, so forecasts settle it themselves.
+    accrued: true,
     status: 'due',
-    breakdown: null,
   };
 }

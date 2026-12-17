@@ -8,6 +8,7 @@ import {
   taxCalendar,
   YEAR_MONTHS,
 } from '../engine/tax';
+import { readBillEvent, type BillEventDetail } from '../engine/taxBill';
 import { eur, eurK } from './format';
 
 const at = (month: number) => `${((month - 0.5) / MAX_MONTHS) * 100}%`;
@@ -120,50 +121,40 @@ interface Row {
   tone?: 'minus' | 'plus';
 }
 
-function vatRows(d: Record<string, number>): Row[] {
-  return [
-    {
-      label: `Sales in months ${d.vatFrom ?? ''}–${d.vatTo ?? ''}, VAT included`,
-      value: d.sales ?? 0,
-    },
-    { label: 'VAT in those prices: a sixth', value: d.amount ?? 0 },
-  ];
-}
-
-function profitRows(d: Record<string, number>): Row[] {
-  const rows: Row[] = [{ label: `Year ${d.period ?? 1} taxable profit`, value: d.profit ?? 0 }];
-  if ((d.lossesUsed ?? 0) > 0) {
-    rows.push({
-      label: 'Earlier losses set against it',
-      value: -(d.lossesUsed ?? 0),
-      tone: 'minus',
-    });
+function rowsFor(d: BillEventDetail): Row[] {
+  if (d.kind === 'vat') {
+    return [
+      { label: `Sales in months ${d.firstMonth}–${d.lastMonth}, VAT included`, value: d.sales },
+      { label: 'VAT in those prices: a sixth', value: d.amount },
+    ];
   }
-  rows.push({ label: `Tax at ${Math.round(PROFIT_TAX_RATE * 100)}%`, value: d.tax ?? 0 });
-  if ((d.onAccountDue ?? 0) > 0) {
+  const rows: Row[] = [{ label: `Year ${d.period} taxable profit`, value: d.profit }];
+  if (d.lossesUsed > 0) {
+    rows.push({ label: 'Earlier losses set against it', value: -d.lossesUsed, tone: 'minus' });
+  }
+  rows.push({ label: `Tax at ${Math.round(PROFIT_TAX_RATE * 100)}%`, value: d.tax });
+  if (d.onAccountDue > 0) {
     rows.push({
       label: `Payment on account: ${Math.round(PAYMENT_ON_ACCOUNT * 100)}% of next year, in advance`,
-      value: d.onAccountDue ?? 0,
+      value: d.onAccountDue,
       tone: 'plus',
     });
   }
-  if ((d.credit ?? 0) > 0) {
-    rows.push({ label: 'Already paid in advance', value: -(d.credit ?? 0), tone: 'minus' });
+  if (d.credit > 0) {
+    rows.push({ label: 'Already paid in advance', value: -d.credit, tone: 'minus' });
   }
   return rows;
 }
 
 /** The big tax pop-up: what makes up the bill, and the bill against the cash in the bank. */
 export function TaxBillDetail({ event }: { event: GameEvent }) {
-  const d = event.data;
-  const amount = d.amount ?? 0;
-  const cash = Math.max(0, d.cash ?? 0);
-  const rows = d.vat === 1 ? vatRows(d) : profitRows(d);
+  const d = readBillEvent(event);
+  const amount = d.amount;
+  const cash = Math.max(0, d.cash);
+  const rows = rowsFor(d);
   const scale = Math.max(amount, cash, 1);
   const shortBy = amount - cash;
-  const instalment = d.instalment ?? 0;
-  const firstMonth = d.firstMonth ?? 0;
-  const plan = event.kind === 'taxPlan' && instalment > 0;
+  const plan = event.kind === 'taxPlan' ? d.plan : null;
   return (
     <div className="tax-bill">
       <table className="tax-breakdown">
@@ -175,14 +166,14 @@ export function TaxBillDetail({ event }: { event: GameEvent }) {
             </tr>
           ))}
           <tr className="total">
-            <td>{plan ? 'Bill you could not pay' : `Due in month ${d.dueMonth ?? ''}`}</td>
+            <td>{plan ? 'Bill you could not pay' : `Due in month ${d.dueMonth}`}</td>
             <td>{eur(amount)}</td>
           </tr>
         </tbody>
       </table>
       {plan ? (
         <div className="tax-plan" aria-label="Payment plan instalments">
-          {Array.from({ length: d.months ?? 0 }, (_, i) => (
+          {Array.from({ length: plan.months }, (_, i) => (
             <motion.div
               key={i}
               className="tax-plan-step"
@@ -190,8 +181,8 @@ export function TaxBillDetail({ event }: { event: GameEvent }) {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.2 + i * 0.15 }}
             >
-              <span>Month {firstMonth + i}</span>
-              <strong>{eur(instalment)}</strong>
+              <span>Month {plan.firstMonth + i}</span>
+              <strong>{eur(plan.instalment)}</strong>
             </motion.div>
           ))}
         </div>
@@ -216,7 +207,7 @@ export function TaxBillDetail({ event }: { event: GameEvent }) {
           ))}
           <p className={`tax-vs-note ${shortBy > 0 ? 'short' : ''}`}>
             {shortBy > 0
-              ? `Short by ${eur(shortBy)}. Find it by month ${d.dueMonth ?? ''}. The tax office offers a payment plan only once.`
+              ? `Short by ${eur(shortBy)}. Find it by month ${d.dueMonth}. The tax office offers a payment plan only once.`
               : `Covered, with ${eur(-shortBy)} to spare. Hold on to it.`}
           </p>
         </div>

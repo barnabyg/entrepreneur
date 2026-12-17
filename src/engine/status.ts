@@ -1,10 +1,10 @@
 /** How a run ends. One place for every win and loss rule, checked at the end of each month. */
 
+import { MAX_MONTHS } from './calendar';
 import type { GameState, Status } from './state';
 import { taxSettled } from './tax';
 
-/** The run is won by reaching the end of this month solvent, with year 2's tax paid. */
-export const MAX_MONTHS = 36;
+export { MAX_MONTHS } from './calendar';
 
 /**
  * The status after this month's turn. Called by `endMonth` once every system has run;

@@ -55,8 +55,7 @@ export function scheduledBills(state: GameState): ScheduledBill[] {
       kind: entry.kind === 'vat' ? 'vat' : 'tax',
       label: entry.estimated ? `${entry.label} (estimate)` : entry.label,
       estimated: entry.estimated,
-      // The quarter in progress is accrued in `Ops` and settled by the forecast itself.
-      simulated: entry.kind === 'vat' && entry.estimated,
+      simulated: entry.accrued,
     });
   }
   return bills.sort((a, b) => a.month - b.month);
