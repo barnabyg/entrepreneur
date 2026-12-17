@@ -5,6 +5,7 @@ import { analyse } from '../engine/postmortem';
 import { PRODUCTS, productById } from '../engine/products';
 import type { GameState } from '../engine/state';
 import { CashChart } from './charts';
+import { ScoreReveal } from './score';
 import { eur, formatFact, num, ordinal } from './format';
 import { ProductArt } from './widgets';
 
@@ -35,7 +36,8 @@ export function StartScreen({
           <p>
             You have {eur(STARTING_CASH)} of savings, a day job and an idea. The savings won't cover
             a factory order, so you'll need to fund it. Research, build, order, launch. The market
-            is real but hidden, and luck matters. Win by making a profit three months in a row.
+            is real but hidden, and luck matters. Survive to the end of month 36. Your score is your
+            share of what the company is worth.
           </p>
         </motion.div>
 
@@ -152,9 +154,6 @@ export function EndScreen({
   const pm = analyse(state);
   const product = productById(state.productId);
   const won = state.status === 'won';
-  const valuation = won
-    ? Math.max(0, state.history.slice(-3).reduce((a, h) => a + h.operatingProfit, 0) * 4 * 4)
-    : 0;
   return (
     <div className="night">
       <main className="night-main">
@@ -165,6 +164,8 @@ export function EndScreen({
           </span>
           <h1 style={{ fontSize: 'clamp(32px, 5vw, 48px)' }}>{pm.headline}</h1>
         </motion.div>
+
+        {won && <ScoreReveal state={state} />}
 
         <div className="stat-tiles">
           <div className="tile">
@@ -179,12 +180,12 @@ export function EndScreen({
             <span>Cash at the end</span>
             <span>{eur(state.ops.cash)}</span>
           </div>
-          <div className="tile">
-            <span>{won ? 'Your share is worth about' : 'You own'}</span>
-            <span>
-              {won ? eur(valuation * state.ownership) : `${Math.round(state.ownership * 100)}%`}
-            </span>
-          </div>
+          {!won && (
+            <div className="tile">
+              <span>You own</span>
+              <span>{Math.round(state.ownership * 100)}%</span>
+            </div>
+          )}
         </div>
 
         <section style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

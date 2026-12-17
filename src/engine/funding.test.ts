@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { chooseMaterial } from './design';
 import { OVERHEAD_PRE_LAUNCH } from './economics';
 import { buildPrototype, endMonth, newGame } from './game';
 import { askFamily, canAskFamily, DAY_JOB_INCOME, familyOffer, quitDayJob } from './funding';
@@ -31,19 +32,19 @@ describe('starting cash and the day job', () => {
 
 describe('stage pace', () => {
   it('doubles the prototype time while keeping the day job', () => {
-    const s = advance(buildPrototype(newGame('sprig', 2)), 2);
+    const s = advance(buildPrototype(chooseMaterial(newGame('sprig', 2), 'glass')), 2);
     expect(s.prototype.status).toBe('building');
     expect(advance(s, 2).prototype.status).toBe('done');
   });
 
   it('restores the normal pace after quitting', () => {
-    const s = advance(buildPrototype(quitDayJob(newGame('sprig', 2))), 2);
+    const s = advance(buildPrototype(chooseMaterial(quitDayJob(newGame('sprig', 2)), 'glass')), 2);
     expect(s.prototype.status).toBe('done');
   });
 
   it('speeds up work in progress when you quit halfway', () => {
     // Four months at half pace; after one, the remaining three take two at full pace.
-    let s = advance(buildPrototype(newGame('sprig', 2)), 1);
+    let s = advance(buildPrototype(chooseMaterial(newGame('sprig', 2), 'glass')), 1);
     s = advance(quitDayJob(s), 2);
     expect(s.prototype.status).toBe('done');
   });

@@ -1,5 +1,6 @@
 /** Game setup, player actions and the monthly turn. All functions return new state. */
 
+import { initialDesign } from './design';
 import { applyChoice, checkOffers, drawEvent } from './events';
 import {
   ORDER_LEAD_TIME,
@@ -32,7 +33,7 @@ export const STARTING_CASH = 15_000;
 export const PROTOTYPE_COST = 8_000;
 export const PROTOTYPE_MONTHS = 2;
 export const CROWDFUNDING_FEE = 1_000;
-export { MAX_MONTHS, WIN_STREAK } from './status';
+export { MAX_MONTHS } from './status';
 
 export interface ResearchDef {
   label: string;
@@ -118,6 +119,7 @@ export function newGame(productId: string, seed: number): GameState {
     ledger: emptyLedger(),
     monthStartCash: STARTING_CASH,
     pendingResearch: [],
+    design: initialDesign(),
     prototype: { status: 'none', readyMonth: 0, iterating: false },
     crowdfunding: { status: 'none', goalUnits: 0, pledgedUnits: 0, success: false },
     offersMade: [],
@@ -133,7 +135,6 @@ export function newGame(productId: string, seed: number): GameState {
       defectIgnored: false,
       loanTaken: false,
       investorTaken: false,
-      profitableStreak: 0,
       launchMonth: null,
       lucks: [],
       researchSpend: 0,
@@ -183,6 +184,7 @@ export function buyResearch(state: GameState, kind: ResearchKind): GameState {
 
 export function canBuildPrototype(state: GameState): string | null {
   if (state.prototype.status !== 'none') return 'Already started';
+  if (state.design.material === null) return 'Choose a material first';
   if (state.ops.cash < PROTOTYPE_COST) return 'Not enough cash';
   return null;
 }
@@ -435,9 +437,6 @@ export function endMonth(state: GameState): { state: GameState; report: MonthRep
 
   for (const step of steps.afterEvents) step(s, ctx);
 
-  if (sellingMonth) {
-    s.stats.profitableStreak = core.operatingProfit > 0 ? s.stats.profitableStreak + 1 : 0;
-  }
   s.history.push({
     month,
     cash: s.ops.cash,

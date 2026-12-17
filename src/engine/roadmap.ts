@@ -6,6 +6,7 @@ import type { GameState } from './state';
 export const STAGES = [
   'idea',
   'research',
+  'design',
   'prototype',
   'funding',
   'firstBatch',
@@ -22,6 +23,7 @@ export function stagesDone(s: GameState): Record<StageId, boolean> {
     research: (['wtp', 'market', 'cac'] as const).some(
       (f) => s.knowledge[f].source !== 'Gut feeling',
     ),
+    design: s.design.material !== null,
     prototype: s.prototype.status === 'done',
     funding: fundingDone(s),
     firstBatch: s.stats.unitsOrdered > 0,

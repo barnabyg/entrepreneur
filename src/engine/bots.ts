@@ -1,9 +1,10 @@
 /** Scripted players used to test game balance: good process should beat bad process
  * most of the time, without guaranteeing it. */
 
+import { approvalChance, buildBusinessCase, GRANT_APPETITE } from './businessCase';
+import { chooseMaterial, materialOutlook } from './design';
 import { ORDER_SIZES } from './economics';
 import { forecastSellingMonth } from './forecast';
-import { approvalChance, buildBusinessCase, GRANT_APPETITE } from './businessCase';
 import { askFamily, quitDayJob } from './funding';
 import {
   blockingEvents,
@@ -19,6 +20,7 @@ import {
   setPrice,
 } from './game';
 import { applyGrant } from './grant';
+import { productById } from './products';
 import { percentile } from './rng';
 import type { GameState } from './state';
 
@@ -36,6 +38,19 @@ function answerAll(s: GameState, pick: (kind: string) => string): GameState {
   return state;
 }
 
+/** The material with the best expected margin per unit, judged on estimates only. */
+function bestMaterial(s: GameState): string {
+  let best = '';
+  let bestMargin = -Infinity;
+  for (const m of productById(s.productId).materials) {
+    const o = materialOutlook(s, m.id);
+    const margin =
+      o.wtp.median * 0.92 * (1 - o.defect.median) - o.unitCost.median - o.shipping.median;
+    if (margin > bestMargin) [best, bestMargin] = [m.id, margin];
+  }
+  return best;
+}
+
 export const careful: Strategy = (input) => {
   let s = answerAll(input, (kind) => {
     if (kind === 'defectFound') return 'fix';
@@ -50,6 +65,7 @@ export const careful: Strategy = (input) => {
   if (s.ops.month === 1) {
     s = buyResearch(s, 'desk');
     s = buyResearch(s, 'survey');
+    s = chooseMaterial(s, bestMaterial(s));
     s = buildPrototype(s);
   }
   // Bootstrap on the day job; family money as a cushion; go full time once funded.
@@ -86,7 +102,10 @@ export const reckless: Strategy = (input) => {
     if (kind === 'competitorCut') return 'hold';
     return 'accept';
   });
-  if (s.ops.month === 1) s = buildPrototype(quitDayJob(askFamily(s)));
+  if (s.ops.month === 1) {
+    s = chooseMaterial(quitDayJob(askFamily(s)), productById(s.productId).materials[0]?.id ?? '');
+    s = buildPrototype(s);
+  }
   s = setAdBudget(s, 3000);
   // Go big: the largest order the deposit allows.
   for (const qty of [...ORDER_SIZES].reverse()) {

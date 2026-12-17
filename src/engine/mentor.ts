@@ -17,6 +17,9 @@ export function mentorTip(s: GameState): string {
     if (s.knowledge.market.sigma > 0.3) {
       return 'Ideas are cheap. €500 of desk research tells you if enough people could ever want this.';
     }
+    if (s.design.material === null) {
+      return 'Decide what it is made of first. The material sets your costs, your breakage and what people will pay.';
+    }
     return "You can't sell what doesn't exist. A prototype takes two months, so start soon.";
   }
   if (s.prototype.status === 'building') {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { approvalChance, buildBusinessCase, GRANT_APPETITE } from './businessCase';
+import { chooseMaterial } from './design';
 import { askFamily } from './funding';
 import { buildPrototype, buyResearch, endMonth, newGame } from './game';
 import { pendingApplications } from './applications';
@@ -13,9 +14,10 @@ function advance(s: GameState, months: number): GameState {
   return state;
 }
 
-/** Desk research and a survey in month 1, results in by month 2. */
+/** A glass design, desk research and a survey in month 1, results in by month 2. */
 function researched(seed: number): GameState {
-  return advance(buyResearch(buyResearch(newGame('sprig', seed), 'desk'), 'survey'), 1);
+  const s = chooseMaterial(newGame('sprig', seed), 'glass');
+  return advance(buyResearch(buyResearch(s, 'desk'), 'survey'), 1);
 }
 
 const grantChance = (s: GameState) => approvalChance(buildBusinessCase(s), GRANT_APPETITE);
@@ -25,6 +27,11 @@ describe('business case', () => {
     for (const seed of [1, 2, 3, 4, 5]) {
       expect(grantChance(newGame('sprig', seed))).toBeLessThan(grantChance(researched(seed)));
     }
+  });
+
+  it('treats an untested design estimate as a guess', () => {
+    const c = buildBusinessCase(chooseMaterial(newGame('sprig', 1), 'glass'));
+    expect(c.assumptions.find((a) => a.fact === 'unitCost')?.weak).toBe(true);
   });
 
   it('flags gut-feeling assumptions as weak and clears them once researched', () => {

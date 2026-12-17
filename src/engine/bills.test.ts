@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { chooseMaterial } from './design';
 import { scheduledBills, type ScheduledBill } from './bills';
 import { forecastCash, outOfCashMonth } from './forecast';
 import { quitDayJob } from './funding';
@@ -13,7 +14,7 @@ function advance(s: GameState, months: number): GameState {
 
 /** A full-time founder at month 3 with a finished prototype and €60,000, ready to order. */
 function readyToOrder(seed: number): GameState {
-  const s = advance(buildPrototype(quitDayJob(newGame('sprig', seed))), 2);
+  const s = advance(buildPrototype(chooseMaterial(quitDayJob(newGame('sprig', seed)), 'glass')), 2);
   expect(s.prototype.status).toBe('done');
   return { ...s, ops: { ...s.ops, cash: 60_000 } };
 }
