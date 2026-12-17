@@ -23,6 +23,8 @@ export const DAY_JOB_INCOME = 1_300;
 export const DAY_JOB_SLOWDOWN = 2;
 /** Monthly chance that a rival launches first while you work part-time, before launch. */
 export const RIVAL_CHANCE = 0.08;
+/** Share of word-of-mouth customers the rival takes for the rest of the run. */
+export const RIVAL_SHARE = 0.25;
 export const FAMILY_MIN = 10_000;
 export const FAMILY_MAX = 20_000;
 /** What family implicitly value the company at before their money: a small stake. */
@@ -187,13 +189,13 @@ export const RIVAL_LAUNCH: EventDef = {
     tone: 'bad',
     tier: 'modal',
     choices: [],
-    data: {},
+    data: { share: RIVAL_SHARE },
     luck: 'unlucky',
   }),
   onCreate: (s) => {
     s.ops.modifiers.push({
       label: 'Rival on the market',
-      organicMult: 0.75,
+      organicMult: 1 - RIVAL_SHARE,
       appealMult: 1,
       monthsLeft: 999,
     });

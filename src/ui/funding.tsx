@@ -1,3 +1,4 @@
+import { motion } from 'motion/react';
 import {
   askFamily,
   canAskFamily,
@@ -9,7 +10,7 @@ import {
   familyOffer,
   quitDayJob,
 } from '../engine/funding';
-import type { GameState } from '../engine/state';
+import type { GameEvent, GameState } from '../engine/state';
 import { BankRoute } from './bank';
 import { GrantRoute } from './businessCase';
 import { eur, pct } from './format';
@@ -98,6 +99,49 @@ export function FundingStage({ state, update }: { state: GameState; update: Upda
       <GrantRoute state={state} update={update} />
       <BankRoute state={state} update={update} />
       <span className="hint">Investors and crowdfunding need a finished prototype.</span>
+    </div>
+  );
+}
+
+const CROWD = 20;
+
+/**
+ * A rival got there first: a crowd of future customers, and the share that walks over to the
+ * rival's stall for good.
+ */
+export function RivalDetail({ event }: { event: GameEvent }) {
+  const share = event.data.share ?? 0.25;
+  const lost = Math.round(CROWD * share);
+  return (
+    <div
+      className="rival-crowd"
+      aria-label={`The rival takes about ${pct(share)} of the customers who would have found you`}
+    >
+      <div className="rival-sides" aria-hidden="true">
+        <span>You</span>
+        <span>The rival</span>
+      </div>
+      <div className="rival-dots" aria-hidden="true">
+        {Array.from({ length: CROWD }, (_, i) => {
+          const gone = i >= CROWD - lost;
+          return (
+            <motion.span
+              key={i}
+              className={`rival-dot ${gone ? 'gone' : ''}`}
+              initial={{ x: 0, opacity: 0 }}
+              animate={{ x: gone ? 36 : 0, opacity: 1 }}
+              transition={{
+                delay: gone ? 0.6 + (i - (CROWD - lost)) * 0.12 : i * 0.02,
+                duration: 0.5,
+              }}
+            />
+          );
+        })}
+      </div>
+      <p className="rival-note">
+        About {pct(share)} of the people who would have heard of you from friends buy theirs
+        instead. For good.
+      </p>
     </div>
   );
 }

@@ -1362,6 +1362,48 @@ input[type='range'] {
 
 /* ---------- Funding routes ---------- */
 
+.rival-crowd {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rival-sides {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--night-text);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.rival-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 46px 10px 10px;
+  border-radius: 10px;
+  background: var(--sand);
+}
+
+.rival-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--teal);
+}
+
+.rival-dot.gone {
+  background: #b91c1c;
+}
+
+.rival-note {
+  margin: 0;
+  font-size: 14px;
+  color: var(--orange-dark);
+}
+
 .route-actions {
   display: flex;
   flex-wrap: wrap;
