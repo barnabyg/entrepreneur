@@ -21,10 +21,10 @@ function advance(s: GameState, months: number): GameState {
   return state;
 }
 
-/** A glass design, desk research and a survey in month 1, results in by month 2. */
+/** A glass design, desk research and a survey in month 1; on the day job, results by month 3. */
 function researched(seed: number): GameState {
   const s = chooseMaterial(newGame('sprig', seed), 'glass');
-  return advance(buyResearch(buyResearch(s, 'desk'), 'survey'), 1);
+  return advance(buyResearch(buyResearch(s, 'desk'), 'survey'), 2);
 }
 
 /** A run whose bank application (made in month 2) went the given way. */

@@ -156,7 +156,7 @@ describe('design: materials', () => {
 describe('choosing a material after a survey', () => {
   it('keeps what the survey taught about willingness to pay', () => {
     let s = buyResearch(newGame('sprig', 7), 'survey');
-    s = advance(s, 1);
+    s = advance(s, 2);
     expect(s.knowledge.wtp.source).toBe('Customer survey');
     const before = approvalChance(buildBusinessCase(s), GRANT_APPETITE);
     const after = chooseMaterial(s, 'glass');

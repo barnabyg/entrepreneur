@@ -14,10 +14,10 @@ function advance(s: GameState, months: number): GameState {
   return state;
 }
 
-/** A glass design, desk research and a survey in month 1, results in by month 2. */
+/** A glass design, desk research and a survey in month 1; on the day job, results by month 3. */
 function researched(seed: number): GameState {
   const s = chooseMaterial(newGame('sprig', seed), 'glass');
-  return advance(buyResearch(buyResearch(s, 'desk'), 'survey'), 1);
+  return advance(buyResearch(buyResearch(s, 'desk'), 'survey'), 2);
 }
 
 const grantChance = (s: GameState) => approvalChance(buildBusinessCase(s), GRANT_APPETITE);
@@ -64,7 +64,7 @@ describe('business case', () => {
     let s = buildPrototype(askFamily(researched(3)));
     s = advance(s, 4);
     expect(s.prototype.status).toBe('done');
-    s = advance(buyResearch(s, 'testAds'), 1);
+    s = advance(buyResearch(s, 'testAds'), 2);
     expect(grantChance(s)).toBeGreaterThan(0.6);
     expect(grantChance(s)).toBeLessThanOrEqual(GRANT_APPETITE.ceiling);
     expect(grantChance(newGame('sprig', 3))).toBeLessThan(0.15);

@@ -28,6 +28,8 @@ import {
 export const STARTING_CASH = 15_000;
 export const PROTOTYPE_COST = 8_000;
 export const PROTOTYPE_MONTHS = 2;
+/** Months a piece of research takes at full pace. */
+export const RESEARCH_MONTHS = 1;
 export const CROWDFUNDING_FEE = 1_000;
 export { MAX_MONTHS } from './status';
 
@@ -163,7 +165,7 @@ export function setAdBudget(state: GameState, budget: number): GameState {
 
 export function canResearch(state: GameState, kind: ResearchKind): string | null {
   const def = RESEARCH[kind];
-  if (state.pendingResearch.includes(kind)) return 'Already under way';
+  if (state.pendingResearch.some((p) => p.kind === kind)) return 'Already under way';
   if (def.needsPrototype && state.prototype.status !== 'done') return 'Needs a prototype';
   if (state.knowledge[def.fact].sigma <= def.sigma) return 'Already done';
   if (state.ops.cash < def.cost) return 'Not enough cash';
@@ -177,7 +179,7 @@ export function buyResearch(state: GameState, kind: ResearchKind): GameState {
   s.ops.cash -= cost;
   s.ledger.research += cost;
   s.stats.researchSpend += cost;
-  s.pendingResearch.push(kind);
+  s.pendingResearch.push({ kind, readyMonth: s.ops.month + stageMonths(s, RESEARCH_MONTHS) - 1 });
   return s;
 }
 
@@ -354,7 +356,9 @@ export function endMonth(state: GameState): { state: GameState; report: MonthRep
   for (const step of steps.afterSales) step(s, ctx);
 
   // Research lands at the end of the month.
-  for (const kind of s.pendingResearch) {
+  const landing = s.pendingResearch.filter((p) => p.readyMonth <= month);
+  s.pendingResearch = s.pendingResearch.filter((p) => p.readyMonth > month);
+  for (const { kind } of landing) {
     const def = RESEARCH[kind];
     const before = s.knowledge[def.fact];
     const after = refine(
@@ -368,7 +372,6 @@ export function endMonth(state: GameState): { state: GameState; report: MonthRep
     research.push({ fact: def.fact, before, after });
     addFeed(s, `${def.label} results are in.`, 'good');
   }
-  s.pendingResearch = [];
 
   if (s.prototype.status === 'building' && month >= s.prototype.readyMonth) {
     s.prototype.status = 'done';

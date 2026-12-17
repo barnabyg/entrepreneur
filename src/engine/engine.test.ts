@@ -100,7 +100,8 @@ describe('game', () => {
   it('research narrows the estimate at month end', () => {
     const s = buyResearch(newGame('sprig', 5), 'survey');
     expect(s.ops.cash).toBe(STARTING_CASH - 2_500);
-    const after = endMonth(s).state;
+    // On the day job it takes two months.
+    const after = endMonth(endMonth(s).state).state;
     expect(after.knowledge.wtp.sigma).toBeLessThan(s.knowledge.wtp.sigma);
     expect(after.knowledge.wtp.source).toBe('Customer survey');
   });

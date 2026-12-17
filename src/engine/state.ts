@@ -141,7 +141,8 @@ export interface GameState {
   feed: FeedItem[];
   ledger: Ledger;
   monthStartCash: number;
-  pendingResearch: ResearchKind[];
+  /** Research under way, and the month at whose end its results land. */
+  pendingResearch: { kind: ResearchKind; readyMonth: number }[];
   /** Chosen design. `world` already holds the truth for it. */
   design: DesignState;
   prototype: { status: 'none' | 'building' | 'done'; readyMonth: number; iterating: boolean };

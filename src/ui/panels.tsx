@@ -9,6 +9,7 @@ import {
   PROTOTYPE_COST,
   PROTOTYPE_MONTHS,
   RESEARCH,
+  RESEARCH_MONTHS,
 } from '../engine/game';
 import { stageMonths } from '../engine/funding';
 import { confidence, range90, type Estimate } from '../engine/knowledge';
@@ -215,8 +216,9 @@ function FactBar({
   fact: FactId;
   estimate: Estimate;
   prior: { median: number; sigma: number };
-  pending: boolean;
-  research: { kind: ResearchKind; block: string | null } | null;
+  /** Month at whose end results land, while research is under way. */
+  pending: number | null;
+  research: { kind: ResearchKind; block: string | null; months: number } | null;
   onResearch: (kind: ResearchKind) => void;
 }) {
   const [lo, hi] = range90(estimate);
@@ -245,8 +247,8 @@ function FactBar({
         <span className={`tag-${level}`}>
           {levelText} · {estimate.source}
         </span>
-        {pending ? (
-          <span className="hint">Results at month end</span>
+        {pending !== null ? (
+          <span className="hint">Results at the end of month {pending}</span>
         ) : (
           def &&
           research &&
@@ -260,7 +262,8 @@ function FactBar({
                 onResearch(research.kind);
               }}
             >
-              {def.label} · {eur(def.cost)}
+              {def.label} · {eur(def.cost)} ·{' '}
+              {research.months === 1 ? '1 month' : `${research.months} months`}
             </button>
           )
         )}
@@ -291,8 +294,16 @@ export function KnowledgePanel({
             fact={fact}
             estimate={state.knowledge[fact]}
             prior={product.priors[fact]}
-            pending={kind !== undefined && state.pendingResearch.includes(kind)}
-            research={kind ? { kind, block: canResearch(state, kind) } : null}
+            pending={state.pendingResearch.find((p) => p.kind === kind)?.readyMonth ?? null}
+            research={
+              kind
+                ? {
+                    kind,
+                    block: canResearch(state, kind),
+                    months: stageMonths(state, RESEARCH_MONTHS),
+                  }
+                : null
+            }
             onResearch={onResearch}
           />
         );

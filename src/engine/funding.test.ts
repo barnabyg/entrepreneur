@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { chooseMaterial } from './design';
 import { OVERHEAD_PRE_LAUNCH } from './economics';
-import { buildPrototype, endMonth, newGame } from './game';
+import { buildPrototype, buyResearch, endMonth, newGame } from './game';
 import { askFamily, canAskFamily, DAY_JOB_INCOME, familyOffer, quitDayJob } from './funding';
 import { mentorTip } from './mentor';
 import { analyse } from './postmortem';
@@ -47,6 +47,20 @@ describe('stage pace', () => {
     let s = advance(buildPrototype(chooseMaterial(newGame('sprig', 2), 'glass')), 1);
     s = advance(quitDayJob(s), 2);
     expect(s.prototype.status).toBe('done');
+  });
+
+  it('doubles research time too while keeping the day job', () => {
+    const partTime = advance(buyResearch(newGame('sprig', 2), 'desk'), 1);
+    expect(partTime.knowledge.market.source).toBe('Gut feeling');
+    expect(advance(partTime, 1).knowledge.market.source).toBe('Desk research');
+    const fullTime = advance(buyResearch(quitDayJob(newGame('sprig', 2)), 'desk'), 1);
+    expect(fullTime.knowledge.market.source).toBe('Desk research');
+  });
+
+  it('speeds up research under way when you quit', () => {
+    const s = advance(buyResearch(newGame('sprig', 2), 'survey'), 1);
+    expect(s.knowledge.wtp.source).toBe('Gut feeling');
+    expect(advance(quitDayJob(s), 1).knowledge.wtp.source).toBe('Customer survey');
   });
 });
 

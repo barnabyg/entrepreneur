@@ -67,11 +67,13 @@ export function quitDayJob(state: GameState): GameState {
   const s = structuredClone(state);
   s.funding.dayJob = false;
   s.ops.salary = 0;
-  if (s.prototype.status === 'building') {
-    // The months still to go (this one included) now pass twice as fast.
-    const left = s.prototype.readyMonth - s.ops.month + 1;
-    s.prototype.readyMonth = s.ops.month + Math.ceil(left / DAY_JOB_SLOWDOWN) - 1;
-  }
+  // Work in progress: the months still to go (this one included) now pass twice as fast.
+  const speedUp = (readyMonth: number) => {
+    const left = readyMonth - s.ops.month + 1;
+    return s.ops.month + Math.ceil(left / DAY_JOB_SLOWDOWN) - 1;
+  };
+  if (s.prototype.status === 'building') s.prototype.readyMonth = speedUp(s.prototype.readyMonth);
+  for (const p of s.pendingResearch) p.readyMonth = speedUp(p.readyMonth);
   addFeed(s, 'You quit your day job. Full time on the company now.');
   return s;
 }
