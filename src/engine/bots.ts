@@ -141,6 +141,8 @@ export const careful: Strategy = (input) => {
     if (kind === 'retailOffer') return 'accept';
     // It only applies when the case is sound and the money is needed.
     if (kind === 'bankOffer') return 'accept';
+    // Short of cash for a tax bill: instalments beat being wound up.
+    if (kind === 'taxPlan') return 'accept';
     return 'decline';
   });
   if (s.ops.month === 1) {

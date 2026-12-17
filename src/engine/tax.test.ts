@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { scheduledBills } from './bills';
 import { quitDayJob } from './funding';
-import { blockingEvents, buyResearch, endMonth, newGame } from './game';
+import { blockingEvents, buyResearch, endMonth, newGame, respond } from './game';
 import { analyse } from './postmortem';
 import { resolveStatus } from './status';
 import type { GameEvent, GameState } from './state';
@@ -153,14 +153,19 @@ describe('profit tax', () => {
     broke.ops.stockValue = 0;
     const r = endMonth(broke);
     expect(r.state.status).toBe('playing');
-    expect(r.report.events.find((e) => e.kind === 'taxPlan')?.tier).toBe('modal');
-    expect(r.state.tax.plan?.months).toEqual([22, 23, 24]);
-    expect(r.state.tax.plan?.instalment).toBeCloseTo(
+    const offer = r.report.events.find((e) => e.kind === 'taxPlan');
+    expect(offer?.tier).toBe('modal');
+    expect(offer?.choices.map((c) => c.id)).toEqual(['accept', 'decline']);
+    // Nothing is decided until the founder answers.
+    expect(r.state.tax.plan).toBeNull();
+    const accepted = respond(r.state, offer?.id ?? 0, 'accept');
+    expect(accepted.tax.plan?.months).toEqual([22, 23, 24]);
+    expect(accepted.tax.plan?.instalment).toBeCloseTo(
       (amount * (1 + PLAN_INTEREST)) / PLAN_MONTHS,
       6,
     );
 
-    const poor = structuredClone(r.state);
+    const poor = structuredClone(accepted);
     poor.ops.cash = 6_000;
     const missed = endMonth(poor).state;
     expect(missed.ops.cash).toBeGreaterThan(0);
@@ -171,6 +176,29 @@ describe('profit tax', () => {
     expect(pm.lessons[0]?.title).toBe('tax bill you could not pay');
   });
 
+  it('declining the plan makes the bill due at once, and unpaid it ends the run', () => {
+    const { state } = advance(selling(5), 20);
+    const amount = state.tax.bills[0]?.amount ?? 0;
+    const short = structuredClone(state);
+    short.ops.cash = amount / 2;
+    short.ops.stock = 0;
+    short.ops.stockValue = 0;
+    const r = endMonth(short);
+    const offer = r.report.events.find((e) => e.kind === 'taxPlan');
+    const declined = respond(r.state, offer?.id ?? 0, 'decline');
+    expect(declined.tax.plan).toBeNull();
+    expect(declined.status).toBe('lost');
+    expect(declined.tax.failed?.period).toBe(1);
+
+    // With the cash found in the meantime, declining simply pays the bill.
+    const found = structuredClone(r.state);
+    found.ops.cash = amount * 2;
+    const paid = respond(found, offer?.id ?? 0, 'decline');
+    expect(paid.status).toBe('playing');
+    expect(paid.ops.cash).toBeCloseTo(amount, 6);
+    expect(paid.tax.bills[0]?.status).toBe('paid');
+  });
+
   it('pays the plan off in instalments', () => {
     const { state } = advance(selling(5), 20);
     const amount = state.tax.bills[0]?.amount ?? 0;
@@ -178,7 +206,9 @@ describe('profit tax', () => {
     short.ops.cash = amount / 2;
     short.ops.stock = 0;
     short.ops.stockValue = 0;
-    let s = endMonth(short).state;
+    const r = endMonth(short);
+    const offer = r.report.events.find((e) => e.kind === 'taxPlan');
+    let s = respond(r.state, offer?.id ?? 0, 'accept');
     expect(s.tax.plan).not.toBeNull();
     s = structuredClone(s);
     s.ops.cash = 1_000_000;

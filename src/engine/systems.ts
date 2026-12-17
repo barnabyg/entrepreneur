@@ -12,7 +12,7 @@ import type { EventDef } from './events';
 import { RIVAL_LAUNCH, stepRival } from './funding';
 import { CUSTOMS_HOLD, stepCustoms, stepManufacturing, TOOLING_READY } from './manufacturing';
 import { GRANT_APPROVED, GRANT_REJECTED, stepGrant } from './grant';
-import { stepTax } from './tax';
+import { stepTax, TAX_PLAN_OFFER } from './tax';
 import { stepVat, VAT_REGISTERED } from './vat';
 import type { GameEvent, GameState, ResearchResult } from './state';
 
@@ -56,5 +56,6 @@ export function systemEvents(): EventDef[] {
     BANK_OFFER,
     BANK_REJECTED,
     VAT_REGISTERED,
+    TAX_PLAN_OFFER,
   ];
 }

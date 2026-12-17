@@ -6,7 +6,7 @@
  */
 
 import { MAX_MONTHS, YEAR_MONTHS, yearOf } from './calendar';
-import { raiseEvent } from './events';
+import { raiseEvent, type EventDef } from './events';
 import { eur } from './format';
 import type { Lesson } from './postmortem';
 import { stream } from './rng';
@@ -14,8 +14,8 @@ import type { MonthContext } from './systems';
 import { addFeed, type GameEvent, type GameState } from './state';
 import {
   billEvent,
-  PLAN_INTEREST,
   PLAN_MONTHS,
+  planInstalment,
   POPUP_MONTHS,
   WARNING_MONTHS,
   type Assessment,
@@ -259,6 +259,37 @@ function pay(s: GameState, amount: number): void {
   s.tax.paid += amount;
 }
 
+/** The founder's answer to the payment-plan offer: instalments with interest, or pay now. */
+export const TAX_PLAN_OFFER: EventDef = {
+  kind: 'taxPlan',
+  weight: () => 0,
+  create: () => {
+    throw new Error('taxPlan events are raised with billEvent');
+  },
+  apply: (s, _e, choice) => {
+    const bill = s.tax.bills.find((b) => b.status === 'offered');
+    if (!bill) return;
+    if (choice === 'accept') {
+      bill.status = 'plan';
+      s.tax.plan = {
+        billId: bill.id,
+        instalment: planInstalment(bill),
+        months: Array.from({ length: PLAN_MONTHS }, (_, i) => bill.dueMonth + 1 + i),
+      };
+      addFeed(s, `Payment plan agreed: ${PLAN_MONTHS} × ${eur(planInstalment(bill))}.`);
+    } else if (s.ops.cash >= bill.amount) {
+      pay(s, bill.amount);
+      bill.status = 'paid';
+      addFeed(s, `${bill.label} paid in full: ${eur(bill.amount)}.`, 'good');
+    } else {
+      bill.status = 'missed';
+      s.tax.failed = bill;
+      s.status = 'lost';
+      addFeed(s, `You could not pay ${eur(bill.amount)} of tax. The company is wound up.`, 'bad');
+    }
+  },
+};
+
 /** Close financial year `year`: assess it, carry losses forward, and issue its bill. */
 function closeYear(s: GameState, year: number): void {
   const profit = yearProfit(s, year);
@@ -333,14 +364,9 @@ export function stepTax(s: GameState, ctx: MonthContext): void {
       bill.status = 'paid';
       raise(s, ctx, 'taxPaid', bill);
     } else if (!s.tax.planOffered) {
+      // Offered once: the founder takes the plan or pays at once (see `TAX_PLAN_OFFER`).
       s.tax.planOffered = true;
-      bill.status = 'plan';
-      const total = bill.amount * (1 + PLAN_INTEREST);
-      s.tax.plan = {
-        billId: bill.id,
-        instalment: total / PLAN_MONTHS,
-        months: Array.from({ length: PLAN_MONTHS }, (_, i) => m + 1 + i),
-      };
+      bill.status = 'offered';
       raise(s, ctx, 'taxPlan', bill);
     } else {
       bill.status = 'missed';

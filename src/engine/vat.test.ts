@@ -138,8 +138,9 @@ describe('quarterly VAT bills', () => {
     s.ops.stock = 0;
     s.ops.stockValue = 0;
     const r = endMonth(s);
-    expect(r.state.tax.plan?.billId).toBe(bill?.id);
-    expect(r.report.events.some((e) => e.kind === 'taxPlan')).toBe(true);
+    const offer = r.report.events.find((e) => e.kind === 'taxPlan');
     expect(r.state.status).toBe('playing');
+    const accepted = respond(r.state, offer?.id ?? 0, 'accept');
+    expect(accepted.tax.plan?.billId).toBe(bill?.id);
   });
 });

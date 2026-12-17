@@ -9,7 +9,8 @@ import { eur } from './format';
 import type { Lesson } from './postmortem';
 import type { GameEvent, GameState } from './state';
 
-export type BillStatus = 'due' | 'paid' | 'plan' | 'missed';
+/** `offered`: unpaid on its due date, waiting for the founder's answer to the plan offer. */
+export type BillStatus = 'due' | 'paid' | 'plan' | 'offered' | 'missed';
 
 interface BillBase {
   id: string;
@@ -111,7 +112,7 @@ export function billEvent<B extends TaxBill>(
       return {
         ...text,
         tier: tier ?? text.tier,
-        data: { ...baseData(bill, s), ...copy.data(bill) },
+        data: { ...baseData(kind, bill, s), ...copy.data(bill) },
         luck: null,
       };
     },
@@ -144,13 +145,28 @@ function billEventText<B extends TaxBill>(
       };
     }
     case 'taxPlan': {
-      const instalment = s.tax.plan?.instalment ?? 0;
+      const instalment = planInstalment(bill);
+      const canPay = s.ops.cash >= bill.amount;
       return {
         ...base,
         title: 'A payment plan, once',
-        body: `You could not pay the ${eur(bill.amount)} bill. We will take it in ${PLAN_MONTHS} monthly instalments of ${eur(instalment)}, interest included. This offer is not repeated. Miss an instalment and the company is wound up.`,
+        body: `You could not pay the ${eur(bill.amount)} bill. We can take it in ${PLAN_MONTHS} monthly instalments of ${eur(instalment)}, interest included. This offer is not repeated. Miss an instalment and the company is wound up.`,
         tone: 'offer',
         tier: 'modal',
+        choices: [
+          {
+            id: 'accept',
+            label: `Take the plan: ${PLAN_MONTHS} × ${eur(instalment)}`,
+            detail: `${eur(instalment * PLAN_MONTHS - bill.amount)} of interest. From month ${bill.dueMonth + 1}.`,
+          },
+          {
+            id: 'decline',
+            label: `Pay ${eur(bill.amount)} now`,
+            detail: canPay
+              ? 'No interest. It comes out of the bank today.'
+              : `You have ${eur(s.ops.cash)}. The company would be wound up.`,
+          },
+        ],
       };
     }
     case 'taxPaid':
@@ -158,16 +174,28 @@ function billEventText<B extends TaxBill>(
   }
 }
 
-function baseData(bill: TaxBill, s: GameState): Record<string, number> {
-  const plan = s.tax.plan;
+/** Each instalment of a payment plan for `bill`, interest included. */
+export const planInstalment = (bill: TaxBill) => (bill.amount * (1 + PLAN_INTEREST)) / PLAN_MONTHS;
+
+function baseData(kind: BillEventKind, bill: TaxBill, s: GameState): Record<string, number> {
+  const plan =
+    kind === 'taxPlan'
+      ? { instalment: planInstalment(bill), months: [bill.dueMonth + 1] }
+      : s.tax.plan?.billId === bill.id
+        ? s.tax.plan
+        : null;
   return {
     vat: bill.kind === 'vat' ? 1 : 0,
     amount: bill.amount,
     dueMonth: bill.dueMonth,
     period: bill.period,
     cash: s.ops.cash,
-    ...(plan?.billId === bill.id
-      ? { instalment: plan.instalment, firstMonth: plan.months[0] ?? 0, months: plan.months.length }
+    ...(plan
+      ? {
+          instalment: plan.instalment,
+          firstMonth: plan.months[0] ?? 0,
+          months: kind === 'taxPlan' ? PLAN_MONTHS : plan.months.length,
+        }
       : {}),
   };
 }
