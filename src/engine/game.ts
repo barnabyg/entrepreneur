@@ -105,6 +105,8 @@ export function newGame(productId: string, seed: number): GameState {
       shippingPerUnit: product.shippingPerUnit,
       storagePerUnit: product.storagePerUnit,
       salary: DAY_JOB_INCOME,
+      vatRate: 0,
+      vatCollected: 0,
     },
     ownership: 1,
     status: 'playing',

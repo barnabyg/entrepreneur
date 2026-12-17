@@ -1,0 +1,169 @@
+/**
+ * VAT: prices include it, and once a year's sales cross the registration threshold a sixth of
+ * every sale belongs to the tax office. The month simulation (`simulateMonth`) splits VAT off
+ * sales into `ops.vatCollected`, so profit and forecasts see it; this module registers the
+ * company, closes each quarter into a bill in `s.tax.bills` (kind `'vat'`) and lets the tax
+ * module's calendar, warnings, payment and payment plan handle it from there.
+ */
+
+import { VAT_QUARTER_MONTHS } from './economics';
+import { raiseEvent, type EventDef } from './events';
+import { stream } from './rng';
+import { addFeed, type GameState } from './state';
+import type { MonthContext } from './systems';
+import { billEvent, YEAR_MONTHS, type CalendarEntry, type TaxBill } from './tax';
+
+export const VAT_RATE = 0.2;
+/** Sales over the last twelve months that force registration. */
+export const VAT_THRESHOLD = 85_000;
+
+export interface VatState {
+  /** Sales (VAT included) of each month played, index month - 1. */
+  sales: number[];
+  /** VAT included in each month's sales, index month - 1. */
+  monthly: number[];
+  /** First month VAT is charged, or null while below the threshold. */
+  registeredMonth: number | null;
+  /** The player's answer to registration. */
+  choice: 'raise' | 'absorb' | null;
+}
+
+export function initialVat(): VatState {
+  return { sales: [], monthly: [], registeredMonth: null, choice: null };
+}
+
+const fmt = (n: number) => `€${Math.round(n).toLocaleString('en-GB')}`;
+const quarterOf = (month: number) => Math.ceil(month / VAT_QUARTER_MONTHS);
+const quarterEnd = (quarter: number) => quarter * VAT_QUARTER_MONTHS;
+/** VAT for a quarter is due the month after it ends. */
+export const vatDue = (quarter: number) => quarterEnd(quarter) + 1;
+
+/** "Q2 VAT"; quarters count from the start of the run. */
+function quarterLabel(quarter: number): string {
+  return `Q${quarter} VAT`;
+}
+
+/** VAT share of a VAT-inclusive price. */
+export function vatInPrice(price: number, rate = VAT_RATE): number {
+  return (price * rate) / (1 + rate);
+}
+
+/** Sales over the last twelve months played. */
+export function annualSales(s: GameState): number {
+  return s.tax.vat.sales.slice(-YEAR_MONTHS).reduce((a, b) => a + b, 0);
+}
+
+export const VAT_REGISTERED: EventDef = {
+  kind: 'vatRegistered',
+  weight: () => 0,
+  create: (s) => {
+    const price = s.ops.price;
+    const raised = Math.round(price * (1 + VAT_RATE));
+    return {
+      title: 'You must register for VAT',
+      body: `Your sales over the last year reached ${fmt(annualSales(s))}, past the ${fmt(VAT_THRESHOLD)} threshold. From this month ${Math.round(VAT_RATE * 100)}% VAT is included in every price: of each ${fmt(price)} sale, ${fmt(vatInPrice(price))} is ours. Raise your price to ${fmt(raised)} and keep what you earn per sale but sell fewer, or keep the price and absorb a sixth of your revenue. We collect it every quarter.`,
+      character: 'tax',
+      tone: 'neutral',
+      tier: 'modal',
+      choices: [
+        {
+          id: 'raise',
+          label: `Raise the price to ${fmt(raised)}`,
+          detail: 'Same money per sale, fewer customers.',
+        },
+        {
+          id: 'absorb',
+          label: `Keep ${fmt(price)} and absorb it`,
+          detail: 'Same customers, a sixth less money per sale.',
+        },
+      ],
+      data: { price, raised, rate: VAT_RATE, sales: annualSales(s), threshold: VAT_THRESHOLD },
+      luck: null,
+    };
+  },
+  apply: (s, _e, choice) => {
+    if (choice === 'raise') {
+      s.ops.price = Math.round(s.ops.price * (1 + VAT_RATE));
+      s.tax.vat.choice = 'raise';
+      addFeed(s, `Price raised to ${fmt(s.ops.price)} to cover VAT.`);
+    } else {
+      s.tax.vat.choice = 'absorb';
+      addFeed(s, `Price kept at ${fmt(s.ops.price)}: a sixth of each sale now goes on VAT.`);
+    }
+  },
+};
+
+/** Close a quarter's VAT into a bill due next month, and tell the player. */
+function closeQuarter(s: GameState, ctx: MonthContext, quarter: number): void {
+  const amount = s.ops.vatCollected;
+  s.ops.vatCollected = 0;
+  if (amount <= 0) return;
+  const first = Math.max(quarterEnd(quarter) - VAT_QUARTER_MONTHS + 1, 1);
+  const sales = s.tax.vat.sales.slice(first - 1, quarterEnd(quarter)).reduce((a, b) => a + b, 0);
+  const bill: TaxBill = {
+    id: `vat-${quarter}`,
+    kind: 'vat',
+    label: quarterLabel(quarter),
+    period: quarter,
+    dueMonth: vatDue(quarter),
+    amount,
+    status: 'due',
+    breakdown: { profit: 0, lossesUsed: 0, tax: amount, onAccountDue: 0, credit: 0, amount },
+    vat: { sales, firstMonth: first, lastMonth: quarterEnd(quarter) },
+  };
+  s.tax.bills.push(bill);
+  const short = s.ops.cash < amount;
+  const busy = ctx.events.filter((e) => e.tier === 'modal').length >= 2;
+  const event = raiseEvent(s, billEvent('taxDue', bill), stream(s.seed, 'vat', ctx.month));
+  // A full pop-up only when the cash will not cover it, and only in a quiet month.
+  if (!short || busy) {
+    event.tier = 'toast';
+    s.inbox = s.inbox.filter((e) => e.id !== event.id);
+  }
+  ctx.events.push(event);
+}
+
+/**
+ * Month step (after the tax step): record sales, close the quarter into a bill, and register
+ * the company once the last twelve months' sales cross the threshold.
+ */
+export function stepVat(s: GameState, ctx: MonthContext): void {
+  const m = ctx.month;
+  const vat = s.tax.vat;
+  vat.sales[m - 1] = ctx.core.revenueWeb - ctx.core.refunds + ctx.core.revenueRetail;
+  vat.monthly[m - 1] = ctx.core.vat;
+  if (m % VAT_QUARTER_MONTHS === 0) closeQuarter(s, ctx, quarterOf(m));
+
+  if (vat.registeredMonth === null && annualSales(s) >= VAT_THRESHOLD) {
+    vat.registeredMonth = m + 1;
+    s.ops.vatRate = VAT_RATE;
+    ctx.events.push(raiseEvent(s, VAT_REGISTERED, stream(s.seed, 'vat', m)));
+  }
+}
+
+/**
+ * The quarter in progress as a calendar estimate: VAT collected so far plus the recent
+ * monthly rate for the months left. `simulateMonth` accrues it, so forecasts already pay it.
+ */
+export function vatEstimate(s: GameState): CalendarEntry | null {
+  const vat = s.tax.vat;
+  if (vat.registeredMonth === null || s.ops.vatRate <= 0) return null;
+  const month = s.ops.month;
+  const quarter = quarterOf(month);
+  const recent = vat.monthly.slice(Math.max(0, vat.registeredMonth - 1)).slice(-3);
+  const rate = recent.length
+    ? recent.reduce((a, b) => a + b, 0) / recent.length
+    : vatInPrice(vat.sales[vat.sales.length - 1] ?? 0);
+  const left = quarterEnd(quarter) - month + 1;
+  const amount = s.ops.vatCollected + rate * left;
+  return {
+    id: `estimate-vat-${quarter}`,
+    kind: 'vat',
+    label: quarterLabel(quarter),
+    month: vatDue(quarter),
+    amount,
+    estimated: true,
+    status: 'due',
+    breakdown: null,
+  };
+}

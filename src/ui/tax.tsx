@@ -23,6 +23,7 @@ export function TaxCalendar({ state }: { state: GameState }) {
     .filter((e) => e.kind !== 'instalment')
     .map((e) => ({ ...e, count: 1 }))
     .concat(instalments[0] ? [{ ...instalments[0], count: instalments.length }] : []);
+  const hasVat = entries.some((e) => e.kind === 'vat');
   const summary = entries
     .map(
       (e) =>
@@ -30,12 +31,17 @@ export function TaxCalendar({ state }: { state: GameState }) {
     )
     .join('; ');
   return (
-    <div className="tax-strip" aria-label={`Tax calendar. ${summary || 'No tax bills yet.'}`}>
+    <div
+      className={`tax-strip ${hasVat ? 'with-vat' : ''}`}
+      aria-label={`Tax calendar. ${summary || 'No tax bills yet.'}`}
+    >
       <div className="tax-strip-head">
         <strong>Tax calendar</strong>
         <span className="hint">
           {Math.round(PROFIT_TAX_RATE * 100)}% of each year's profit, due nine months after the year
-          ends. Dashed: estimates that firm up as the year goes on
+          ends.
+          {hasVat ? ' Gold: VAT, due a month after each quarter.' : ''} Dashed: estimates that firm
+          up as the year goes on
         </span>
       </div>
       <div className="tax-track">
@@ -62,6 +68,7 @@ export function TaxCalendar({ state }: { state: GameState }) {
             e.estimated ? 'estimated' : '',
             e.status,
             e.kind === 'instalment' ? 'instalment' : '',
+            e.kind === 'vat' ? 'vat' : '',
             soon && !e.estimated ? 'soon' : '',
             e.amount < 0 ? 'refund' : '',
           ].join(' ');
@@ -107,14 +114,24 @@ export function NextTaxStat({ state }: { state: GameState }) {
   );
 }
 
-/** The big tax pop-up: what makes up the bill, and the bill against the cash in the bank. */
-export function TaxBillDetail({ event }: { event: GameEvent }) {
-  const d = event.data;
-  const amount = d.amount ?? 0;
-  const cash = Math.max(0, d.cash ?? 0);
-  const rows: { label: string; value: number; tone?: 'minus' | 'plus' }[] = [
-    { label: `Year ${d.period ?? 1} taxable profit`, value: d.profit ?? 0 },
+interface Row {
+  label: string;
+  value: number;
+  tone?: 'minus' | 'plus';
+}
+
+function vatRows(d: Record<string, number>): Row[] {
+  return [
+    {
+      label: `Sales in months ${d.vatFrom ?? ''}–${d.vatTo ?? ''}, VAT included`,
+      value: d.sales ?? 0,
+    },
+    { label: 'VAT in those prices: a sixth', value: d.amount ?? 0 },
   ];
+}
+
+function profitRows(d: Record<string, number>): Row[] {
+  const rows: Row[] = [{ label: `Year ${d.period ?? 1} taxable profit`, value: d.profit ?? 0 }];
   if ((d.lossesUsed ?? 0) > 0) {
     rows.push({
       label: 'Earlier losses set against it',
@@ -133,6 +150,15 @@ export function TaxBillDetail({ event }: { event: GameEvent }) {
   if ((d.credit ?? 0) > 0) {
     rows.push({ label: 'Already paid in advance', value: -(d.credit ?? 0), tone: 'minus' });
   }
+  return rows;
+}
+
+/** The big tax pop-up: what makes up the bill, and the bill against the cash in the bank. */
+export function TaxBillDetail({ event }: { event: GameEvent }) {
+  const d = event.data;
+  const amount = d.amount ?? 0;
+  const cash = Math.max(0, d.cash ?? 0);
+  const rows = d.vat === 1 ? vatRows(d) : profitRows(d);
   const scale = Math.max(amount, cash, 1);
   const shortBy = amount - cash;
   const instalment = d.instalment ?? 0;

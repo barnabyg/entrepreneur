@@ -1899,3 +1899,130 @@ input[type='range'] {
     animation: none;
   }
 }
+
+/* ---------- VAT ---------- */
+
+.tax-strip.with-vat .tax-track {
+  height: 108px;
+}
+
+/* VAT pins ride in their own lane above the profit-tax pins. */
+.tax-pin.vat {
+  bottom: 64px;
+  z-index: 4;
+}
+
+.tax-pin.vat .tax-pin-amount {
+  font-size: 11px;
+  color: #6b5416;
+  background: #fbf3dc;
+  border-color: #8a6d1d;
+}
+
+.tax-pin.vat .tax-pin-dot {
+  width: 9px;
+  height: 9px;
+  background: #8a6d1d;
+  box-shadow: 0 0 0 1.5px #8a6d1d;
+}
+
+.tax-pin.vat.estimated .tax-pin-amount,
+.tax-pin.vat.estimated .tax-pin-dot {
+  background: var(--card);
+}
+
+.tax-pin.vat.paid .tax-pin-amount {
+  color: var(--teal-dark);
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+
+.tax-pin.vat.paid .tax-pin-dot {
+  background: var(--teal);
+  box-shadow: 0 0 0 1.5px var(--teal);
+}
+
+.vat-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 4px 0 12px;
+}
+
+.vat-threshold {
+  display: grid;
+  grid-template-columns: 150px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.vat-threshold-label,
+.vat-option-label {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.vat-threshold-track {
+  position: relative;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--sand);
+}
+
+.vat-threshold-bar {
+  height: 100%;
+  border-radius: 6px;
+  background: var(--teal);
+}
+
+.vat-threshold-line {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  background: #8a6d1d;
+}
+
+.vat-threshold-value {
+  font-family: var(--display);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.vat-option {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.vat-option-bar {
+  display: flex;
+  height: 28px;
+  border-radius: 6px;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+}
+
+.vat-yours {
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  background: var(--teal);
+  overflow: hidden;
+}
+
+.vat-slice {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  color: #fde68a;
+}

@@ -34,7 +34,8 @@ export type EventKind =
   | 'taxWarning'
   | 'taxDue'
   | 'taxPlan'
-  | 'taxPaid';
+  | 'taxPaid'
+  | 'vatRegistered';
 
 export interface GameEvent {
   id: number;

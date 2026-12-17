@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { expectedDemand } from '../engine/economics';
+import { vatInPrice } from '../engine/vat';
 import {
   canBuildPrototype,
   canCrowdfund,
@@ -17,6 +18,7 @@ import { DesignStage } from './design';
 import { eur, formatFact, num } from './format';
 import { PendingApplications } from './businessCase';
 import { FundingStage } from './funding';
+import { VAT_COLOUR } from './vat';
 import { Avatar, ProductArt } from './widgets';
 
 // ---------- Pipeline ----------
@@ -307,6 +309,9 @@ export function EconomicsPanel({
   const unitCost = ops.stock > 0 ? ops.stockValue / ops.stock : medians.unitCost;
   const adPerSale = ops.adBudget / units;
   const parts = [
+    ...(ops.vatRate > 0
+      ? [{ label: 'VAT', value: vatInPrice(ops.price, ops.vatRate), colour: VAT_COLOUR }]
+      : []),
     { label: 'Factory', value: unitCost, colour: '#3A3F45' },
     { label: 'Shipping & fees', value: ops.shippingPerUnit, colour: '#6B7280' },
     { label: 'Ads per sale (est.)', value: adPerSale, colour: '#C2410C' },

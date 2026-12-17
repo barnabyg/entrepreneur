@@ -1,7 +1,7 @@
 /** Monte Carlo forecasts drawn from the player's beliefs, never from the hidden truth. */
 
 import type { ScheduledBill } from './bills';
-import { OVERHEAD_SELLING, simulateMonth, type Ops } from './economics';
+import { OVERHEAD_SELLING, simulateMonth, VAT_QUARTER_MONTHS, type Ops } from './economics';
 import { sampleFacts, type Knowledge } from './knowledge';
 import { normal, percentile, stream } from './rng';
 
@@ -17,7 +17,8 @@ export interface FanPoint {
 /**
  * Cash over the next months under the current plan, as percentile bands.
  * `bills` that `simulateMonth` does not already pay (`simulated: false`) are taken off every path
- * from their month on.
+ * from their month on. VAT collected on each path is paid the month after its quarter ends,
+ * as the tax office bills it.
  */
 export function forecastCash(
   ops: Ops,
@@ -37,8 +38,15 @@ export function forecastCash(
     const rng = stream(seed, 'forecast', ops.month, i);
     const facts = sampleFacts(knowledge, rng);
     const sim = structuredClone(ops);
+    let vatDue = 0;
     for (let m = 0; m < months; m++) {
       simulateMonth(sim, facts, normal(rng), normal(rng));
+      sim.cash -= vatDue;
+      vatDue = 0;
+      if ((sim.month - 1) % VAT_QUARTER_MONTHS === 0) {
+        vatDue = sim.vatCollected;
+        sim.vatCollected = 0;
+      }
       paths[m]?.push(sim.cash - (extra[m] ?? 0));
     }
   }

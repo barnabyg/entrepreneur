@@ -11,6 +11,7 @@ import { stream } from './rng';
 import { MAX_MONTHS } from './status';
 import type { MonthContext } from './systems';
 import { addFeed, type GameEvent, type GameState } from './state';
+import { initialVat, vatEstimate, type VatState } from './vat';
 
 export const PROFIT_TAX_RATE = 0.25;
 export const YEAR_MONTHS = 12;
@@ -25,7 +26,7 @@ export const PLAN_MONTHS = 3;
 export const WARNING_MONTHS = 3;
 export const POPUP_MONTHS = 1;
 
-export type TaxKind = 'profit';
+export type TaxKind = 'profit' | 'vat';
 export type BillStatus = 'due' | 'paid' | 'plan' | 'missed';
 
 export interface TaxBill {
@@ -40,6 +41,8 @@ export interface TaxBill {
   status: BillStatus;
   /** How the amount was worked out, for the pop-up and post-mortem. */
   breakdown: Assessment;
+  /** VAT bills: the quarter's sales (VAT included) and its months. */
+  vat?: { sales: number; firstMonth: number; lastMonth: number };
 }
 
 export interface PaymentPlan {
@@ -63,8 +66,10 @@ export interface TaxState {
   planOffered: boolean;
   /** The bill (or plan) that could not be paid and ended the run. */
   failed: TaxBill | null;
-  /** Total profit tax paid. */
+  /** Total tax paid (profit tax and VAT). */
   paid: number;
+  /** VAT registration and the sales that decide it. */
+  vat: VatState;
 }
 
 export function initialTax(): TaxState {
@@ -78,6 +83,7 @@ export function initialTax(): TaxState {
     planOffered: false,
     failed: null,
     paid: 0,
+    vat: initialVat(),
   };
 }
 
@@ -188,6 +194,8 @@ export function taxCalendar(s: GameState): CalendarEntry[] {
       breakdown,
     });
   }
+  const vat = vatEstimate(s);
+  if (vat && vat.month <= MAX_MONTHS) entries.push(vat);
   return entries.sort((a, b) => a.month - b.month);
 }
 
@@ -241,6 +249,17 @@ function billEventText(
       };
     case 'taxDue': {
       const short = s.ops.cash < bill.amount;
+      if (bill.kind === 'vat') {
+        return {
+          ...base,
+          title: `${bill.label}: ${fmt(bill.amount)} due next month`,
+          body:
+            `The VAT your customers paid in months ${bill.vat?.firstMonth ?? ''}–${bill.vat?.lastMonth ?? ''} is due in month ${bill.dueMonth}. It was never your money.` +
+            (short ? ` You have ${fmt(s.ops.cash)}. That is not enough.` : ''),
+          tone: short ? 'bad' : 'neutral',
+          tier: 'modal',
+        };
+      }
       return {
         ...base,
         title: `Your tax bill: ${fmt(bill.amount)}`,
@@ -270,11 +289,15 @@ function billEventText(
       return {
         ...base,
         title:
-          bill.amount >= 0 ? `Tax paid: ${fmt(bill.amount)}` : `Tax refund: ${fmt(-bill.amount)}`,
+          bill.amount < 0
+            ? `Tax refund: ${fmt(-bill.amount)}`
+            : `${bill.kind === 'vat' ? 'VAT' : 'Tax'} paid: ${fmt(bill.amount)}`,
         body:
-          bill.amount >= 0
-            ? `Year ${bill.period} is settled with the tax office. You survived it.`
-            : `You paid too much in advance for year ${bill.period}. The difference is back in the bank.`,
+          bill.kind === 'vat'
+            ? `${bill.label} is settled with the tax office.`
+            : bill.amount >= 0
+              ? `Year ${bill.period} is settled with the tax office. You survived it.`
+              : `You paid too much in advance for year ${bill.period}. The difference is back in the bank.`,
         tone: 'good',
         tier: 'toast',
       };
@@ -294,6 +317,14 @@ function eventData(bill: TaxBill, s: GameState): Record<string, number> {
     tax: b.tax,
     onAccountDue: b.onAccountDue,
     credit: b.credit,
+    ...(bill.vat
+      ? {
+          vat: 1,
+          sales: bill.vat.sales,
+          vatFrom: bill.vat.firstMonth,
+          vatTo: bill.vat.lastMonth,
+        }
+      : {}),
     ...(plan?.billId === bill.id
       ? { instalment: plan.instalment, firstMonth: plan.months[0] ?? 0, months: plan.months.length }
       : {}),
@@ -421,7 +452,15 @@ export function stepTax(s: GameState, ctx: MonthContext): void {
 export function taxLessons(s: GameState): Lesson[] {
   const lessons: Lesson[] = [];
   const failed = s.tax.failed;
-  if (failed) {
+  if (failed?.kind === 'vat') {
+    lessons.push({
+      big: fmt(failed.amount),
+      title: 'VAT bill you could not pay',
+      body: `Your customers paid ${fmt(failed.amount)} of VAT in months ${failed.vat?.firstMonth ?? ''}–${failed.vat?.lastMonth ?? ''}. It sat in your bank account, and you spent it.`,
+      lesson: 'VAT is never your money. A sixth of every sale belongs to the tax office.',
+      severity: 50_000 + failed.amount,
+    });
+  } else if (failed) {
     lessons.push({
       big: fmt(failed.amount),
       title: 'tax bill you could not pay',
@@ -447,7 +486,7 @@ export function taxLessons(s: GameState): Lesson[] {
 export function taxHeadline(s: GameState): string | null {
   const failed = s.tax.failed;
   return failed
-    ? `The tax office wound you up over a ${fmt(failed.amount)} year ${failed.period} tax bill.`
+    ? `The tax office wound you up over a ${fmt(failed.amount)} ${failed.kind === 'vat' ? failed.label : `year ${failed.period} tax`} bill.`
     : null;
 }
 
@@ -458,6 +497,11 @@ export function taxTip(s: GameState): string | null {
   const monthsLeft = next.month - s.ops.month;
   if (!next.estimated && monthsLeft <= 6 && s.ops.cash < next.amount) {
     return `${fmt(next.amount)} of tax is due in month ${next.month} and you have ${fmt(s.ops.cash)}. Cut stock orders and ads now, or you will need the tax office's payment plan.`;
+  }
+  if (next.kind === 'vat') {
+    return s.ops.cash < next.amount * 1.5 && next.amount > 2_000
+      ? `About ${fmt(next.amount)} of VAT is due in month ${next.month}. It is already in your bank account: do not spend it.`
+      : null;
   }
   if (next.estimated && next.amount > 5_000 && s.ops.cash < next.amount * 1.5) {
     return `You are making a profit, so a tax bill of about ${fmt(next.amount)} is coming in month ${next.month}. Keep a quarter of every profitable month aside.`;

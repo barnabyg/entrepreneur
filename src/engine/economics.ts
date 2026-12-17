@@ -13,6 +13,8 @@ export const RETAIL_SHARE = 0.5;
 export const RETAIL_PAYMENT_DELAY = 2;
 export const ORDER_LEAD_TIME = 2;
 export const ORDER_SIZES = [500, 1000, 2500, 5000, 10000] as const;
+/** VAT is billed per quarter of this many months. */
+export const VAT_QUARTER_MONTHS = 3;
 
 export interface Order {
   qty: number;
@@ -64,6 +66,10 @@ export interface Ops {
   storagePerUnit: number;
   /** Founder's outside income paid into the company each month (day job). Not profit. */
   salary: number;
+  /** VAT rate on sales once registered (prices include it), 0 before. */
+  vatRate: number;
+  /** VAT collected this quarter and not yet billed: in the bank, but the tax office's. */
+  vatCollected: number;
 }
 
 export interface CoreResult {
@@ -89,6 +95,8 @@ export interface CoreResult {
   /** Interest part of this month's loan payments: a cost for profit tax. */
   loanInterest: number;
   salary: number;
+  /** VAT included in this month's sales: owed to the tax office, not profit. */
+  vat: number;
   operatingProfit: number;
   cashFlow: number;
 }
@@ -219,8 +227,11 @@ export function simulateMonth(ops: Ops, facts: Facts, zWeb: number, zRetail: num
     .filter((mod) => mod.monthsLeft > 0);
   ops.month += 1;
 
+  const vat = ((revenueWeb - refunds + revenueRetail) * ops.vatRate) / (1 + ops.vatRate);
+  ops.vatCollected += vat;
+
   const operatingProfit =
-    revenueWeb + revenueRetail - refunds - cogs - shipping - ads - overhead - storage;
+    revenueWeb + revenueRetail - refunds - vat - cogs - shipping - ads - overhead - storage;
 
   return {
     arrivedUnits,
@@ -244,6 +255,7 @@ export function simulateMonth(ops: Ops, facts: Facts, zWeb: number, zRetail: num
     loanPayments,
     loanInterest,
     salary: ops.salary,
+    vat,
     operatingProfit,
     cashFlow: ops.cash - startCash,
   };

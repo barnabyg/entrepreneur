@@ -29,6 +29,8 @@ function selling(seed: number, cash = 1_000_000): GameState {
   s.ops.storagePerUnit = 0;
   s.ops.cash = cash;
   s.stats.launchMonth = 1;
+  // Profit tax on its own: this company never registers for VAT (see vat.test.ts).
+  s.tax.vat.registeredMonth = 999;
   return s;
 }
 
@@ -79,6 +81,7 @@ describe('profit tax', () => {
     s.world = fresh.world;
     s.ops = { ...fresh.ops, month: 13 };
     s.stats.launchMonth = 13;
+    s.tax.vat = fresh.tax.vat;
     const { state } = advance(s, 12);
     const bill = state.tax.bills.find((b) => b.period === 2);
     const profit = yearProfit(state, 2);
