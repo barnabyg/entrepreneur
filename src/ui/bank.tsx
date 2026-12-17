@@ -12,7 +12,7 @@ import {
 import { BANK_APPETITE } from '../engine/businessCase';
 import type { GameEvent, GameState } from '../engine/state';
 import { BusinessCaseModal, GrantReveal, type Funder } from './businessCase';
-import { gbp } from './format';
+import { endOfMonth, gbp } from './format';
 import type { Update } from './update';
 import { RouteHead } from './widgets';
 
@@ -42,12 +42,14 @@ export function BankRoute({ state, update }: { state: GameState; update: Update 
       />
       {loan ? (
         <span className="route-catch">
-          {gbp(loan.monthlyPayment)} a month, {loan.monthsLeft} months left. Personally guaranteed:
-          if the company fails, you still owe {gbp(loan.balance)}.
+          {gbp(loan.monthlyPayment)} a month, last payment at the{' '}
+          {endOfMonth(state.ops.month + loan.monthsLeft - 1, state.ops.month)}. Personally
+          guaranteed: if the company fails, you still owe {gbp(loan.balance)}.
         </span>
       ) : pending ? (
         <span className="route-catch">
-          {BANK_NAME} is reading your case. Decision at the end of month {pending.decideMonth}.
+          {BANK_NAME} is reading your case. Decision at the{' '}
+          {endOfMonth(pending.decideMonth, state.ops.month)}.
         </span>
       ) : offered ? (
         <span className="route-catch">The bank has made you an offer. Read the terms.</span>

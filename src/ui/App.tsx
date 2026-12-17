@@ -18,11 +18,13 @@ import {
 } from '../engine/game';
 import { chooseMethod } from '../engine/manufacturing';
 import { mentorTip } from '../engine/mentor';
+import { ownershipNote } from '../engine/investorTargets';
 import { PRODUCTS, productById } from '../engine/products';
 import { CASH_WARNING } from '../engine/skipAhead';
 import type { GameState, LaunchResult, MonthReport } from '../engine/state';
 import { CashBreakdown } from './cashBreakdown';
 import { CashChart, SalesChart } from './charts';
+import { ComingUp } from './comingUp';
 import { gbp, months } from './format';
 import { DesignModal, SpecSheet } from './design';
 import { MethodModal } from './manufacturing';
@@ -38,6 +40,7 @@ import {
 } from './panels';
 import { MonthProgress, OwnershipStat } from './score';
 import { EndScreen, StartScreen } from './screens';
+import { StockStat } from './stock';
 import { NextTaxStat, TaxCalendar } from './tax';
 import { AnimatedNumber } from './widgets';
 import { SkipControls } from './autopilot';
@@ -184,7 +187,8 @@ function Game({
             {months(runwayMonths)}
           </span>
         </div>
-        <OwnershipStat ownership={game.ownership} />
+        <StockStat state={game} />
+        <OwnershipStat ownership={game.ownership} note={ownershipNote(game)} />
         <NextTaxStat state={game} />
         <MonthProgress month={game.ops.month} />
         <div className="end-month">
@@ -222,6 +226,7 @@ function Game({
 
       <div className="layout">
         <div className="sidebar">
+          <ComingUp state={game} />
           <Pipeline
             state={game}
             update={update}

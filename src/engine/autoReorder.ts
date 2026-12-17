@@ -10,14 +10,26 @@ import { OVERHEAD_SELLING } from './economics';
 import { canOrder, orderQuote, placeOrder } from './game';
 import { leadTime } from './manufacturing';
 import { gbp, num } from './format';
-import { recentSales, type AutoReorderSettings } from './growth';
+import type { AutoReorderSettings } from './growth';
 import { addFeed, isLaunched, type GameState } from './state';
 
 export const COVER_CHOICES = [1, 2, 3, 4, 6] as const;
-/** Cash auto-reorder always leaves in the bank on top of the batch and the bills: a month of
- * running costs and wages. */
+/**
+ * Cash auto-reorder always leaves in the bank on top of the batch and the bills: a month of
+ * running costs and wages, plus one more for every month before the batch lands that the stock
+ * on the shelf and on its way will not cover, since those months bring in no sales.
+ */
 export function autoReorderBuffer(s: GameState): number {
-  return OVERHEAD_SELLING + s.ops.payroll;
+  const lead = leadTime(s);
+  const lands = s.ops.month + lead;
+  const monthly = salesRate(s);
+  const arriving = s.ops.orders
+    .filter((o) => o.arrivesMonth < lands)
+    .reduce((n, o) => n + o.qty, 0);
+  const units = s.ops.stock + arriving;
+  const covered = monthly > 0 ? units / monthly : units > 0 ? Infinity : 0;
+  const bare = Math.max(0, Math.ceil(lead - covered));
+  return (OVERHEAD_SELLING + s.ops.payroll) * (1 + bare);
 }
 
 /**
@@ -46,12 +58,83 @@ export function setAutoReorder(state: GameState, settings: AutoReorderSettings |
   return s;
 }
 
+/**
+ * Average units sold a month over the last three months played since launch. Pre-launch months
+ * sold nothing because there was nothing to sell, so counting them would make stock look like it
+ * lasts far longer than it will right after launch.
+ */
+export function salesRate(s: GameState): number {
+  const launch = s.stats.launchMonth;
+  if (launch === null) return 0;
+  const recent = s.history.filter((h) => h.month >= launch).slice(-3);
+  return recent.reduce((sum, h) => sum + h.unitsSold, 0) / Math.max(1, recent.length);
+}
+
 /** Months of recent sales that stock and orders on the way would cover. */
 export function monthsOfCover(s: GameState): number {
   const onOrder = s.ops.orders.reduce((n, o) => n + o.qty, 0);
-  const monthly = recentSales(s);
+  const monthly = salesRate(s);
   if (monthly <= 0) return s.ops.stock + onOrder > 0 ? Infinity : 0;
   return (s.ops.stock + onOrder) / monthly;
+}
+
+/**
+ * Stock too low to wait another month: a batch ordered next month may land after the shelf runs
+ * dry, and the standing order will not place one this month. Skip-ahead stops on it and the
+ * top bar warns on it.
+ */
+export function stockRunsShort(s: GameState): boolean {
+  return monthsOfCover(s) < leadTime(s) + 1 && autoReorderBlock(s) !== null;
+}
+
+export interface StockOutlook {
+  /** Units on the shelf now. */
+  shelf: number;
+  /** Batches on the way, earliest first, each landing at the end of `month`. */
+  onOrder: { qty: number; month: number }[];
+  /** Average units sold a month over the last three months. */
+  monthlySales: number;
+  /** Months of recent sales the shelf and the orders cover (`monthsOfCover`). */
+  cover: number;
+  /** The month the stock runs out at recent sales, counting deliveries; null with no sales. */
+  stockoutMonth: number | null;
+  /** Whether that stockout comes before the next delivery (or with nothing on order). */
+  gapBeforeDelivery: boolean;
+}
+
+/** Longest look ahead for the stockout month. */
+const OUTLOOK_HORIZON = 60;
+
+/** Stock left and how long it lasts at recent sales, or null before any stock is ordered. */
+export function stockOutlook(s: GameState): StockOutlook | null {
+  const { ops } = s;
+  if (s.stats.unitsOrdered === 0 && ops.stock === 0 && ops.orders.length === 0) return null;
+  const onOrder = ops.orders
+    .map((o) => ({ qty: o.qty, month: o.arrivesMonth }))
+    .sort((a, b) => a.month - b.month);
+  const monthlySales = salesRate(s);
+  let stockoutMonth: number | null = null;
+  if (monthlySales > 0) {
+    // Deliveries land before the month's sales, as in the month step.
+    let stock = ops.stock;
+    for (let m = ops.month; m < ops.month + OUTLOOK_HORIZON; m++) {
+      stock += onOrder.filter((o) => o.month === m).reduce((n, o) => n + o.qty, 0);
+      stock -= monthlySales;
+      if (stock <= 0) {
+        stockoutMonth = m;
+        break;
+      }
+    }
+  }
+  const next = onOrder[0]?.month ?? Infinity;
+  return {
+    shelf: ops.stock,
+    onOrder,
+    monthlySales,
+    cover: monthsOfCover(s),
+    stockoutMonth,
+    gapBeforeDelivery: stockoutMonth !== null && stockoutMonth < next,
+  };
 }
 
 /** Why auto-reorder would not order now, or null when it would. */

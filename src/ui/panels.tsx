@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { stockOutlook, stockRunsShort } from '../engine/autoReorder';
 import { expectedDemand } from '../engine/economics';
 import {
   buildPrototype,
@@ -11,6 +12,7 @@ import {
   RESEARCH_MONTHS,
 } from '../engine/game';
 import { manufacturingBlock } from '../engine/manufacturing';
+import { adFloor } from '../engine/investorTargets';
 import { stageMonths } from '../engine/pace';
 import { believedFacts, confidence, range90, type Estimate } from '../engine/knowledge';
 import { currentStage, STAGES, stagesDone, type StageId } from '../engine/roadmap';
@@ -21,7 +23,7 @@ import { MARKETPLACE_NAME } from '../engine/marketplace';
 import { PriceStepper } from './price';
 import { DesignStage } from './design';
 import { ManufacturingStage } from './manufacturing';
-import { gbp, formatFact, num, poundsPence } from './format';
+import { coverText, endOfMonth, gbp, formatFact, num, poundsPence, stockLines } from './format';
 import { PendingApplications } from './businessCase';
 import { FundingStage } from './funding';
 import { VAT_COLOUR } from './vat';
@@ -72,7 +74,11 @@ export function Pipeline({
       body: () => {
         if (proto.status === 'done') return <span className="hint">Ready. Factory quote in.</span>;
         if (proto.status === 'building')
-          return <span className="hint">Ready at the end of month {proto.readyMonth}.</span>;
+          return (
+            <span className="hint">
+              Ready at the {endOfMonth(proto.readyMonth, state.ops.month)}.
+            </span>
+          );
         return (
           <button
             type="button"
@@ -103,7 +109,8 @@ export function Pipeline({
           const o = state.ops.orders[0];
           return (
             <span className="hint">
-              {num(o?.qty ?? 0)} units arriving in month {o?.arrivesMonth}.
+              {num(o?.qty ?? 0)} units arriving at the{' '}
+              {endOfMonth(o?.arrivesMonth ?? state.ops.month, state.ops.month)}.
             </span>
           );
         }
@@ -218,6 +225,7 @@ function FactBar({
   estimate,
   prior,
   pending,
+  now,
   research,
   onResearch,
 }: {
@@ -226,6 +234,8 @@ function FactBar({
   prior: { median: number; sigma: number };
   /** Month at whose end results land, while research is under way. */
   pending: number | null;
+  /** The current month. */
+  now: number;
   research: { kind: ResearchKind; block: string | null; months: number } | null;
   onResearch: (kind: ResearchKind) => void;
 }) {
@@ -256,7 +266,7 @@ function FactBar({
           {levelText} · {estimate.source}
         </span>
         {pending !== null ? (
-          <span className="hint">Results at the end of month {pending}</span>
+          <span className="hint">Results at the {endOfMonth(pending, now)}</span>
         ) : (
           def &&
           research &&
@@ -303,6 +313,7 @@ export function KnowledgePanel({
             estimate={state.knowledge[fact]}
             prior={product.priors[fact]}
             pending={state.pendingResearch.find((p) => p.kind === kind)?.readyMonth ?? null}
+            now={state.ops.month}
             research={
               kind
                 ? {
@@ -332,6 +343,7 @@ export function EconomicsPanel({
   onAds: (budget: number) => void;
 }) {
   const { ops, knowledge } = state;
+  const floor = adFloor(state);
   const demand = expectedDemand(ops, believedFacts(knowledge));
   const units = Math.max(1, demand.web);
   // The same per-unit figures as the business case and the warehouse.
@@ -376,7 +388,7 @@ export function EconomicsPanel({
           <input
             id="ad-budget"
             type="range"
-            min={0}
+            min={floor}
             max={10000}
             step={250}
             value={ops.adBudget}
@@ -384,6 +396,12 @@ export function EconomicsPanel({
               onAds(Number(e.target.value));
             }}
           />
+          {floor > 0 && (
+            <span className="hint">
+              Marta insists on at least {gbp(floor)} a month after a missed target, until the end of
+              month {state.investor?.adFloor?.untilMonth}.
+            </span>
+          )}
         </div>
       </div>
       <span className="hint">
@@ -440,6 +458,8 @@ export function WarehousePanel({ state }: { state: GameState }) {
   const owed = Math.ceil(Math.min(ops.owedUnits, ops.stock) / scale);
   const owedTotal = ops.receivables.reduce((n, r) => n + r.amount, 0);
   const avg = factoryCost(state).perUnit;
+  const outlook = stockOutlook(state);
+  const short = outlook !== null && stockRunsShort(state);
   return (
     <section className="card grow-1" aria-label="Warehouse">
       <div className="card-head">
@@ -456,6 +476,22 @@ export function WarehousePanel({ state }: { state: GameState }) {
           <strong>{num(ops.stock)}</strong> in stock
           {ops.stock > 0 ? ` at ${poundsPence(avg)} each (${gbp(ops.stock * avg)} of cash)` : ''}
         </span>
+        {outlook && (
+          <span title={stockLines(outlook, ops.month).join('\n')}>
+            {Number.isFinite(outlook.cover) ? (
+              <>
+                Covers{' '}
+                <strong className={short ? 'warn-text' : undefined}>{coverText(outlook)}</strong> of
+                sales
+                {outlook.stockoutMonth !== null
+                  ? `, runs out by the ${endOfMonth(outlook.stockoutMonth, ops.month)}`
+                  : ''}
+              </>
+            ) : (
+              'No sales yet to measure cover by'
+            )}
+          </span>
+        )}
         {ops.owedUnits > 0 && (
           <span style={{ color: '#6D28D9' }}>
             <strong>{num(ops.owedUnits)}</strong> owed to backers
@@ -478,8 +514,9 @@ export function WarehousePanel({ state }: { state: GameState }) {
             <circle cx="17" cy="18" r="2" />
           </svg>
           <span>
-            {num(o.qty)} units at {poundsPence(o.unitCost)}, arriving month {o.arrivesMonth}.
-            Balance due then: <strong>{gbp(o.balanceDue)}</strong>
+            {num(o.qty)} units at {poundsPence(o.unitCost)}, arriving at the{' '}
+            {endOfMonth(o.arrivesMonth, ops.month)}. Balance due then:{' '}
+            <strong>{gbp(o.balanceDue)}</strong>
           </span>
         </div>
       ))}
@@ -493,7 +530,8 @@ export function WarehousePanel({ state }: { state: GameState }) {
       )}
       {ops.loans.map((l) => (
         <span key={l.name} className="hint">
-          {l.name} loan: {gbp(l.monthlyPayment)} a month, {l.monthsLeft} months left.
+          {l.name}: {gbp(l.monthlyPayment)} a month, last payment at the{' '}
+          {endOfMonth(ops.month + l.monthsLeft - 1, ops.month)}.
         </span>
       ))}
     </section>

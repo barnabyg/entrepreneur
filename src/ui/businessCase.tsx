@@ -11,7 +11,7 @@ import {
 import { applyGrant, canApplyGrant, GRANT_AMOUNT, GRANT_MONTHS } from '../engine/grant';
 import { productById } from '../engine/products';
 import type { GameEvent, GameState } from '../engine/state';
-import { gbp, formatFact, num, pct } from './format';
+import { endOfMonth, gbp, formatFact, num, pct } from './format';
 import { Modal } from './modals';
 import type { Update } from './update';
 import { Avatar, ChanceGauge, RouteHead } from './widgets';
@@ -38,7 +38,8 @@ export function GrantRoute({ state, update }: { state: GameState; update: Update
         <span className="route-catch">Awarded in month {won.decideMonth}. No shares given up.</span>
       ) : pending ? (
         <span className="route-catch">
-          The panel is reading your case. Decision at the end of month {pending.decideMonth}.
+          The panel is reading your case. Decision at the{' '}
+          {endOfMonth(pending.decideMonth, state.ops.month)}.
         </span>
       ) : (
         <>
@@ -105,10 +106,10 @@ export function PendingApplications({ state }: { state: GameState }) {
           <span
             key={`${a.kind}-${a.appliedMonth}`}
             className="pending-app"
-            title={`${name} application: decision at the end of month ${a.decideMonth}`}
+            title={`${name} application: decision at the ${endOfMonth(a.decideMonth, state.ops.month)}`}
           >
             <Hourglass />
-            {a.kind === 'bank' ? 'Bank' : 'Grant'} · m{a.decideMonth}
+            {a.kind === 'bank' ? 'Bank' : 'Grant'} · M{a.decideMonth}
           </span>
         );
       })}

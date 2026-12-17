@@ -4,6 +4,7 @@ import { gbp, num } from './format';
 import { declinedFundingLessons } from './declinedFunding';
 import { designLessons } from './designTruth';
 import { fundingLessons } from './funding';
+import { investorLessons } from './investorTargets';
 import { taxHeadline, taxLessons } from './tax';
 import { range90 } from './knowledge';
 import { founderScore, trailingProfit } from './score';
@@ -198,6 +199,7 @@ export function findLessons(s: GameState): Lesson[] {
 
   lessons.push(...fundingLessons(s));
   lessons.push(...declinedFundingLessons(s));
+  lessons.push(...investorLessons(s));
   lessons.push(...taxLessons(s));
   lessons.push(...designLessons(s));
 

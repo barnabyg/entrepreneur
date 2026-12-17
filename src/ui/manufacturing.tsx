@@ -22,7 +22,7 @@ import { stageMonths } from '../engine/pace';
 import { productById, type MethodDef, type MethodId } from '../engine/products';
 import type { GameEvent, GameState } from '../engine/state';
 import { niceTicks } from './chartMath';
-import { customsText, gbp, gbpK, leadTimeText, num } from './format';
+import { customsText, endOfMonth, gbp, gbpK, leadTimeText, num } from './format';
 import { Modal } from './modals';
 import type { Update } from './update';
 
@@ -369,7 +369,7 @@ export function ManufacturingStage({
           : toolingReady(state)
             ? `The ${toolingName(method)} is ready.`
             : t.method === method.id && t.status === 'building'
-              ? `The ${toolingName(method)} is ready at the end of month ${t.readyMonth}.`
+              ? `The ${toolingName(method)} is ready at the ${endOfMonth(t.readyMonth, state.ops.month)}.`
               : `Needs a ${toolingName(method)} first.`}
       </span>
       {method.toolingCost > 0 && toolBlock === null && (

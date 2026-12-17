@@ -18,6 +18,7 @@ import type { Update } from './update';
 import { RouteHead } from './widgets';
 import { ANGEL_AMOUNT, ANGEL_EVIDENCE, ANGEL_TRACTION_AMOUNT, evidence } from '../engine/events';
 import { canCrowdfund, CROWDFUNDING_FEE } from '../engine/game';
+import { adFloor, trailingRevenue } from '../engine/investorTargets';
 
 /** The Funding stage on the roadmap: every route side by side, with its amount, time and catch. */
 export function FundingStage({
@@ -149,7 +150,10 @@ function AngelRoute({ state }: { state: GameState }) {
       {!prototype ? (
         <Locked>Needs a finished prototype.</Locked>
       ) : state.stats.investorTaken ? (
-        <span className="route-catch">Marta is on board. She owns part of the company now.</span>
+        <>
+          <span className="route-catch">Marta is on board. She owns part of the company now.</span>
+          <AngelTargets state={state} />
+        </>
       ) : waiting ? (
         <span className="route-catch">Marta has made you an offer.</span>
       ) : made ? (
@@ -160,6 +164,87 @@ function AngelRoute({ state }: { state: GameState }) {
           {ANGEL_EVIDENCE} so far (tested estimates, or 300 sales).
         </span>
       )}
+    </div>
+  );
+}
+
+/** Marta's revenue checkpoints: each with the current 3-month average against its target. */
+function AngelTargets({ state }: { state: GameState }) {
+  const investor = state.investor;
+  if (!investor || investor.checkpoints.length === 0) return null;
+  const average = trailingRevenue(state.history, state.ops.month - 1);
+  const floor = adFloor(state);
+  return (
+    <div
+      style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}
+      aria-label="Marta's growth targets"
+    >
+      <span className="hint">
+        Her targets: average monthly revenue over the three months to each checkpoint.
+      </span>
+      {investor.checkpoints.map((c) => {
+        const shown = c.status === 'pending' ? average : (c.average ?? 0);
+        const share = Math.min(1, shown / c.target);
+        return (
+          <div key={c.month} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <span className="hint">
+              Month {c.month}: {gbp(c.target)} a month ·{' '}
+              {c.status === 'pending'
+                ? `now ${gbp(average)}`
+                : c.status === 'met'
+                  ? `met (${gbp(shown)})`
+                  : `missed (${gbp(shown)})`}
+            </span>
+            <div
+              className="progress"
+              role="meter"
+              aria-valuemin={0}
+              aria-valuemax={c.target}
+              aria-valuenow={Math.round(shown)}
+              aria-label={`Month ${c.month} target: ${gbp(shown)} of ${gbp(c.target)}`}
+            >
+              <div
+                style={{
+                  width: `${share * 100}%`,
+                  background:
+                    c.status === 'missed' ? '#B91C1C' : share >= 1 ? '#0F766E' : undefined,
+                }}
+              />
+            </div>
+          </div>
+        );
+      })}
+      {floor > 0 && (
+        <span className="hint">
+          After a missed target, Marta insists on at least {gbp(floor)} a month of ads until the end
+          of month {investor.adFloor?.untilMonth}.
+        </span>
+      )}
+      {investor.equityLost > 0 && (
+        <span className="hint">
+          Missed targets have cost you {pct(investor.equityLost)} of the company.
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** A checkpoint pop-up: the 3-month average against Marta's target. */
+export function AngelCheckpointDetail({ event }: { event: GameEvent }) {
+  const target = event.data.target ?? 0;
+  const average = event.data.average ?? 0;
+  const share = target > 0 ? Math.min(1, average / target) : 0;
+  return (
+    <div
+      style={{ display: 'flex', flexDirection: 'column', gap: 4 }}
+      aria-label={`${gbp(average)} a month against ${gbp(target)}`}
+    >
+      <span className="hint">
+        Month {event.data.month}: {gbp(average)} a month against her {gbp(target)}
+      </span>
+      <div className="progress" aria-hidden="true">
+        <div style={{ width: `${share * 100}%`, background: share >= 1 ? '#0F766E' : '#B91C1C' }} />
+      </div>
     </div>
   );
 }

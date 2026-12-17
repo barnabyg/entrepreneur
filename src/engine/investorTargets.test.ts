@@ -1,0 +1,289 @@
+import { describe, expect, it } from 'vitest';
+import { careful } from './bots';
+import { checkOffers, ACKNOWLEDGE } from './events';
+import { blockingEvents, endMonth, newGame, respond, setAdBudget } from './game';
+import {
+  adFloor,
+  ANGEL_AD_FLOOR,
+  ANGEL_FLOOR_MONTHS,
+  ANGEL_PENALTY_SHARE,
+  ANGEL_TARGETS,
+  evaluateCheckpoints,
+  investorLessons,
+  ownershipNote,
+  pendingCheckpoints,
+  planCheckpoints,
+  trailingRevenue,
+} from './investorTargets';
+import { leadTime } from './manufacturing';
+import { stream } from './rng';
+import { canSkip, skipAhead } from './skipAhead';
+import type { GameState, HistoryPoint } from './state';
+
+function point(month: number, revenue: number): HistoryPoint {
+  return {
+    month,
+    cash: 0,
+    revenue,
+    operatingProfit: 0,
+    recurringCashFlow: 0,
+    unitsSold: 0,
+    stock: 0,
+    luck: null,
+  };
+}
+
+/** A run where Marta is ready to offer: prototype done, estimates tested. */
+function readyForMarta(month: number, launchMonth: number | null): GameState {
+  const s = newGame('sprig', 3);
+  s.ops.month = month;
+  s.prototype.status = 'done';
+  for (const f of ['wtp', 'market', 'cac'] as const) s.knowledge[f].sigma = 0.1;
+  s.stats.launchMonth = launchMonth;
+  return s;
+}
+
+/** Marta's offer made and accepted in `month`. */
+function withMarta(month: number, launchMonth: number | null = month - 3): GameState {
+  const s = readyForMarta(month, launchMonth);
+  const [offer] = checkOffers(s, stream(1, 'angel'));
+  if (!offer) throw new Error('no angel offer');
+  return respond(s, offer.id, 'accept');
+}
+
+describe('the 3-month revenue average', () => {
+  it('averages the three months ending at the checkpoint', () => {
+    const history = [point(9, 50_000), point(10, 3_000), point(11, 6_000), point(12, 0)];
+    expect(trailingRevenue(history, 12)).toBe(3_000);
+  });
+
+  it('counts months with no record (before launch) as zero', () => {
+    expect(trailingRevenue([point(12, 9_000)], 12)).toBe(3_000);
+  });
+});
+
+describe('scheduling the checkpoints', () => {
+  it('sets three rising targets 6, 12 and 18 months after an investment after launch', () => {
+    const plan = planCheckpoints(readyForMarta(8, 5));
+    expect(plan.map((c) => c.month)).toEqual([14, 20, 26]);
+    expect(plan.map((c) => c.target)).toEqual([...ANGEL_TARGETS]);
+    expect(ANGEL_TARGETS[0]).toBeLessThan(ANGEL_TARGETS[1]);
+    expect(ANGEL_TARGETS[1]).toBeLessThan(ANGEL_TARGETS[2]);
+  });
+
+  it('before launch, puts the first checkpoint at least 3 months after the stock lands', () => {
+    const s = readyForMarta(7, null);
+    s.ops.orders.push({ qty: 500, unitCost: 5, arrivesMonth: 12, balanceDue: 0 });
+    expect(planCheckpoints(s).map((c) => c.month)).toEqual([15, 21, 27]);
+  });
+
+  it('before launch with nothing ordered, plans launch one lead time from now', () => {
+    const s = readyForMarta(7, null);
+    const first = Math.max(13, 7 + leadTime(s) + 3);
+    expect(planCheckpoints(s)[0]?.month).toBe(first);
+  });
+
+  it('drops checkpoints after month 36', () => {
+    expect(planCheckpoints(readyForMarta(22, 10)).map((c) => c.month)).toEqual([28, 34]);
+    expect(planCheckpoints(readyForMarta(31, 10))).toEqual([]);
+  });
+});
+
+describe('accepting Marta', () => {
+  it('lists the targets in the offer before the choice', () => {
+    const s = readyForMarta(8, 5);
+    const [offer] = checkOffers(s, stream(1, 'angel'));
+    expect(offer?.body).toMatch(/She wants £3,000 a month by month 14/);
+    expect(offer?.body).toContain('month 26');
+    expect(offer?.choices.find((c) => c.id === 'decline')?.detail).toMatch(/^Keep 100%/);
+  });
+
+  it('creates the checkpoints in state', () => {
+    const s = withMarta(8, 5);
+    expect(s.investor?.checkpoints.map((c) => [c.month, c.status])).toEqual([
+      [14, 'pending'],
+      [20, 'pending'],
+      [26, 'pending'],
+    ]);
+  });
+
+  it('creates nothing when declined', () => {
+    const s = readyForMarta(8, 5);
+    const [offer] = checkOffers(s, stream(1, 'angel'));
+    expect(respond(s, offer?.id ?? 0, 'decline').investor).toBeNull();
+  });
+
+  it('shows each pending checkpoint with its progress', () => {
+    const s = withMarta(8, 5);
+    s.history.push(point(5, 1_000), point(6, 2_000), point(7, 3_000));
+    const [first] = pendingCheckpoints(s);
+    expect(first).toMatchObject({ month: 14, target: ANGEL_TARGETS[0], average: 2_000 });
+    expect(pendingCheckpoints(s)).toHaveLength(3);
+  });
+});
+
+describe('checkpoint results', () => {
+  /** Marta in month 8; the checkpoint month 14 is played with `revenue` in each of 12–14. */
+  function atFirstCheckpoint(revenue: number): GameState {
+    const s = withMarta(8, 5);
+    s.history.push(point(12, revenue), point(13, revenue));
+    s.ops.month = 15;
+    return s;
+  }
+
+  it('meets a target on the 3-month average, not one bad month', () => {
+    const s = atFirstCheckpoint(ANGEL_TARGETS[0] * 1.4);
+    const [event] = evaluateCheckpoints(s, 14, ANGEL_TARGETS[0] * 0.3);
+    expect(s.investor?.checkpoints[0]?.status).toBe('met');
+    expect(event?.title).toMatch(/Marta is pleased/);
+    expect(event?.character).toBe('marta');
+    expect(event?.tier).toBe('modal');
+  });
+
+  it('first miss: a minimum ad budget for 3 months, and setAdBudget clamps to it', () => {
+    let s = atFirstCheckpoint(0);
+    s.ops.adBudget = 0;
+    const [event] = evaluateCheckpoints(s, 14, 0);
+    expect(s.investor?.checkpoints[0]?.status).toBe('missed');
+    expect(event?.tone).toBe('bad');
+    expect(event?.body).toContain('£2,000');
+    expect(s.ops.adBudget).toBe(ANGEL_AD_FLOOR);
+    expect(adFloor(s)).toBe(ANGEL_AD_FLOOR);
+    expect(setAdBudget(s, 0).ops.adBudget).toBe(ANGEL_AD_FLOOR);
+    expect(setAdBudget(s, 5_000).ops.adBudget).toBe(5_000);
+    expect(s.ownership).toBeCloseTo(withMarta(8, 5).ownership);
+
+    // It holds for months 15–17 and lifts after month 17 is played.
+    for (let m = 15; m < 15 + ANGEL_FLOOR_MONTHS; m++) {
+      expect(adFloor(s)).toBe(ANGEL_AD_FLOOR);
+      s.ops.month = m + 1;
+      evaluateCheckpoints(s, m, 0);
+    }
+    expect(adFloor(s)).toBe(0);
+    s = setAdBudget(s, 0);
+    expect(s.ops.adBudget).toBe(0);
+  });
+
+  it('puts the ad budget back to what the player had when the floor ends', () => {
+    const s = atFirstCheckpoint(0);
+    s.ops.adBudget = 500;
+    evaluateCheckpoints(s, 14, 0);
+    for (let m = 15; m < 15 + ANGEL_FLOOR_MONTHS; m++) {
+      s.ops.month = m + 1;
+      evaluateCheckpoints(s, m, 0, ANGEL_AD_FLOOR);
+    }
+    expect(s.ops.adBudget).toBe(500);
+  });
+
+  it('keeps a budget the player raised above the floor when it ends', () => {
+    const s = atFirstCheckpoint(0);
+    s.ops.adBudget = 0;
+    evaluateCheckpoints(s, 14, 0);
+    s.ops.adBudget = 3_000;
+    for (let m = 15; m < 15 + ANGEL_FLOOR_MONTHS; m++) {
+      s.ops.month = m + 1;
+      evaluateCheckpoints(s, m, 0, 3_000);
+    }
+    expect(s.ops.adBudget).toBe(3_000);
+  });
+
+  it('restores the earlier budget when a met target lifts the floor', () => {
+    const s = atFirstCheckpoint(0);
+    s.ops.adBudget = 250;
+    evaluateCheckpoints(s, 14, 0);
+    const cp = s.investor?.checkpoints[1];
+    if (cp) cp.month = 16;
+    s.history.push(point(14, 0), point(15, 50_000));
+    s.ops.month = 17;
+    evaluateCheckpoints(s, 16, 50_000);
+    expect(s.ops.adBudget).toBe(250);
+  });
+
+  it('counts the ad spend the floor forced on the player', () => {
+    const s = atFirstCheckpoint(0);
+    s.ops.adBudget = 500;
+    evaluateCheckpoints(s, 14, 0);
+    s.ops.month = 16;
+    evaluateCheckpoints(s, 15, 0, ANGEL_AD_FLOOR);
+    expect(s.investor?.forcedAdSpend).toBe(ANGEL_AD_FLOOR - 500);
+  });
+
+  it('meeting a later target lifts an active floor', () => {
+    const s = atFirstCheckpoint(0);
+    evaluateCheckpoints(s, 14, 0);
+    const cp = s.investor?.checkpoints[1];
+    if (cp) cp.month = 16;
+    s.history.push(point(14, 0), point(15, 50_000));
+    s.ops.month = 17;
+    evaluateCheckpoints(s, 16, 50_000);
+    expect(s.investor?.checkpoints[1]?.status).toBe('met');
+    expect(adFloor(s)).toBe(0);
+  });
+
+  it('second and later misses dilute ownership by the penalty share', () => {
+    const s = atFirstCheckpoint(0);
+    evaluateCheckpoints(s, 14, 0);
+    const before = s.ownership;
+    s.ops.month = 21;
+    const [event] = evaluateCheckpoints(s, 20, 0);
+    expect(s.ownership).toBeCloseTo(before * (1 - ANGEL_PENALTY_SHARE));
+    expect(event?.body).toMatch(/anti-dilution/);
+    s.ops.month = 27;
+    evaluateCheckpoints(s, 26, 0);
+    expect(s.ownership).toBeCloseTo(before * (1 - ANGEL_PENALTY_SHARE) ** 2);
+    expect(s.investor?.equityLost).toBeCloseTo(before - s.ownership);
+    expect(s.feed.some((f) => f.text.includes('Marta took'))).toBe(true);
+    expect(ownershipNote(s)).toMatch(/Marta took \d+(\.\d)?% for missed targets/);
+    expect(pendingCheckpoints(s)).toEqual([]);
+  });
+
+  it('names the equity lost and the forced ad spend in the post-mortem', () => {
+    const s = atFirstCheckpoint(0);
+    evaluateCheckpoints(s, 14, 0);
+    s.ops.month = 16;
+    evaluateCheckpoints(s, 15, 0, ANGEL_AD_FLOOR);
+    s.ops.month = 21;
+    evaluateCheckpoints(s, 20, 0);
+    const [lesson] = investorLessons(s);
+    expect(lesson?.title).toMatch(/Marta's growth targets/);
+    expect(lesson?.body).toMatch(/ad spend/);
+    expect(lesson?.body).toMatch(/% of the company/);
+    expect(investorLessons(withMarta(8, 5))).toEqual([]);
+  });
+});
+
+describe('checkpoints in a played game', () => {
+  /** Careful play that always takes Marta's money, until she is on board and skipping is open. */
+  function playUntilSkippable(): GameState {
+    for (let seed = 1; seed <= 20; seed++) {
+      let s = newGame('lumo', seed);
+      while (s.status === 'playing' && s.ops.month < 30) {
+        for (const e of blockingEvents(s)) {
+          s = respond(
+            s,
+            e.id,
+            e.kind === 'angelOffer' ? 'accept' : (e.choices[0]?.id ?? ACKNOWLEDGE),
+          );
+        }
+        if (s.investor && canSkip(s) === null) return s;
+        s = endMonth(careful(s)).state;
+      }
+    }
+    throw new Error('no skippable run with Marta');
+  }
+
+  it('stops skip-ahead at a checkpoint, good news included, and resolves it', () => {
+    const s = playUntilSkippable();
+    // A checkpoint this month that the shop is sure to meet: no bad news to stop on.
+    const cp = s.investor?.checkpoints.find((c) => c.status === 'pending');
+    if (!cp) throw new Error('no pending checkpoint');
+    cp.month = s.ops.month;
+    cp.target = 0;
+    const result = skipAhead(s, 12);
+    expect(result.reports).toHaveLength(1);
+    expect(result.reports[0]?.events.some((e) => e.kind === 'angelCheckpoint')).toBe(true);
+    expect(result.state.investor?.checkpoints.find((c) => c.month === cp.month)?.status).toBe(
+      'met',
+    );
+  });
+});

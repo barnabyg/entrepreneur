@@ -9,7 +9,7 @@ import {
   YEAR_MONTHS,
 } from '../engine/tax';
 import { readBillEvent, type BillEventDetail } from '../engine/taxBill';
-import { gbp, gbpK } from './format';
+import { endOfMonth, gbp, gbpK } from './format';
 
 const at = (month: number) => `${((month - 0.5) / MAX_MONTHS) * 100}%`;
 const YEARS = Array.from({ length: MAX_MONTHS / YEAR_MONTHS }, (_, i) => i + 1);
@@ -78,7 +78,7 @@ export function TaxCalendar({ state }: { state: GameState }) {
               key={e.id}
               className={cls}
               style={{ left: at(e.month) }}
-              title={`${e.count > 1 ? `${e.count} × ` : ''}${e.label}: ${gbp(e.amount)} from month ${e.month}`}
+              title={`${e.count > 1 ? `${e.count} × ` : ''}${e.label}: ${gbp(e.amount)}, ${e.status === 'paid' ? `paid in month ${e.month}` : `due at the ${endOfMonth(e.month, now)}`}`}
             >
               <span className="tax-pin-amount">
                 {e.status === 'paid' ? '✓ ' : ''}
@@ -105,7 +105,14 @@ export function NextTaxStat({ state }: { state: GameState }) {
     state.ops.cash < next.amount &&
     next.month - state.ops.month <= 6;
   return (
-    <div className="stat" title="The next tax payment the tax office expects">
+    <div
+      className="stat"
+      title={
+        next
+          ? `The next tax payment the tax office expects: due at the ${endOfMonth(next.month, state.ops.month)}`
+          : 'The next tax payment the tax office expects'
+      }
+    >
       <span className="stat-label">Next tax</span>
       <span className={`stat-value ${short ? 'warn' : ''}`}>
         {next ? `${next.estimated ? '~' : ''}${gbpK(next.amount)}` : '—'}
@@ -176,7 +183,11 @@ export function TaxBillDetail({ event }: { event: GameEvent }) {
             </tr>
           ))}
           <tr className="total">
-            <td>{plan ? 'Bill you could not pay' : `Due in month ${d.dueMonth}`}</td>
+            <td>
+              {plan
+                ? 'Bill you could not pay'
+                : `Due at the ${endOfMonth(d.dueMonth, event.month)}`}
+            </td>
             <td>{gbp(amount)}</td>
           </tr>
         </tbody>

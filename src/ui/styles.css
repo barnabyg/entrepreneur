@@ -209,6 +209,11 @@ h3 {
   color: var(--amber);
 }
 
+/* Amber is too pale on a white card: a darker orange for warnings in body text. */
+.warn-text {
+  color: #b45309;
+}
+
 .stat-value.pulse {
   display: inline-block;
   color: #fca5a5;
@@ -496,6 +501,85 @@ h3 {
 .tag-solid {
   color: var(--teal-dark);
   font-weight: 600;
+}
+
+/* ---------- Coming up ---------- */
+
+.coming-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.coming-list ul {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0 0 0 10px;
+  border-left: 2px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.when {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.when-rel {
+  color: var(--muted);
+}
+
+.coming-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+  min-width: 0;
+}
+
+.coming-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.coming-amount {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+.coming-tag {
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--sand);
+  color: var(--ink-2);
+}
+
+.coming-tag.funding {
+  background: #ede9fe;
+  color: #5b21b6;
+}
+
+.coming-tag.research {
+  background: var(--teal-soft);
+  color: var(--teal-dark);
+}
+
+.coming-tag.stock {
+  background: #e0f2fe;
+  color: #075985;
+}
+
+.coming-tag.bill {
+  background: var(--orange-soft);
+  color: var(--orange-dark);
 }
 
 /* ---------- Mentor, feed ---------- */

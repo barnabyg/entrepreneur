@@ -3,6 +3,7 @@ import type { Cashbook } from './cashflow';
 import type { CoreResult, Facts, Ops } from './economics';
 import type { FundingState } from './funding';
 import type { GrowthState } from './growth';
+import type { InvestorTargets } from './investorTargets';
 import type { Estimate, Knowledge } from './knowledge';
 import type { FactId } from './products';
 import type { TaxState } from './tax';
@@ -57,7 +58,8 @@ export type EventKind =
   | 'upgradeOffer'
   | 'upgradeReady'
   | 'helperOffer'
-  | 'marketplaceOffer';
+  | 'marketplaceOffer'
+  | 'angelCheckpoint';
 
 export interface GameEvent {
   id: number;
@@ -178,6 +180,8 @@ export interface GameState {
   /** When each kind of event last came up, and how often: for cooldowns and fresh wording. */
   eventHistory: Partial<Record<EventKind, { lastMonth: number; count: number }>>;
   funding: FundingState;
+  /** Marta's growth targets, once her money is in. */
+  investor: InvestorTargets | null;
   tax: TaxState;
   /** Post-launch decisions: the upgrade, a hire, auto-reorder. */
   growth: GrowthState;

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { careful, play, reckless, type Strategy } from './bots';
+import {
+  alwaysAcceptAngel,
+  alwaysDeclineAngel,
+  careful,
+  play,
+  reckless,
+  type Strategy,
+} from './bots';
 import { PRODUCTS } from './products';
 
 /**
@@ -33,5 +40,33 @@ describe.each(PRODUCTS.map((p) => p.id))('balance: %s', (productId) => {
     expect(good.win).toBeGreaterThan(0.35);
     expect(bad.win).toBeLessThan(0.1);
     // 240 whole runs take about 4 s alone; leave room for a loaded machine or CI runner.
+  }, 30_000);
+});
+
+/**
+ * The angel is a real choice (#30): her growth targets make taking the money costly when the
+ * shop can't meet them. Over the same seeds, always accepting must not beat always declining on
+ * every run, and declining must still win some runs. Measured at the time of writing, over 60
+ * seeds: declining scores higher on 2–5 seeds and wins 4–10 runs, accepting wins 34–44.
+ */
+const ANGEL_SEEDS = 60;
+
+describe.each(PRODUCTS.map((p) => p.id))('balance: the angel on %s', (productId) => {
+  it('makes taking her money a trade-off, not a free win', () => {
+    let declineBetter = 0;
+    let declineWins = 0;
+    let acceptWins = 0;
+    for (let seed = 1; seed <= ANGEL_SEEDS; seed++) {
+      const yes = play(alwaysAcceptAngel, productId, seed);
+      const no = play(alwaysDeclineAngel, productId, seed);
+      if (no.score > yes.score) declineBetter++;
+      if (no.status === 'won') declineWins++;
+      if (yes.status === 'won') acceptWins++;
+    }
+    if (process.env.BALANCE_LOG) {
+      console.log(productId, { declineBetter, declineWins, acceptWins });
+    }
+    expect(declineBetter).toBeGreaterThan(0);
+    expect(declineWins).toBeGreaterThan(0);
   }, 30_000);
 });
