@@ -10,7 +10,7 @@ import { moveCash } from './cashflow';
 import { raiseEvent, type EventDef } from './events';
 import { gbp, num, pct } from './format';
 import { recentSales } from './growth';
-import { range90, refine, type Estimate } from './knowledge';
+import { range90, refine, Z90, type Estimate } from './knowledge';
 import { stageMonths } from './pace';
 import { normal, stream } from './rng';
 import type { MonthContext } from './systems';
@@ -51,12 +51,10 @@ function version(s: GameState) {
 /** Pounds with pence for small sums: `£0.55`; whole pounds from £10. */
 export const pence = (n: number): string => (Math.abs(n) < 10 ? `£${n.toFixed(2)}` : gbp(n));
 
-/** 90% range of the uplift as the player sees it before deciding. */
-const Z90 = 1.645;
-
 export interface UpgradeOutlook {
   cost: number;
   months: number;
+  /** 90% range of the uplift as the player sees it before deciding (a normal spread). */
   upliftLow: number;
   upliftMid: number;
   upliftHigh: number;

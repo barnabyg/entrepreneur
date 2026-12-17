@@ -15,7 +15,8 @@ export interface Estimate {
 export type Knowledge = Record<FactId, Estimate>;
 
 export const FACT_IDS: readonly FactId[] = ['wtp', 'market', 'cac', 'unitCost', 'defect'];
-const Z90 = 1.645;
+/** Standard normal z for a two-sided 90% range. */
+export const Z90 = 1.645;
 
 export function initialKnowledge(product: ProductDef): Knowledge {
   const k = {} as Knowledge;

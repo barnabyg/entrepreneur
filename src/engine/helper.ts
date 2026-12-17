@@ -9,7 +9,7 @@ import { expectedDemand, type Facts } from './economics';
 import { raiseEvent, type EventDef } from './events';
 import { gbp, num, pct } from './format';
 import { recentSales } from './growth';
-import { FACT_IDS } from './knowledge';
+import { FACT_IDS, range90 } from './knowledge';
 import { stream } from './rng';
 import type { MonthContext } from './systems';
 import { addFeed, isLaunched, type GameState } from './state';
@@ -44,6 +44,10 @@ export interface HelperOutlook {
   /** Profit per unit sold online after VAT, factory cost, shipping and returns: the price
    * panel's margin. */
   margin: number;
+  /** 90% range of the extra margin a month: it scales with the market size estimate, so it is
+   * as uncertain as that is. */
+  extraMarginLow: number;
+  extraMarginHigh: number;
   /** Extra sales a month needed to cover the wage. */
   breakEvenUnits: number;
   monthsLeft: number;
@@ -53,11 +57,19 @@ export function helperOutlook(s: GameState): HelperOutlook {
   const organic = expectedDemand(s.ops, believed(s)).organic;
   // The price panel's figure: one factory cost, VAT and returns treated the same way.
   const margin = unitEconomics(s).margin;
+  const extraUnits = organic * HELPER_BOOST;
+  const [extraMarginLow, extraMarginHigh] = range90({
+    median: extraUnits * margin,
+    sigma: s.knowledge.market.sigma,
+    source: s.knowledge.market.source,
+  });
   return {
     monthlyCost: HELPER_MONTHLY_COST,
     organic,
-    extraUnits: organic * HELPER_BOOST,
+    extraUnits,
     margin,
+    extraMarginLow,
+    extraMarginHigh,
     breakEvenUnits: margin > 0 ? HELPER_MONTHLY_COST / margin : Infinity,
     monthsLeft: Math.max(0, MAX_MONTHS - s.ops.month + 1),
   };
@@ -94,11 +106,11 @@ export const HELPER_OFFER: EventDef = {
         organic: o.organic,
         extraUnits: o.extraUnits,
         margin: o.margin,
+        extraMarginLow: o.extraMarginLow,
+        extraMarginHigh: o.extraMarginHigh,
         breakEvenUnits: o.breakEvenUnits,
         monthsLeft: o.monthsLeft,
         boost: HELPER_BOOST,
-        /** How sure the player is of the market size, which the estimate scales with. */
-        marketSigma: s.knowledge.market.sigma,
         recentSales: recentSales(s),
       },
       luck: null,

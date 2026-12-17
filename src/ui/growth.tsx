@@ -139,10 +139,8 @@ export function HelperDetail({ event }: { event: GameEvent }) {
   const d = event.data;
   const cost = d.monthlyCost ?? 0;
   const mid = (d.extraUnits ?? 0) * (d.margin ?? 0);
-  // The estimate scales with the market size, so it is as uncertain as that is.
-  const spread = Math.exp(1.645 * (d.marketSigma ?? 0));
-  const lo = mid / spread;
-  const hi = mid * spread;
+  const lo = d.extraMarginLow ?? mid;
+  const hi = d.extraMarginHigh ?? mid;
   const scale = Math.max(hi, cost) * 1.1 || 1;
   const x = (v: number) => `${(Math.max(0, v) / scale) * 100}%`;
   return (
