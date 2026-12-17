@@ -8,7 +8,7 @@ import type { TaxState } from './tax';
 export type Status = 'playing' | 'won' | 'lost';
 export type Tone = 'good' | 'bad' | 'neutral' | 'offer';
 export type CharacterId =
-  'dev' | 'marta' | 'bank' | 'retail' | 'factory' | 'press' | 'rival' | 'tax';
+  'dev' | 'marta' | 'bank' | 'retail' | 'factory' | 'press' | 'rival' | 'grant' | 'tax';
 
 export interface Choice {
   id: string;
@@ -29,6 +29,8 @@ export type EventKind =
   | 'bankOffer'
   | 'retailOffer'
   | 'rivalLaunch'
+  | 'grantApproved'
+  | 'grantRejected'
   | 'taxWarning'
   | 'taxDue'
   | 'taxPlan'

@@ -3,6 +3,7 @@
  * reach a factory order, so every player picks a route early.
  */
 
+import type { Application } from './applications';
 import { raiseEvent, type EventDef } from './events';
 import type { Lesson } from './postmortem';
 import { stream } from './rng';
@@ -39,10 +40,12 @@ export interface FamilyMoney {
 export interface FundingState {
   dayJob: boolean;
   family: FamilyMoney | null;
+  /** Grant (and later loan) applications, pending and decided. */
+  applications: Application[];
 }
 
 export function initialFunding(): FundingState {
-  return { dayJob: true, family: null };
+  return { dayJob: true, family: null, applications: [] };
 }
 
 const fmt = (n: number) => Math.round(n).toLocaleString('en-GB');
@@ -105,6 +108,7 @@ export function askFamily(state: GameState): GameState {
 export function fundingDone(s: GameState): boolean {
   return (
     s.funding.family !== null ||
+    s.funding.applications.some((a) => a.status === 'approved') ||
     s.stats.investorTaken ||
     s.stats.loanTaken ||
     s.crowdfunding.success ||
