@@ -111,8 +111,9 @@ function AutoReorderModal({
           <h1 style={{ fontSize: 30 }}>Auto-reorder</h1>
           <span style={{ color: 'var(--night-text)' }}>
             At the end of a month, if your stock and orders on the way cover fewer months of sales
-            than you choose, the same batch is ordered again. Only when your cash covers the whole
-            batch, deposit and balance.
+            than you choose, the same batch is ordered again. It only orders when the cash covers
+            the whole batch, deposit and balance, and still leaves the VAT you owe so far, every
+            bill due before the batch lands and a month of running costs.
           </span>
         </div>
       </div>

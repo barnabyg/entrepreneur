@@ -229,7 +229,7 @@ Once the shop is selling, the player is offered a few decisions with real trade-
 
 Quiet months need less clicking:
 
-- **Auto-reorder.** A standing instruction: when stock plus orders on the way cover fewer than N months of recent sales (1–6, default lead time + 1), order the chosen batch again at the end of the month. It only orders when the cash covers the whole batch, deposit and balance, and notes in the feed when it could not.
+- **Auto-reorder.** A standing instruction: when stock plus orders on the way cover fewer than N months of recent sales (1–6, default lead time + 1), order the chosen batch again at the end of the month. It only orders when the cash covers the whole batch, deposit and balance, and still leaves the VAT collected so far, every scheduled bill due up to the month the batch lands and a month of running costs (overhead and wages), so a standing order can never spend the tax office's money. It notes in the feed when it could not.
 - **Skip ahead** (to the next decision). Ends months one after another, at most 12, until something needs the player: any full pop-up, any bad news, a launch result, cash under £10,000, bills due within two months that the cash cannot meet, stock covering less than the lead time plus one month (the last month a reorder still lands in time) unless auto-reorder will order this month, a decision waiting in the inbox, or the last month (always played by hand). It is not available before launch.
 
 ### 8.3 Research options

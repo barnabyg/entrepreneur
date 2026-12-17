@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { setAutoReorder } from './autoReorder';
-import { careful } from './bots';
+import { autoReorderBlock, setAutoReorder } from './autoReorder';
+import { careful, carefulOnAutopilot } from './bots';
+import { PRODUCTS } from './products';
 import { OVERHEAD_SELLING } from './economics';
-import { blockingEvents, endMonth, newGame, respond } from './game';
+import { blockingEvents, endMonth, newGame, orderQuote, respond } from './game';
 import { recentSales } from './growth';
 import { leadTime } from './manufacturing';
 import { HELPER_MONTHLY_COST } from './helper';
@@ -145,6 +146,40 @@ describe('auto-reorder', () => {
     broke.ops.cash = 12_000;
     broke = setAutoReorder(broke, { qty: 2_500, belowMonths: 3 });
     expect(endMonth(broke).state.ops.orders).toEqual([]);
+  });
+
+  it('keeps back VAT owed and bills due before the batch lands', () => {
+    const shop = (): GameState => {
+      let s = quietShop();
+      s.ops.stock = 10;
+      s.ops.orders = [];
+      s = setAutoReorder(s, { qty: 2_500, belowMonths: 3 });
+      // The batch, a month of running costs (£4,500) and £3,500 to spare.
+      s.ops.cash = orderQuote(s, 2_500).total + 8_000;
+      return s;
+    };
+    expect(autoReorderBlock(shop())).toBeNull();
+    // The same cash, but £5,000 of it is VAT collected for the tax office.
+    const vat = shop();
+    vat.ops.vatCollected = 5_000;
+    expect(autoReorderBlock(vat)).toMatch(/VAT|bills/);
+    expect(endMonth(vat).state.ops.orders).toEqual([]);
+  });
+
+  it('never leaves the cash short of a tax or VAT bill', () => {
+    let reordered = 0;
+    let runs = 0;
+    for (const p of PRODUCTS) {
+      for (let seed = 1; seed <= 20; seed++) {
+        let s = newGame(p.id, seed);
+        while (s.status === 'playing') s = endMonth(carefulOnAutopilot(s)).state;
+        expect(s.tax.failed, `${p.id} seed ${String(seed)}`).toBeNull();
+        runs++;
+        if (s.stats.unitsOrdered > (s.stats.firstOrder?.qty ?? Infinity)) reordered++;
+      }
+    }
+    // The standing order really did the restocking in most runs.
+    expect(reordered).toBeGreaterThan(runs / 2);
   });
 
   it('is off by default', () => {

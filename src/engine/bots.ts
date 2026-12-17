@@ -19,6 +19,7 @@ import {
   setAdBudget,
   setPrice,
 } from './game';
+import { setAutoReorder } from './autoReorder';
 import { applyBankLoan } from './bank';
 import {
   chooseMethod,
@@ -131,7 +132,11 @@ function borrowIfSound(s: GameState): GameState {
   return approvalChance(buildBusinessCase(s), BANK_APPETITE) >= 0.5 ? applyBankLoan(s) : s;
 }
 
-export const careful: Strategy = (input) => {
+/**
+ * The careful player. With `autopilot`, after launch it leaves restocking to auto-reorder
+ * (the order dialog's default: cover under lead time + 1 months) and never reorders by hand.
+ */
+function carefulPlay(input: GameState, autopilot: boolean): GameState {
   let s = answerAll(input, (kind, e) => {
     if (kind === 'defectFound') return 'fix';
     // An upgrade only pays with the sales and the months to earn it back, and spare cash.
@@ -187,6 +192,18 @@ export const careful: Strategy = (input) => {
       s = makeAbout(s, likelySales(s) * 2.5);
       if (s.ops.orders.length === 0) s = borrowIfSound(s);
     }
+  } else if (autopilot) {
+    // Switch to the mould once it is cut, and keep the batch sized to about three months.
+    const t = s.design.tooling;
+    if (t.status === 'done' && t.method && s.design.method !== t.method) {
+      s = chooseMethod(s, t.method);
+    }
+    const qty = nearestSize(orderSizes(s), likelySales(s) * 3);
+    const belowMonths = leadTime(s) + 1;
+    const a = s.growth.autoReorder;
+    if (a?.qty !== qty || a.belowMonths !== belowMonths) {
+      s = setAutoReorder(s, { qty, belowMonths });
+    }
   } else {
     // Reorder before the shelf is empty: cover the factory's lead time and a little more.
     const monthly = likelySales(s);
@@ -204,7 +221,11 @@ export const careful: Strategy = (input) => {
     }
   }
   return s;
-};
+}
+
+export const careful: Strategy = (s) => carefulPlay(s, false);
+/** The careful player who turns auto-reorder on at launch and leaves restocking to it. */
+export const carefulOnAutopilot: Strategy = (s) => carefulPlay(s, true);
 
 export const reckless: Strategy = (input) => {
   let s = answerAll(input, (kind) => {
