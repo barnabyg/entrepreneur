@@ -1,5 +1,6 @@
 import { motion } from 'motion/react';
 import { useId, useState } from 'react';
+import { canFinanceTooling, equipmentTerms, financeTooling } from '../engine/equipment';
 import { range90 } from '../engine/knowledge';
 import {
   canChooseMethod,
@@ -389,6 +390,9 @@ export function ManufacturingStage({
           The {toolingName(method)} costs {gbp(method.toolingCost)}.
         </span>
       )}
+      {method.toolingCost > 0 && (toolBlock === null || toolBlock === 'Not enough cash') && (
+        <FinanceTooling state={state} update={update} />
+      )}
       {showRefine && (
         <button
           type="button"
@@ -469,5 +473,27 @@ export function ToolingReveal({ event }: { event: GameEvent }) {
         </span>
       </div>
     </div>
+  );
+}
+
+/** Equipment finance: a deposit now and monthly repayments, or the lender's reason for no. */
+function FinanceTooling({ state, update }: { state: GameState; update: Update }) {
+  const block = canFinanceTooling(state);
+  const terms = equipmentTerms(state);
+  return (
+    <button
+      type="button"
+      className="btn btn-small"
+      disabled={block !== null}
+      title={
+        block ?? `A lender pays the rest, secured on the tooling. No personal guarantee, no shares.`
+      }
+      onClick={() => {
+        update(financeTooling);
+      }}
+    >
+      Finance it · {gbp(terms.deposit)} now, then {gbp(terms.monthlyPayment)} a month for{' '}
+      {terms.months} months
+    </button>
   );
 }

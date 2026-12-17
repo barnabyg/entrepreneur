@@ -1,6 +1,7 @@
 /** Scripted players used to test game balance: good process should beat bad process
  * most of the time, without guaranteeing it. */
 
+import { canFinanceTooling, EQUIPMENT_DEPOSIT, financeTooling } from './equipment';
 import { approvalChance, BANK_APPETITE, buildBusinessCase, GRANT_APPETITE } from './businessCase';
 import { chooseMaterial, materialOutlook } from './design';
 import { OVERHEAD_SELLING, unitCostFor } from './economics';
@@ -66,7 +67,15 @@ function makeAbout(input: GameState, units: number, keep = 0): GameState {
   });
   const cheapest = <T extends { perUnit: number }>(list: T[]) =>
     list.reduce<T | null>((a, b) => (a && a.perUnit <= b.perUnit ? a : b), null);
-  const best = cheapest(options.filter((o) => o.tooling + o.stockCost / 2 <= s.ops.cash - reserve));
+  // Equipment finance turns the tooling bill into a deposit, when the lender backs the case.
+  const financeable = (id: string) => canFinanceTooling(chooseMethod(s, id)) === null;
+  const upFront = (o: (typeof options)[number]) =>
+    o.tooling > 0 && s.ops.cash - reserve < o.tooling + o.stockCost / 2 && financeable(o.id)
+      ? o.tooling * EQUIPMENT_DEPOSIT
+      : o.tooling;
+  const best = cheapest(
+    options.filter((o) => upFront(o) + o.stockCost / 2 <= s.ops.cash - reserve),
+  );
   const now = cheapest(options.filter((o) => o.ready && o.stockCost / 2 <= s.ops.cash - reserve));
   // One mould per run: a second would scrap the first.
   const tooled = s.design.tooling.status !== 'none';
@@ -74,9 +83,12 @@ function makeAbout(input: GameState, units: number, keep = 0): GameState {
     best &&
     !tooled &&
     best.tooling > 0 &&
-    s.ops.cash - best.tooling - (now?.stockCost ?? 0) >= reserve * 2
+    s.ops.cash - upFront(best) - (now?.stockCost ?? 0) >= reserve * 2
   ) {
-    s = commissionTooling(chooseMethod(s, best.id));
+    s =
+      upFront(best) < best.tooling
+        ? financeTooling(chooseMethod(s, best.id))
+        : commissionTooling(chooseMethod(s, best.id));
   }
   if (now) s = placeOrder(chooseMethod(s, now.id), now.qty);
   return s;
