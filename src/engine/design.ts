@@ -25,6 +25,7 @@ import {
   type ProductDef,
 } from './products';
 import { addFeed, type GameState } from './state';
+import { midSentence } from './format';
 
 export interface DesignState {
   /** Chosen material id, or null before the Design stage is done. */
@@ -195,9 +196,9 @@ export function chooseMaterial(state: GameState, materialId: string): GameState 
     s.ledger.prototype += cost;
     s.design.changes++;
     s.prototype = { status: 'building', readyMonth: s.ops.month + months - 1, iterating: false };
-    addFeed(s, `Switched to ${material.name.toLowerCase()}. The prototype is being rebuilt.`);
+    addFeed(s, `Switched to ${midSentence(material.name)}. The prototype is being rebuilt.`);
   } else {
-    addFeed(s, `Design settled: ${product.name} in ${material.name.toLowerCase()}.`);
+    addFeed(s, `Design settled: ${product.name} in ${midSentence(material.name)}.`);
   }
   if (s.design.tooling.status === 'done') {
     // A mould is cut for one design: a new material needs a new one.

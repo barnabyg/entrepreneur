@@ -51,11 +51,21 @@ export interface InvestorTargets {
 export interface PendingCheckpoint {
   month: number;
   target: number;
-  /** Current 3-month average revenue, ending at the last month played. */
+  /** Current 3-month average revenue, ending at the last month played: the run rate. */
   average: number;
+  /** Revenue already banked in the checkpoint's own window (the `TARGET_WINDOW` months ending
+   * at `month`), from months played so far. */
+  counted: number;
+  /** Months of the checkpoint's window not played yet, including this one: 0 to 3. */
+  monthsLeft: number;
+  /** Revenue each remaining window month needs, on average, for the checkpoint to be met. */
+  needed: number;
   /** 1-based position among Marta's checkpoints. */
   index: number;
   label: string;
+  /** What the tracker measures, in words: the run rate before the window opens, then the
+   * window's own banked revenue and what its remaining months need. */
+  progress: string;
 }
 
 /** Average monthly revenue over the `TARGET_WINDOW` months ending at `month`; months with no
@@ -115,19 +125,52 @@ export function pendingCheckpoints(s: GameState): PendingCheckpoint[] {
   const investor = s.investor;
   if (!investor) return [];
   const average = trailingRevenue(s.history, s.ops.month - 1);
-  return investor.checkpoints.flatMap((c, i) =>
-    c.status === 'pending'
-      ? [
-          {
-            month: c.month,
-            target: c.target,
-            average,
-            index: i + 1,
-            label: `Marta's target: ${gbp(c.target)} a month`,
-          },
-        ]
-      : [],
-  );
+  return investor.checkpoints.flatMap((c, i) => {
+    if (c.status !== 'pending') return [];
+    const first = c.month - TARGET_WINDOW + 1;
+    const counted = s.history
+      .filter((h) => h.month >= first && h.month <= c.month && h.month < s.ops.month)
+      .reduce((total, h) => total + h.revenue, 0);
+    const monthsLeft = Math.min(TARGET_WINDOW, c.month - Math.max(s.ops.month, first) + 1);
+    const shortfall = Math.max(0, c.target * TARGET_WINDOW - counted);
+    const needed = monthsLeft > 0 ? shortfall / monthsLeft : 0;
+    return [
+      {
+        month: c.month,
+        target: c.target,
+        average,
+        counted,
+        monthsLeft,
+        needed,
+        index: i + 1,
+        label: `Marta's target: ${gbp(c.target)} a month`,
+        progress: progressText(c, s.ops.month, { average, counted, monthsLeft, needed }),
+      },
+    ];
+  });
+}
+
+/**
+ * The tracker line for a pending checkpoint. Until its window opens it shows the run rate,
+ * labelled as such; once the window is open it shows what the checkpoint will actually count,
+ * because the months still to play (this one included) decide the result.
+ */
+function progressText(
+  c: Checkpoint,
+  current: number,
+  p: { average: number; counted: number; monthsLeft: number; needed: number },
+): string {
+  const first = c.month - TARGET_WINDOW + 1;
+  if (current < first) return `last 3 months: ${gbp(p.average)} a month`;
+  const window = `months ${first}–${c.month} count`;
+  const banked = current > first ? `: ${gbp(p.counted)} so far` : '';
+  if (p.monthsLeft <= 0) return `${window}${banked}`;
+  if (p.needed <= 0) return `${window}${banked}, target reached`;
+  const rest =
+    p.monthsLeft === 1
+      ? `this month needs ${gbp(p.needed)}`
+      : `months ${current}–${c.month} need ${gbp(p.needed)} a month`;
+  return `${window}${banked}; ${rest}`;
 }
 
 /** For the ownership tooltip: equity lost to missed targets, if any. */

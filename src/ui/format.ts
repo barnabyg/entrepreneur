@@ -4,7 +4,7 @@ import type { FactId } from '../engine/products';
 
 import { num } from '../engine/format';
 
-export { capitalise, gbp, num, pct, pence, poundsPence } from '../engine/format';
+export { capitalise, gbp, midSentence, num, pct, pence, poundsPence } from '../engine/format';
 
 export const gbpK = (n: number): string => {
   const abs = Math.abs(n);
@@ -94,6 +94,7 @@ export function endOfMonth(month: number, now: number): string {
 
 /** Months of cover as the top bar and the warehouse show it. */
 export function coverText(o: StockOutlook): string {
+  if (o.outOfStock) return 'out of stock';
   if (!Number.isFinite(o.cover)) return 'no sales yet';
   if (o.cover >= 24) return '24+ mo';
   if (o.cover <= 0) return '0 mo';
@@ -114,7 +115,7 @@ export function stockLines(o: StockOutlook, now: number): string[] {
       ? `Selling about ${num(Math.round(o.monthlySales))} a month`
       : 'No sales yet to measure cover by',
   );
-  if (o.shelf === 0 && o.stockoutMonth === now) {
+  if (o.outOfStock) {
     lines.push('Out of stock now');
   } else if (o.stockoutMonth !== null) {
     lines.push(

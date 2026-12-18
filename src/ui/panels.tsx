@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { stockOutlook, stockRunsShort } from '../engine/autoReorder';
+import { stockOutlook, stockRunsShort, type StockOutlook } from '../engine/autoReorder';
 import { expectedDemand } from '../engine/economics';
 import {
   buildPrototype,
@@ -507,6 +507,15 @@ const FACTORY_SOURCE: Record<FactorySource, string> = {
 
 // ---------- Warehouse and money owed ----------
 
+/** The Warehouse card's line for an empty shelf, or null while there is stock to sell. */
+function outOfStockText(o: StockOutlook, now: number): string | null {
+  if (!o.outOfStock) return null;
+  const next = o.onOrder[0];
+  return next
+    ? `Out of stock until the next delivery at the ${endOfMonth(next.month, now)}`
+    : 'Out of stock, with nothing on order';
+}
+
 export function WarehousePanel({ state }: { state: GameState }) {
   const { ops } = state;
   const incoming = ops.orders.reduce((n, o) => n + o.qty, 0);
@@ -536,18 +545,19 @@ export function WarehousePanel({ state }: { state: GameState }) {
         </span>
         {outlook && (
           <span title={stockLines(outlook, ops.month).join('\n')}>
-            {Number.isFinite(outlook.cover) ? (
-              <>
-                Covers{' '}
-                <strong className={short ? 'warn-text' : undefined}>{coverText(outlook)}</strong> of
-                sales
-                {outlook.stockoutMonth !== null
-                  ? `, runs out by the ${endOfMonth(outlook.stockoutMonth, ops.month)}`
-                  : ''}
-              </>
-            ) : (
-              'No sales yet to measure cover by'
-            )}
+            {outOfStockText(outlook, ops.month) ??
+              (Number.isFinite(outlook.cover) ? (
+                <>
+                  Covers{' '}
+                  <strong className={short ? 'warn-text' : undefined}>{coverText(outlook)}</strong>{' '}
+                  of sales
+                  {outlook.stockoutMonth !== null
+                    ? `, runs out by the ${endOfMonth(outlook.stockoutMonth, ops.month)}`
+                    : ''}
+                </>
+              ) : (
+                'No sales yet to measure cover by'
+              ))}
           </span>
         )}
         {ops.owedUnits > 0 && (

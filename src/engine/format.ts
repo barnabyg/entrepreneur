@@ -19,3 +19,13 @@ export const pct = (share: number): string => `${Math.round(share * 100)}%`;
 export function capitalise(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
+
+/**
+ * A name as it reads mid-sentence: `Aluminium` becomes `aluminium`, but an
+ * acronym keeps its capitals, so `ABS plastic` stays `ABS plastic`.
+ */
+export function midSentence(name: string): string {
+  const first = name.split(' ')[0] ?? '';
+  const acronym = first.length > 1 && first === first.toUpperCase() && /[A-Z]/.test(first);
+  return acronym ? name : name.charAt(0).toLowerCase() + name.slice(1);
+}

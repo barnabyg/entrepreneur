@@ -164,3 +164,16 @@ export function cashTotals(m: CashMonth): { in: number; out: number } {
   }
   return { in: inflow, out: outflow };
 }
+
+/**
+ * Last month's cash in one line: money in, money out and the running costs within it, all
+ * from the filed breakdown. Nothing before the first month is played.
+ */
+export function lastMonthSummary(
+  s: GameState,
+): { month: number; in: number; out: number; runningCosts: number } | null {
+  const m = s.cashbook.months.at(-1);
+  if (!m) return null;
+  const overhead = m.lines.find((l) => l.category === 'overhead')?.amount ?? 0;
+  return { month: m.month, ...cashTotals(m), runningCosts: -overhead };
+}

@@ -4,7 +4,7 @@
  * truth reveal and its design lessons.
  */
 
-import { gbp, pct } from './format';
+import { gbp, midSentence, pct } from './format';
 import { chosenMaterial, materialTruth } from './design';
 import { chosenMethod, methodTruth } from './manufacturing';
 import type { Lesson } from './postmortem';
@@ -114,8 +114,8 @@ export function designLessons(s: GameState): Lesson[] {
             : `people would have paid about ${gbp(top.wtp - chosen.wtp)} more for it`;
       lessons.push({
         big: `${gbp(gap)} a unit`,
-        title: `lost by choosing ${chosen.name.toLowerCase()}`,
-        body: `In ${top.name.toLowerCase()}, ${why}. Each sale would have earned about ${gbp(top.margin)} instead of ${gbp(chosen.margin)}.`,
+        title: `lost by choosing ${midSentence(chosen.name)}`,
+        body: `In ${midSentence(top.name)}, ${why}. Each sale would have earned about ${gbp(top.margin)} instead of ${gbp(chosen.margin)}.`,
         lesson: 'Judge a material on margin per unit, breakages included, not on looks alone.',
         severity: gap * Math.max(1_000, s.stats.unitsSold),
       });

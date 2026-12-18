@@ -18,7 +18,7 @@ import type { Update } from './update';
 import { RouteHead } from './widgets';
 import { ANGEL_AMOUNT, ANGEL_EVIDENCE, ANGEL_TRACTION_AMOUNT, evidence } from '../engine/events';
 import { canCrowdfund, CROWDFUNDING_FEE } from '../engine/game';
-import { adFloor, trailingRevenue } from '../engine/investorTargets';
+import { adFloor, pendingCheckpoints, TARGET_WINDOW } from '../engine/investorTargets';
 
 /** The Funding stage on the roadmap: every route side by side, with its amount, time and catch. */
 export function FundingStage({
@@ -168,11 +168,15 @@ function AngelRoute({ state }: { state: GameState }) {
   );
 }
 
-/** Marta's revenue checkpoints: each with the current 3-month average against its target. */
+/**
+ * Marta's revenue checkpoints. A pending one shows the run rate until its 3-month window opens,
+ * then the revenue that window has banked and what its remaining months need, so the line
+ * agrees with the verdict at the end of the checkpoint month.
+ */
 function AngelTargets({ state }: { state: GameState }) {
   const investor = state.investor;
   if (!investor || investor.checkpoints.length === 0) return null;
-  const average = trailingRevenue(state.history, state.ops.month - 1);
+  const pending = new Map(pendingCheckpoints(state).map((p) => [p.month, p]));
   const floor = adFloor(state);
   return (
     <div
@@ -183,14 +187,20 @@ function AngelTargets({ state }: { state: GameState }) {
         Her targets: average monthly revenue over the three months to each checkpoint.
       </span>
       {investor.checkpoints.map((c) => {
-        const shown = c.status === 'pending' ? average : (c.average ?? 0);
+        const p = c.status === 'pending' ? pending.get(c.month) : undefined;
+        // Once the window opens, the meter fills with what it has banked towards the total.
+        const shown = p
+          ? p.monthsLeft < TARGET_WINDOW
+            ? p.counted / TARGET_WINDOW
+            : p.average
+          : (c.average ?? 0);
         const share = Math.min(1, shown / c.target);
         return (
           <div key={c.month} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <span className="hint">
               Month {c.month}: {gbp(c.target)} a month ·{' '}
-              {c.status === 'pending'
-                ? `now ${gbp(average)}`
+              {p
+                ? p.progress
                 : c.status === 'met'
                   ? `met (${gbp(shown)})`
                   : `missed (${gbp(shown)})`}

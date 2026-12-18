@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { autoReorderBlock, autoReorderBuffer, setAutoReorder } from './autoReorder';
+import { autoReorderBlock, autoReorderBuffer, salesRate, setAutoReorder } from './autoReorder';
 import { careful, carefulOnAutopilot } from './bots';
 import { PRODUCTS } from './products';
 import { OVERHEAD_SELLING } from './economics';
 import { blockingEvents, endMonth, newGame, orderQuote, respond } from './game';
-import { recentSales } from './growth';
 import { leadTime } from './manufacturing';
 import { HELPER_MONTHLY_COST } from './helper';
 import { CASH_WARNING, canSkip, skipAhead } from './skipAhead';
@@ -293,7 +292,7 @@ describe('skip to the next decision', () => {
     const shop = (months: number): GameState => {
       const s = quietShop();
       s.ops.orders = [];
-      s.ops.stock = Math.ceil(recentSales(s) * months);
+      s.ops.stock = Math.ceil(salesRate(s) * months);
       return s;
     };
     const lead = leadTime(quietShop());

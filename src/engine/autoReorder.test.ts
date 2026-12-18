@@ -9,7 +9,6 @@ import {
 } from './autoReorder';
 import { careful } from './bots';
 import { endMonth, newGame } from './game';
-import { recentSales } from './growth';
 import { OVERHEAD_SELLING } from './economics';
 import { leadTime, orderSizes } from './manufacturing';
 import type { GameState, HistoryPoint } from './state';
@@ -71,6 +70,19 @@ describe('salesRate', () => {
     expect(salesRate(s)).toBe(300);
   });
 
+  it('skips months with nothing on the shelf, which sold nothing for want of stock', () => {
+    const s = shop(0, 0);
+    s.ops.month = 12;
+    s.history = [point(7, 200), point(8, 200), point(9, 200), point(10, 0), point(11, 0)];
+    expect(salesRate(s)).toBe(200);
+  });
+
+  it('counts a month with stock on the shelf that sold nothing', () => {
+    const s = shop(0, 0);
+    s.history = [point(7, 300), point(8, 300), { ...point(9, 0), stock: 50 }];
+    expect(salesRate(s)).toBe(200);
+  });
+
   it('is zero before launch', () => {
     const s = shop(0, 0);
     s.stats.launchMonth = null;
@@ -123,6 +135,30 @@ describe('stockOutlook', () => {
     const o = stockOutlook(shop(0, 200));
     expect(o?.cover).toBe(0);
     expect(o?.stockoutMonth).toBe(10);
+    expect(o?.outOfStock).toBe(true);
+  });
+
+  it('is out of stock, not covered for months, with an empty shelf after months of selling', () => {
+    for (const orders of [[], [[1_000, 14]]] as [number, number][][]) {
+      const s = shop(0, 200, orders);
+      s.ops.month = 12;
+      s.history = [point(7, 200), point(8, 200), point(9, 200), point(10, 0), point(11, 0)];
+      const o = stockOutlook(s);
+      expect(o).toMatchObject({ monthlySales: 200, cover: 0, stockoutMonth: 12 });
+      expect(o?.outOfStock).toBe(true);
+    }
+  });
+
+  it('covers only the shelf when it runs dry before the next delivery', () => {
+    const o = stockOutlook(shop(100, 200, [[1_000, 13]]));
+    expect(o?.cover).toBe(0.5);
+    expect(o?.outOfStock).toBe(false);
+  });
+
+  it('is not out of stock with an empty shelf and a delivery landing this month', () => {
+    const o = stockOutlook(shop(0, 200, [[1_000, 10]]));
+    expect(o?.outOfStock).toBe(false);
+    expect(o?.cover).toBe(5);
   });
 });
 
@@ -139,7 +175,7 @@ describe('stockRunsShort', () => {
     while (s.status === 'playing' && s.ops.month < 18) s = endMonth(careful(s)).state;
     s = careful(s);
     s.ops.orders = [];
-    s.ops.stock = Math.floor(recentSales(s) * leadTime(s));
+    s.ops.stock = Math.floor(salesRate(s) * leadTime(s));
     s.ops.cash = 1_000_000;
     s.growth.autoReorder = null;
     expect(stockRunsShort(s)).toBe(true);

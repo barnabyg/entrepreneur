@@ -1,5 +1,5 @@
 import { MotionConfig } from 'motion/react';
-import { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { scheduledBills } from '../engine/bills';
 import { chooseMaterial } from '../engine/design';
 import { forecastCash, outOfCashMonth } from '../engine/forecast';
@@ -22,7 +22,7 @@ import { ownershipNote } from '../engine/investorTargets';
 import { PRODUCTS, productById } from '../engine/products';
 import { CASH_WARNING } from '../engine/skipAhead';
 import type { GameState, LaunchResult, MonthReport } from '../engine/state';
-import { CashBreakdown } from './cashBreakdown';
+import { CashBreakdown, CashSummary } from './cashBreakdown';
 import { CashChart, SalesChart } from './charts';
 import { Collapsible } from './collapsible';
 import { ComingUp } from './comingUp';
@@ -63,7 +63,15 @@ function readSetup(): { seed: number; productId: string } {
 export function App() {
   const [setup, setSetup] = useState(readSetup);
   const [game, setGame] = useState<GameState | null>(null);
+  // Counts screen changes: a game started or replayed, or a return to the start screen. Each
+  // one lands at the top of the page, not where the last screen was scrolled to. Months played
+  // and modals leave it alone, so they keep the scroll.
+  const [screen, setScreen] = useState(0);
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [screen]);
   const start = (productId: string, seed: number) => {
+    setScreen((n) => n + 1);
     setSetup({ productId, seed });
     const url = new URL(window.location.href);
     url.searchParams.set('seed', String(seed));
@@ -85,6 +93,7 @@ export function App() {
             start(game.productId, game.seed);
           }}
           onNew={() => {
+            setScreen((n) => n + 1);
             setGame(null);
           }}
         />
@@ -277,7 +286,11 @@ function Game({
                 maxMonths={24}
               />
               <TaxCalendar state={game} />
-              <Collapsible storageKey="cash-breakdown" label="Last month's cash, line by line">
+              <Collapsible
+                storageKey="cash-breakdown"
+                label="Last month's cash, line by line"
+                summary={game.cashbook.months.length > 0 ? <CashSummary state={game} /> : undefined}
+              >
                 <CashBreakdown state={game} />
               </Collapsible>
             </section>
