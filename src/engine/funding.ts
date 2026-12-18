@@ -13,7 +13,7 @@ import { methodOutlook, toolingDue } from './manufacturing';
 import { productById } from './products';
 import { raiseEvent, type EventDef } from './events';
 import type { Lesson } from './postmortem';
-import { companyValue } from './score';
+import { companyValue, founderScore } from './score';
 import { stream } from './rng';
 import type { MonthContext } from './systems';
 import { addFeed, isLaunched, type GameState } from './state';
@@ -119,6 +119,7 @@ export function askFamily(state: GameState, terms: FamilyTerms = 'stake'): GameS
   s.ledger.funding += offer.amount;
   if (terms === 'stake') {
     s.ownership *= 1 - share;
+    if (s.investor) s.investor.stake *= 1 - share;
     addFeed(
       s,
       `${capitalise(offer.who)} put in ${gbp(offer.amount)} for ${pct(share)} of the company.`,
@@ -244,13 +245,14 @@ export function fundingLessons(s: GameState): Lesson[] {
   const given = 1 - s.ownership;
   if (s.status === 'won' && s.stats.investorTaken && given >= 0.3) {
     const value = companyValue(s);
+    const funders = value - founderScore(s);
     const grant = s.funding.applications.some((a) => a.kind === 'grant');
     lessons.push({
       big: pct(given),
       title: 'of the company given away for funding',
-      body: `The company is worth about ${gbp(value)}, and ${gbp(value * given)} of that is now your funders'. ${grant ? 'Grants and loans cost no shares at all.' : 'You never tried the innovation grant, which costs no shares at all.'}`,
+      body: `The company is worth about ${gbp(value)}, and ${gbp(funders)} of that is now your funders'. ${grant ? 'Grants and loans cost no shares at all.' : 'You never tried the innovation grant, which costs no shares at all.'}`,
       lesson: 'Equity is the dearest money there is. Use it for what grants and loans cannot fund.',
-      severity: 4_000 + value * given * 0.1,
+      severity: 4_000 + funders * 0.1,
     });
   }
 

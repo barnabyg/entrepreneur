@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { chooseMaterial } from './design';
 import { unitCostFor } from './economics';
+import { drawEvent } from './events';
 import { quitDayJob } from './funding';
 import {
   blockingEvents,
@@ -19,6 +20,7 @@ import {
   chooseMethod,
   commissionTooling,
   costCurve,
+  customsExposedOrders,
   customsOutlook,
   leadTimeOutlook,
   methodLogistics,
@@ -28,6 +30,7 @@ import {
   REFINE_COST,
 } from './manufacturing';
 import { productById } from './products';
+import { stream } from './rng';
 import { currentStage, stagesDone } from './roadmap';
 import type { GameState } from './state';
 
@@ -198,6 +201,52 @@ describe('manufacturing methods', () => {
       }
     }
     expect(overseas).toBeGreaterThan(mould);
+  });
+
+  it('never holds a small batch at customs: it is made at home', () => {
+    let s = placeOrder(prototyped(5, 'smallBatch'), 500);
+    expect(s.ops.orders[0]?.method).toBe('smallBatch');
+    expect(customsExposedOrders(s)).toEqual([]);
+    for (let i = 0; i < 300; i++) {
+      const g = structuredClone(s);
+      expect(drawEvent(g, stream(i, 'customs-test'))?.kind).not.toBe('customsDelay');
+    }
+    for (let seed = 1; seed <= 40; seed++) {
+      let g = placeOrder(prototyped(seed, 'smallBatch'), 500);
+      for (let m = 0; m < 3 && g.status === 'playing'; m++) {
+        const { state, report } = endMonth(g);
+        expect(report.events.map((e) => e.kind)).not.toContain('customsDelay');
+        expect(report.events.map((e) => e.kind)).not.toContain('customsHold');
+        g = state;
+        g = placeOrder(g, 500);
+      }
+    }
+    s = placeOrder(s, 500);
+    expect(customsExposedOrders(s)).toEqual([]);
+  });
+
+  it('can still hold an overseas order, and holds only that one', () => {
+    let s = advance(commissionTooling(prototyped(10, 'overseas')), 2);
+    s = placeOrder(s, 2500);
+    s.ops.orders.push({
+      qty: 500,
+      unitCost: 5,
+      arrivesMonth: s.ops.month + 1,
+      balanceDue: 0,
+      method: 'smallBatch',
+    });
+    expect(customsExposedOrders(s)).toHaveLength(1);
+    const kinds = new Set<string>();
+    for (let i = 0; i < 300; i++) {
+      const g = structuredClone(s);
+      const due = g.ops.orders.map((o) => o.arrivesMonth);
+      const event = drawEvent(g, stream(i, 'customs-test'));
+      if (event?.kind !== 'customsDelay') continue;
+      kinds.add(event.kind);
+      expect(g.ops.orders[0]?.arrivesMonth).toBe((due[0] ?? 0) + 1);
+      expect(g.ops.orders[1]?.arrivesMonth).toBe(due[1]);
+    }
+    expect(kinds.has('customsDelay')).toBe(true);
   });
 
   it('hides lead time and customs risk as estimates until a quote or shipments reveal them', () => {

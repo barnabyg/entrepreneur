@@ -5,11 +5,12 @@ import { gbp, num, pct } from './format';
 import {
   ANGEL_AD_FLOOR,
   ANGEL_FLOOR_MONTHS,
-  ANGEL_PENALTY_SHARE,
+  ANGEL_PENALTY_POINTS,
   describeTargets,
   planCheckpoints,
   startTargets,
 } from './investorTargets';
+import { customsExposedOrders, delayCustomsOrders } from './manufacturing';
 import { productById } from './products';
 import { stream, weightedPick, type Rng } from './rng';
 import {
@@ -328,7 +329,8 @@ const DECK: EventDef[] = [
   {
     kind: 'customsDelay',
     cooldown: 6,
-    weight: (s) => (s.ops.orders.length > 0 ? 1.2 : 0),
+    // Only shipments that cross a border: small batches and moulded parts are made at home.
+    weight: (s) => (customsExposedOrders(s).length > 0 ? 1.2 : 0),
     create: (s) => ({
       ...variant(s, 'customsDelay', [
         {
@@ -352,7 +354,7 @@ const DECK: EventDef[] = [
       luck: 'unlucky',
     }),
     onCreate: (s) => {
-      for (const order of s.ops.orders) order.arrivesMonth += 1;
+      delayCustomsOrders(s);
     },
   },
   {
@@ -407,7 +409,7 @@ const OFFERS: EventDef[] = [
       const plan = planCheckpoints(s);
       const targets =
         plan.length > 0
-          ? ` She expects you to grow fast. She wants ${describeTargets(plan)}, each the average of the last three months. Miss one and she will insist on a ${gbp(ANGEL_AD_FLOOR)} monthly ad budget for ${ANGEL_FLOOR_MONTHS} months; miss again and she takes ${pct(ANGEL_PENALTY_SHARE)} of your stake each time.`
+          ? ` She expects you to grow fast. She wants ${describeTargets(plan)}, each the average of the last three months. Miss one and she will insist on a ${gbp(ANGEL_AD_FLOOR)} monthly ad budget for ${ANGEL_FLOOR_MONTHS} months; miss again and she takes ${pct(ANGEL_PENALTY_POINTS)} of the company from your share each time.`
           : '';
       const planData: Record<string, number> = {};
       plan.forEach((c, i) => {
@@ -444,7 +446,7 @@ const OFFERS: EventDef[] = [
         month: e.data[`checkpoint${i}Month`] ?? 0,
         target: e.data[`checkpoint${i}Target`] ?? 0,
       }));
-      startTargets(s, plan);
+      startTargets(s, plan, { invested: amount, stake: e.data.share ?? 0 });
       addFeed(s, `Marta invested ${gbp(amount)}.`, 'good');
     },
   },

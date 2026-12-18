@@ -324,7 +324,7 @@ export function KnowledgePanel({
 }) {
   const product = productById(state.productId);
   return (
-    <section className="card grow-1" aria-label="What you know about the market">
+    <section className="card" aria-label="What you know about the market">
       <div className="card-head">
         <h2>What you know</h2>
         <span className="hint">Bars show where the truth is, 9 times in 10</span>
@@ -406,7 +406,7 @@ export function PricePanel({
   const profit = ops.price - costs;
   const total = Math.max(ops.price, costs);
   return (
-    <section className="card grow-2 price-card" aria-label="Price">
+    <section className="card" aria-label="Price">
       <div className="card-head">
         <h2>Price</h2>
         <span className="hint">Changes apply to this month</span>
@@ -453,7 +453,7 @@ export function AdsPanel({ state, onAds }: { state: GameState; onAds: (budget: n
   const floor = adFloor(state);
   const { units, perSale: adPerSale, perCustomer: adPerCustomer } = adCosts(state);
   return (
-    <section className="card grow-1 ads-card" aria-label="Ads">
+    <section className="card" aria-label="Ads">
       <div className="card-head">
         <h2>Ads</h2>
         <span className="hint">Changes apply to this month</span>
@@ -528,7 +528,7 @@ export function WarehousePanel({ state }: { state: GameState }) {
   const outlook = stockOutlook(state);
   const short = outlook !== null && stockRunsShort(state);
   return (
-    <section className="card grow-1" aria-label="Warehouse">
+    <section className="card" aria-label="Warehouse">
       <div className="card-head">
         <h2>Warehouse</h2>
         <span className="hint">Each square is {scale} units</span>
@@ -627,7 +627,7 @@ function FeedList({ items, offset }: { items: readonly FeedItem[]; offset: numbe
 export function FeedPanel({ feed }: { feed: readonly FeedItem[] }) {
   const earlier = feed.slice(FEED_LATEST);
   return (
-    <section id="news" tabIndex={-1} className="card grow-1" aria-label="News">
+    <section id="news" tabIndex={-1} className="card" aria-label="News">
       <h2>News</h2>
       <FeedList items={feed.slice(0, FEED_LATEST)} offset={0} />
       {earlier.length > 0 && (

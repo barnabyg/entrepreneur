@@ -7,7 +7,7 @@ import { fundingLessons } from './funding';
 import { investorLessons } from './investorTargets';
 import { taxHeadline, taxLessons } from './tax';
 import { range90 } from './knowledge';
-import { founderScore, trailingProfit } from './score';
+import { founderScore, payout, preferenceNote, trailingProfit } from './score';
 import { FACT_LABELS, productById, type FactId } from './products';
 import type { GameState } from './state';
 
@@ -78,6 +78,24 @@ function luckVerdict(band: LuckBand, won: boolean): string {
 }
 
 /** Every lesson the run teaches, most important first. `analyse` shows the top three. */
+/** A won run where Marta's money came back to her first, so the founder's stake was worth less
+ * than its share of the value. */
+function preferenceLessons(s: GameState): Lesson[] {
+  const note = preferenceNote(s);
+  if (s.status !== 'won' || !note) return [];
+  const p = payout(s);
+  return [
+    {
+      big: gbp(p.investor),
+      title: 'repaid to Marta before you',
+      body: note,
+      lesson:
+        'Investor money has to earn more than it costs. Unspent, it goes back to the investor.',
+      severity: 20_000 + p.investor * 0.2,
+    },
+  ];
+}
+
 export function findLessons(s: GameState): Lesson[] {
   const avgPrice = s.stats.unitsSold > 0 ? s.stats.priceUnits / s.stats.unitsSold : s.ops.price;
   const avgUnitCost = s.ops.stock > 0 ? s.ops.stockValue / s.ops.stock : s.world.unitCost;
@@ -200,6 +218,7 @@ export function findLessons(s: GameState): Lesson[] {
   lessons.push(...fundingLessons(s));
   lessons.push(...declinedFundingLessons(s));
   lessons.push(...investorLessons(s));
+  lessons.push(...preferenceLessons(s));
   lessons.push(...taxLessons(s));
   lessons.push(...designLessons(s));
 

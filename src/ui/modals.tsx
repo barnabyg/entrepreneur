@@ -31,9 +31,14 @@ export function Modal({
         aria-modal="true"
         aria-label={label}
         className={`modal ${narrow ? 'narrow' : ''}`}
-        initial={{ opacity: 0, y: 40, scale: 0.96 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ type: 'spring', stiffness: 260, damping: 24 }}
+        // Fade only. The dialog sits in its final place from the first frame, so a click
+        // made while it opens lands on the control under the pointer. A slide or scale
+        // moved every button by up to 40 px for about half a second (longer when the tab
+        // is in the background and animation frames are throttled), so a quick first
+        // click on an order size missed it.
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.15, ease: 'easeOut' }}
       >
         {children}
       </motion.div>
