@@ -1,5 +1,6 @@
 import { motion } from 'motion/react';
 import type { GameEvent } from '../engine/state';
+import { barFraction } from './chartMath';
 import { gbp, gbpK } from './format';
 
 /** VAT's colour across the UI: the tax office's gold. */
@@ -21,6 +22,8 @@ export function VatChoiceDetail({ event }: { event: GameEvent }) {
     { key: 'raise', label: `Raise to ${gbp(raised)}`, price: raised },
   ];
   const scale = Math.max(raised, price, 1);
+  // One scale for the bar and the marker: whichever is larger, the year's sales or the threshold.
+  const salesScale = Math.max(sales, threshold);
   return (
     <div className="vat-choice">
       <div
@@ -29,15 +32,19 @@ export function VatChoiceDetail({ event }: { event: GameEvent }) {
       >
         <span className="vat-threshold-label">Sales, last 12 months</span>
         <div className="vat-threshold-track">
+          {/* The width is plain CSS and only scaleX animates: animating width from 0 to a
+              percentage makes Motion measure the bar in pixels while the pop-up is still
+              scaling in, and the bar then ends at that measured length, not its figure. */}
           <motion.div
             className="vat-threshold-bar"
-            initial={{ width: 0 }}
-            animate={{ width: `${Math.min(100, (sales / Math.max(sales, threshold)) * 100)}%` }}
+            style={{ width: `${barFraction(sales, salesScale) * 100}%` }}
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: 1 }}
             transition={{ duration: 0.8, ease: 'easeOut' }}
           />
           <span
             className="vat-threshold-line"
-            style={{ left: `${(threshold / Math.max(sales, threshold)) * 100}%` }}
+            style={{ left: `${barFraction(threshold, salesScale) * 100}%` }}
             title={`Threshold ${gbp(threshold)}`}
           />
         </div>

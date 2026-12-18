@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { forecastSellingMonth } from '../engine/forecast';
 import { CROWDFUND_PAYOUT, crowdfundChance } from '../engine/crowdfunding';
 import { ACKNOWLEDGE } from '../engine/events';
@@ -18,12 +18,28 @@ import { Avatar, ChanceGauge } from './widgets';
 export function Modal({
   label,
   narrow,
+  onClose,
   children,
 }: {
   label: string;
   narrow?: boolean;
+  /** Pass for dialogs that can be put off ("Not yet", "Cancel"): Escape then closes them.
+   *  Leave it out for decisions the player must make, such as event pop-ups. */
+  onClose?: () => void;
   children: ReactNode;
 }) {
+  useEffect(() => {
+    if (!onClose) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [onClose]);
   return (
     <div className="overlay">
       <motion.div
@@ -89,7 +105,7 @@ export function OrderModal({
   const firstOrder = state.stats.unitsOrdered === 0;
 
   return (
-    <Modal label="Plan a factory order">
+    <Modal label="Plan a factory order" onClose={onClose}>
       <div className="modal-head">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <span className="kicker">{firstOrder ? 'LAUNCH DECISION' : 'REORDER'}</span>
@@ -257,7 +273,7 @@ export function CrowdfundModal({
   const chances = goals.map((g) => crowdfundChance(state, g));
   const chance = crowdfundChance(state, goal);
   return (
-    <Modal label="Crowdfunding campaign" narrow>
+    <Modal label="Crowdfunding campaign" narrow onClose={onClose}>
       <div className="modal-head">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <span className="kicker">CROWDFUNDING</span>

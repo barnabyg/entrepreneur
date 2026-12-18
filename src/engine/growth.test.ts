@@ -4,6 +4,7 @@ import { careful, carefulOnAutopilot } from './bots';
 import { PRODUCTS } from './products';
 import { OVERHEAD_SELLING } from './economics';
 import { blockingEvents, endMonth, newGame, orderQuote, respond } from './game';
+import { recentSalesSinceLaunch } from './growth';
 import { leadTime } from './manufacturing';
 import { HELPER_MONTHLY_COST } from './helper';
 import { CASH_WARNING, canSkip, skipAhead } from './skipAhead';
@@ -344,5 +345,30 @@ describe('skip to the next decision', () => {
     const { reports, reason } = skipAhead(low);
     expect(reports.length).toBe(1);
     expect(reason).toMatch(/cash/i);
+  });
+});
+
+describe('recentSalesSinceLaunch', () => {
+  const point = (month: number, unitsSold: number, stock = 100) => ({ month, unitsSold, stock });
+
+  it('is null before launch', () => {
+    expect(recentSalesSinceLaunch({ history: [point(1, 0)], stats: { launchMonth: null } })).toBe(
+      null,
+    );
+  });
+
+  it('averages the last three months since launch, ignoring months before it', () => {
+    const history = [point(3, 0), point(4, 0), point(5, 300), point(6, 600)];
+    expect(recentSalesSinceLaunch({ history, stats: { launchMonth: 5 } })).toEqual({
+      perMonth: 450,
+      months: 2,
+      soldOut: false,
+    });
+    history.push(point(7, 900, 0), point(8, 300));
+    expect(recentSalesSinceLaunch({ history, stats: { launchMonth: 5 } })).toEqual({
+      perMonth: 600,
+      months: 3,
+      soldOut: true,
+    });
   });
 });

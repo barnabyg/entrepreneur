@@ -104,7 +104,7 @@ function AutoReorderModal({
     growth: { ...state.growth, autoReorder: { qty, belowMonths: below } },
   });
   return (
-    <Modal label="Auto-reorder" narrow>
+    <Modal label="Auto-reorder" narrow onClose={onClose}>
       <div className="modal-head">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <span className="kicker">STANDING ORDER</span>

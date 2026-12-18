@@ -1068,17 +1068,18 @@ input[type='range'] {
   z-index: 45;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  width: min(360px, calc(100vw - 40px));
+  gap: 8px;
+  /* Narrow and compact: the stack covers as little of the cards under it as it can. */
+  width: min(320px, calc(100vw - 40px));
 }
 
 .toast {
-  padding: 14px 16px;
+  padding: 10px 12px;
   border-radius: 12px;
   background: var(--ink);
   color: var(--paper);
   display: flex;
-  gap: 12px;
+  gap: 10px;
   align-items: flex-start;
   box-shadow: 0 12px 32px rgba(26, 29, 33, 0.3);
 }
@@ -1346,7 +1347,9 @@ input[type='range'] {
 
 .truth-row {
   display: grid;
-  grid-template-columns: minmax(150px, 1fr) 2fr minmax(90px, auto);
+  /* Columns sized by the card alone, never by their text: an auto value column made each row's
+     label column a different width, so the tracks started at different x positions. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1.2fr);
   gap: 14px;
   align-items: center;
   font-size: 14px;
@@ -2189,6 +2192,19 @@ input[type='range'] {
   margin: 8px 0 14px;
 }
 
+/* No bills yet: just the years and "now", without the room pins need. */
+.tax-track.empty {
+  height: 30px;
+}
+
+/* Text on a chart line or band stays readable: a card-coloured outline behind each letter. */
+.chart-halo {
+  paint-order: stroke;
+  stroke: var(--card);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
 .tax-year {
   position: absolute;
   bottom: 0;
@@ -2578,6 +2594,7 @@ input[type='range'] {
   height: 100%;
   border-radius: 6px;
   background: var(--teal);
+  transform-origin: left center;
 }
 
 .vat-threshold-line {
@@ -2715,11 +2732,13 @@ input[type='range'] {
 .margin-bar .pos {
   left: 50%;
   background: var(--teal);
+  transform-origin: left center;
 }
 
 .margin-bar .neg {
   right: 50%;
   background: var(--orange);
+  transform-origin: right center;
 }
 
 /* ---------- Reduced motion: every override lives here, after the rules it overrides ---------- */
@@ -2738,4 +2757,14 @@ input[type='range'] {
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
+}
+
+/* Read by screen readers, not shown on screen. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

@@ -1,6 +1,12 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { stockOutlook, stockRunsShort, type StockOutlook } from '../engine/autoReorder';
-import { expectedDemand } from '../engine/economics';
+import {
+  expectedDemand,
+  expectedSales,
+  type DemandBreakdown,
+  type ExpectedSales,
+} from '../engine/economics';
+import { recentSalesSinceLaunch, type SalesSinceLaunch } from '../engine/growth';
 import {
   buildPrototype,
   canBuildPrototype,
@@ -272,6 +278,7 @@ function FactBar({
   const level = confidence(estimate);
   const levelText = { guess: 'Guess', rough: 'Rough idea', solid: 'Fairly sure' }[level];
   const def = research ? RESEARCH[research.kind] : null;
+  const detailId = useId();
   return (
     <div className="fact">
       <div className="fact-top">
@@ -296,18 +303,26 @@ function FactBar({
           def &&
           research &&
           research.block !== 'Already done' && (
-            <button
-              type="button"
-              className="btn btn-small"
-              disabled={research.block !== null}
-              title={research.block ?? def.detail}
-              onClick={() => {
-                onResearch(research.kind);
-              }}
-            >
-              {def.label} · {gbp(def.cost)} ·{' '}
-              {research.months === 1 ? '1 month' : `${research.months} months`}
-            </button>
+            <>
+              {/* The visible label names the button; the detail (or why it's blocked) is its
+                  description, so screen readers don't announce the tooltip as its name. */}
+              <button
+                type="button"
+                className="btn btn-small"
+                disabled={research.block !== null}
+                title={research.block ?? def.detail}
+                aria-describedby={detailId}
+                onClick={() => {
+                  onResearch(research.kind);
+                }}
+              >
+                {def.label} · {gbp(def.cost)} ·{' '}
+                {research.months === 1 ? '1 month' : `${research.months} months`}
+              </button>
+              <span id={detailId} className="visually-hidden">
+                {research.block ?? def.detail}
+              </span>
+            </>
           )
         )}
       </div>
@@ -367,14 +382,67 @@ const AD_COLOUR = '#C2410C';
  */
 function adCosts(state: GameState) {
   const { ops, knowledge } = state;
-  const demand = expectedDemand(ops, believedFacts(knowledge));
+  const facts = believedFacts(knowledge);
+  const demand = expectedDemand(ops, facts);
   const units = Math.max(1, demand.web);
   return {
     demand,
+    /** Demand capped by the stock that can go out this month, as the month sells it. */
+    sales: expectedSales(ops, facts),
     units,
     perSale: ops.adBudget / units,
     perCustomer: demand.adBuyers > 0 ? ops.adBudget / demand.adBuyers : 0,
   };
+}
+
+/** The Price card's forecast sentence: demand at this price, and the stock cap once it bites. */
+function SalesForecast({
+  state,
+  demand,
+  sales,
+}: {
+  state: GameState;
+  demand: DemandBreakdown;
+  sales: ExpectedSales;
+}) {
+  const shops = state.ops.retailActive;
+  const wanted = demand.web + (shops ? demand.retail : 0);
+  const sellable = sales.web + (shops ? sales.retail : 0);
+  // Before anything is on its way there is no stock to cap by: show demand alone.
+  const capped = (state.stats.launchMonth !== null || sales.stock > 0) && sellable < wanted - 0.5;
+  if (!capped) {
+    return (
+      <>
+        At this price you expect roughly <strong>{num(demand.web)}</strong> online sales a month
+        {shops ? ` plus ${num(demand.retail)} in shops` : ''}, if your estimates are right.
+      </>
+    );
+  }
+  return (
+    <>
+      At this price about <strong>{num(wanted)}</strong> people a month would buy
+      {shops ? ' online and in shops' : ' online'}, if your estimates are right.{' '}
+      {sales.stock > 0 ? (
+        <>
+          You have {num(sales.stock)} to sell this month, so expect about{' '}
+          <strong>{num(sellable)}</strong> sales.
+        </>
+      ) : (
+        <>You have nothing to sell this month.</>
+      )}
+    </>
+  );
+}
+
+/** Why recent sales differ from the forecast, when they clearly do. */
+function recentHint(recent: SalesSinceLaunch, demand: DemandBreakdown): string {
+  const forecast = demand.web + demand.retail;
+  if (recent.soldOut) return 'You ran out of stock in some of those months.';
+  if (forecast > recent.perMonth * 1.25)
+    return 'That is well below the forecast, so your estimates may be optimistic.';
+  if (forecast < recent.perMonth * 0.8)
+    return 'That is above the forecast, so your estimates may be cautious.';
+  return '';
 }
 
 export function PricePanel({
@@ -385,7 +453,8 @@ export function PricePanel({
   onPrice: (price: number) => void;
 }) {
   const { ops } = state;
-  const { demand, perSale: adPerSale } = adCosts(state);
+  const { demand, sales, perSale: adPerSale } = adCosts(state);
+  const recent = recentSalesSinceLaunch(state);
   // The same per-unit figures as the business case and the warehouse.
   const unit = unitEconomics(state);
   const parts = [
@@ -414,11 +483,16 @@ export function PricePanel({
       <div className="row" style={{ gap: 24, alignItems: 'center' }}>
         <PriceStepper price={ops.price} onPrice={onPrice} />
         <span className="hint" style={{ flex: '1 1 200px' }}>
-          At this price you expect roughly <strong>{num(demand.web)}</strong> online sales a month
-          {ops.retailActive ? ` plus ${num(demand.retail)} in shops` : ''}, if your estimates are
-          right.
+          <SalesForecast state={state} demand={demand} sales={sales} />
         </span>
       </div>
+      {recent && (
+        <span className="hint">
+          {recent.months === 1 ? 'Last month' : `Last ${String(recent.months)} months`}: you sold{' '}
+          <strong>{num(recent.perMonth)}</strong> a month
+          {ops.retailActive ? ' online and in shops' : ''}. {recentHint(recent, demand)}
+        </span>
+      )}
       <span className="hint">
         Where {gbp(ops.price)} goes, per unit sold online (your estimates)
       </span>

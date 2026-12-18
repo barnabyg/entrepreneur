@@ -153,6 +153,40 @@ export function expectedDemand(ops: Ops, facts: Facts, adBudget = ops.adBudget):
   return { web: organic + adBuyers + wordOfMouth, retail, adBuyers, organic, wordOfMouth };
 }
 
+/** Units that can go out this month: stock on hand plus orders arriving this month, after
+ * crowdfunding backers are shipped. The same order `simulateMonth` works in. */
+export function sellableStock(ops: Ops): number {
+  const arriving = ops.orders
+    .filter((o) => o.arrivesMonth <= ops.month)
+    .reduce((n, o) => n + o.qty, 0);
+  return Math.max(0, ops.stock + arriving - ops.owedUnits);
+}
+
+export interface ExpectedSales {
+  /** What people would buy, as if stock were unlimited. */
+  demand: DemandBreakdown;
+  /** Units that can go out this month (`sellableStock`). */
+  stock: number;
+  /** Expected online sales: demand, capped by stock. */
+  web: number;
+  /** Expected shop sales: demand, capped by the stock left after online sales. */
+  retail: number;
+}
+
+/**
+ * Expected sales this month before noise, as `simulateMonth` makes them: online first, then shops,
+ * each capped by the stock that can go out. With nothing to sell the player's ads are paused, so
+ * they buy nobody. `expectedDemand` alone is demand, not sales, and overstates sales whenever
+ * stock runs short.
+ */
+export function expectedSales(ops: Ops, facts: Facts): ExpectedSales {
+  const stock = sellableStock(ops);
+  const demand = expectedDemand(ops, facts, stock > 0 ? ops.adBudget : 0);
+  const web = Math.min(stock, demand.web);
+  const retail = Math.min(stock - web, demand.retail);
+  return { demand, stock, web, retail };
+}
+
 /** Multiplicative lognormal noise with mean 1. */
 export function noiseFactor(z: number): number {
   return Math.exp(SALES_NOISE * z - (SALES_NOISE * SALES_NOISE) / 2);

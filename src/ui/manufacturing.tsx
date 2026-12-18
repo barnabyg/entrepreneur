@@ -270,7 +270,7 @@ export function MethodModal({
   const picked = product.methods.find((m) => m.id === pick);
   const block = canChooseMethod(state, pick);
   return (
-    <Modal label="Choose how it is made">
+    <Modal label="Choose how it is made" onClose={onClose}>
       <div className="modal-head">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <span className="kicker">MANUFACTURING</span>
