@@ -131,7 +131,16 @@ function Game({
   const deferredGame = useDeferredValue(game);
   const bills = useMemo(() => scheduledBills(deferredGame), [deferredGame]);
   const fan = useMemo(
-    () => forecastCash(deferredGame.ops, deferredGame.knowledge, deferredGame.seed, 12, 140, bills),
+    () =>
+      forecastCash(
+        deferredGame.ops,
+        deferredGame.knowledge,
+        deferredGame.seed,
+        12,
+        140,
+        bills,
+        deferredGame.investor?.adFloor ?? null,
+      ),
     [deferredGame, bills],
   );
 
