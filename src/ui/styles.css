@@ -149,7 +149,8 @@ h3 {
   text-overflow: ellipsis;
 }
 
-@media (max-width: 1180px) {
+/* Narrower stat columns before the brand is squeezed below its name. */
+@media (max-width: 1320px) {
   .topbar {
     grid-template-columns: minmax(0, 1fr) 124px 136px 100px 84px 100px 132px auto;
     column-gap: 14px;
