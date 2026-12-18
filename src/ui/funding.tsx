@@ -1,4 +1,5 @@
 import { motion } from 'motion/react';
+import { useState } from 'react';
 import {
   askFamily,
   canAskFamily,
@@ -34,6 +35,8 @@ export function FundingStage({
   const offer = familyOffer(state);
   const familyBlock = canAskFamily(state);
   const quitBlock = canQuitDayJob(state);
+  // Quitting can't be undone, so the button asks first.
+  const [confirmQuit, setConfirmQuit] = useState(false);
   const prototype = state.prototype.status === 'done';
   return (
     <div className="routes">
@@ -47,17 +50,47 @@ export function FundingStage({
         {dayJob ? (
           <>
             <span className="route-catch">Slow, and a rival may launch first.</span>
-            <button
-              type="button"
-              className="btn btn-small"
-              disabled={quitBlock !== null}
-              title={quitBlock ?? undefined}
-              onClick={() => {
-                update(quitDayJob);
-              }}
-            >
-              Quit and go full time
-            </button>
+            {confirmQuit && quitBlock === null ? (
+              <div role="group" aria-label="Confirm quitting the day job">
+                <span className="route-catch">
+                  Are you sure? The {gbp(DAY_JOB_INCOME)}/month salary stops for good. Every stage
+                  then goes at normal pace.
+                </span>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn btn-small btn-primary"
+                    onClick={() => {
+                      setConfirmQuit(false);
+                      update(quitDayJob);
+                    }}
+                  >
+                    Quit for good
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-small"
+                    onClick={() => {
+                      setConfirmQuit(false);
+                    }}
+                  >
+                    Keep the job
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-small"
+                disabled={quitBlock !== null}
+                title={quitBlock ?? undefined}
+                onClick={() => {
+                  setConfirmQuit(true);
+                }}
+              >
+                Quit and go full time
+              </button>
+            )}
           </>
         ) : (
           <span className="route-catch">No salary coming in any more.</span>

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { stockOutlook, stockRunsShort, type StockOutlook } from '../engine/autoReorder';
 import { expectedDemand } from '../engine/economics';
 import {
@@ -272,6 +272,7 @@ function FactBar({
   const level = confidence(estimate);
   const levelText = { guess: 'Guess', rough: 'Rough idea', solid: 'Fairly sure' }[level];
   const def = research ? RESEARCH[research.kind] : null;
+  const detailId = useId();
   return (
     <div className="fact">
       <div className="fact-top">
@@ -296,18 +297,26 @@ function FactBar({
           def &&
           research &&
           research.block !== 'Already done' && (
-            <button
-              type="button"
-              className="btn btn-small"
-              disabled={research.block !== null}
-              title={research.block ?? def.detail}
-              onClick={() => {
-                onResearch(research.kind);
-              }}
-            >
-              {def.label} · {gbp(def.cost)} ·{' '}
-              {research.months === 1 ? '1 month' : `${research.months} months`}
-            </button>
+            <>
+              {/* The visible label names the button; the detail (or why it's blocked) is its
+                  description, so screen readers don't announce the tooltip as its name. */}
+              <button
+                type="button"
+                className="btn btn-small"
+                disabled={research.block !== null}
+                title={research.block ?? def.detail}
+                aria-describedby={detailId}
+                onClick={() => {
+                  onResearch(research.kind);
+                }}
+              >
+                {def.label} · {gbp(def.cost)} ·{' '}
+                {research.months === 1 ? '1 month' : `${research.months} months`}
+              </button>
+              <span id={detailId} className="visually-hidden">
+                {research.block ?? def.detail}
+              </span>
+            </>
           )
         )}
       </div>

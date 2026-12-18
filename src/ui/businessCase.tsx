@@ -150,7 +150,7 @@ export function BusinessCaseModal({
   const product = productById(state.productId);
   const weak = c.assumptions.filter((a) => a.weak).length;
   return (
-    <Modal label="Business case">
+    <Modal label="Business case" onClose={onClose}>
       <div className="modal-head">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 560 }}>
           <span className="kicker">BUSINESS CASE · AS {funder.audience} SEES IT</span>

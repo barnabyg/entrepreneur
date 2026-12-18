@@ -130,7 +130,7 @@ export function DesignModal({
   const changing = current !== null;
 
   return (
-    <Modal label="Choose a material">
+    <Modal label="Choose a material" onClose={onClose}>
       <div className="modal-head">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <span className="kicker">{changing ? 'CHANGE MATERIAL' : 'DESIGN'}</span>
