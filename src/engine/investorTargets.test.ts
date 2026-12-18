@@ -28,6 +28,8 @@ function point(month: number, revenue: number): HistoryPoint {
     operatingProfit: 0,
     recurringCashFlow: 0,
     unitsSold: 0,
+    unitsWeb: 0,
+    unitsRetail: 0,
     stock: 0,
     luck: null,
   };

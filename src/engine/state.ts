@@ -125,7 +125,10 @@ export interface HistoryPoint {
   operatingProfit: number;
   /** Cash change from running the business, excluding one-offs like stock and research. */
   recurringCashFlow: number;
+  /** Units sold online plus in shops: `unitsWeb + unitsRetail`. Backers' units are not sales. */
   unitsSold: number;
+  unitsWeb: number;
+  unitsRetail: number;
   stock: number;
   luck: number | null;
 }

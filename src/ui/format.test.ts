@@ -11,6 +11,8 @@ const point = (month: number, unitsSold: number): HistoryPoint => ({
   operatingProfit: 0,
   recurringCashFlow: 0,
   unitsSold,
+  unitsWeb: unitsSold,
+  unitsRetail: 0,
   stock: 0,
   luck: null,
 });

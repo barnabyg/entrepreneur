@@ -26,6 +26,8 @@ function month(m: number, operatingProfit: number): HistoryPoint {
     operatingProfit,
     recurringCashFlow: 0,
     unitsSold: 0,
+    unitsWeb: 0,
+    unitsRetail: 0,
     stock: 0,
     luck: null,
   };

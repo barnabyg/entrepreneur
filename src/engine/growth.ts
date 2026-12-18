@@ -44,8 +44,10 @@ export function recentSales(s: { history: readonly { unitsSold: number }[] }): n
 }
 
 export interface SalesSinceLaunch {
-  /** Average units sold a month (online and in shops) over `months`. */
-  perMonth: number;
+  /** Average units sold online a month over `months`. */
+  online: number;
+  /** Average units sold in shops a month over `months`: 0 without a shop deal. */
+  shops: number;
   /** Months averaged: the last three since launch, or fewer just after it. */
   months: number;
   /** True when any of those months ended with no stock left. */
@@ -54,7 +56,7 @@ export interface SalesSinceLaunch {
 
 /** Recent actual sales since launch, to set beside the forecast. Null before launch. */
 export function recentSalesSinceLaunch(s: {
-  history: readonly { month: number; unitsSold: number; stock: number }[];
+  history: readonly { month: number; unitsWeb: number; unitsRetail: number; stock: number }[];
   stats: { launchMonth: number | null };
 }): SalesSinceLaunch | null {
   const launch = s.stats.launchMonth;
@@ -62,7 +64,8 @@ export function recentSalesSinceLaunch(s: {
   const recent = s.history.filter((h) => h.month >= launch).slice(-3);
   if (recent.length === 0) return null;
   return {
-    perMonth: recent.reduce((sum, h) => sum + h.unitsSold, 0) / recent.length,
+    online: recent.reduce((sum, h) => sum + h.unitsWeb, 0) / recent.length,
+    shops: recent.reduce((sum, h) => sum + h.unitsRetail, 0) / recent.length,
     months: recent.length,
     soldOut: recent.some((h) => h.stock === 0),
   };

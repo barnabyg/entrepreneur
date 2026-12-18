@@ -491,6 +491,8 @@ export function endMonth(state: GameState): { state: GameState; report: MonthRep
     operatingProfit: core.operatingProfit,
     recurringCashFlow: core.cashFlow + core.balancePaid,
     unitsSold: sold,
+    unitsWeb: core.unitsWeb,
+    unitsRetail: core.unitsRetail,
     stock: s.ops.stock,
     luck,
   });

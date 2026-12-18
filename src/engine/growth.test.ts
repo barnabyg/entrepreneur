@@ -349,7 +349,12 @@ describe('skip to the next decision', () => {
 });
 
 describe('recentSalesSinceLaunch', () => {
-  const point = (month: number, unitsSold: number, stock = 100) => ({ month, unitsSold, stock });
+  const point = (month: number, unitsWeb: number, stock = 100, unitsRetail = 0) => ({
+    month,
+    unitsWeb,
+    unitsRetail,
+    stock,
+  });
 
   it('is null before launch', () => {
     expect(recentSalesSinceLaunch({ history: [point(1, 0)], stats: { launchMonth: null } })).toBe(
@@ -360,15 +365,40 @@ describe('recentSalesSinceLaunch', () => {
   it('averages the last three months since launch, ignoring months before it', () => {
     const history = [point(3, 0), point(4, 0), point(5, 300), point(6, 600)];
     expect(recentSalesSinceLaunch({ history, stats: { launchMonth: 5 } })).toEqual({
-      perMonth: 450,
+      online: 450,
+      shops: 0,
       months: 2,
       soldOut: false,
     });
     history.push(point(7, 900, 0), point(8, 300));
     expect(recentSalesSinceLaunch({ history, stats: { launchMonth: 5 } })).toEqual({
-      perMonth: 600,
+      online: 600,
+      shops: 0,
       months: 3,
       soldOut: true,
     });
+  });
+
+  it('keeps online and shop sales apart', () => {
+    const history = [point(5, 400, 100, 100), point(6, 200, 100, 300)];
+    expect(recentSalesSinceLaunch({ history, stats: { launchMonth: 5 } })).toEqual({
+      online: 300,
+      shops: 200,
+      months: 2,
+      soldOut: false,
+    });
+  });
+});
+
+describe('month history', () => {
+  it('records online and shop sales apart, adding up to the units sold', () => {
+    const s = quietShop();
+    s.ops.retailActive = true;
+    const { state, report } = endMonth(s);
+    const last = state.history.at(-1);
+    expect(last?.unitsWeb).toBe(report.core.unitsWeb);
+    expect(last?.unitsRetail).toBe(report.core.unitsRetail);
+    expect(report.core.unitsRetail).toBeGreaterThan(0);
+    expect((last?.unitsWeb ?? 0) + (last?.unitsRetail ?? 0)).toBe(last?.unitsSold);
   });
 });

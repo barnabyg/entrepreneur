@@ -434,14 +434,16 @@ function SalesForecast({
   );
 }
 
-/** Why recent sales differ from the forecast, when they clearly do. */
+/**
+ * Why recent online sales differ from the online forecast, when they clearly do. Online only:
+ * price and ads drive it, while shop sales also depend on the shop deal.
+ */
 function recentHint(recent: SalesSinceLaunch, demand: DemandBreakdown): string {
-  const forecast = demand.web + demand.retail;
   if (recent.soldOut) return 'You ran out of stock in some of those months.';
-  if (forecast > recent.perMonth * 1.25)
-    return 'That is well below the forecast, so your estimates may be optimistic.';
-  if (forecast < recent.perMonth * 0.8)
-    return 'That is above the forecast, so your estimates may be cautious.';
+  if (demand.web > recent.online * 1.25)
+    return 'Online that is well below the forecast, so your estimates may be optimistic.';
+  if (demand.web < recent.online * 0.8)
+    return 'Online that is above the forecast, so your estimates may be cautious.';
   return '';
 }
 
@@ -489,8 +491,9 @@ export function PricePanel({
       {recent && (
         <span className="hint">
           {recent.months === 1 ? 'Last month' : `Last ${String(recent.months)} months`}: you sold{' '}
-          <strong>{num(recent.perMonth)}</strong> a month
-          {ops.retailActive ? ' online and in shops' : ''}. {recentHint(recent, demand)}
+          <strong>{num(recent.online)}</strong> a month online
+          {ops.retailActive || recent.shops > 0 ? ` and ${num(recent.shops)} in shops` : ''}.{' '}
+          {recentHint(recent, demand)}
         </span>
       )}
       <span className="hint">
