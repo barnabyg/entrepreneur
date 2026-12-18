@@ -122,6 +122,62 @@ describe('accepting Marta', () => {
   });
 });
 
+describe('the tracker during a checkpoint window', () => {
+  /** Marta in month 8 (checkpoint 14, target £3,000); sales slump in the checkpoint month, as
+   * in the playtest that found the run rate and the verdict disagreeing. */
+  function inCheckpointMonth(): GameState {
+    const s = withMarta(8, 5);
+    s.history.push(point(11, 4_000), point(12, 3_500), point(13, 3_000));
+    s.ops.month = 14;
+    return s;
+  }
+
+  it('in the checkpoint month, shows what the checkpoint will count, not the run rate', () => {
+    const s = inCheckpointMonth();
+    const [tracker] = pendingCheckpoints(s);
+    // The run rate (months 11–13) clears the target, yet the checkpoint averages 12–14.
+    expect(tracker?.average).toBe(3_500);
+    expect(tracker).toMatchObject({ month: 14, counted: 6_500, monthsLeft: 1, needed: 2_500 });
+    expect(tracker?.progress).toBe('months 12–14 count: £6,500 so far; this month needs £2,500');
+
+    const slump = structuredClone(s);
+    slump.ops.month = 15;
+    evaluateCheckpoints(slump, 14, 1_500);
+    const verdict = slump.investor?.checkpoints[0];
+    expect(verdict?.average).toBeCloseTo(((tracker?.counted ?? 0) + 1_500) / 3);
+    expect(verdict?.status).toBe('missed');
+  });
+
+  it("selling exactly what the tracker says is needed meets the target, a pound less doesn't", () => {
+    for (const [extra, status] of [
+      [0, 'met'],
+      [-1, 'missed'],
+    ] as const) {
+      const s = inCheckpointMonth();
+      const needed = pendingCheckpoints(s)[0]?.needed ?? 0;
+      s.ops.month = 15;
+      evaluateCheckpoints(s, 14, needed + extra);
+      expect(s.investor?.checkpoints[0]?.status).toBe(status);
+    }
+  });
+
+  it('labels the run rate before the window opens, and spreads the need once it has', () => {
+    const s = withMarta(8, 5);
+    s.history.push(point(9, 1_000), point(10, 2_000), point(11, 3_000));
+    s.ops.month = 12;
+    expect(pendingCheckpoints(s)[0]?.progress).toBe(
+      'months 12–14 count; months 12–14 need £3,000 a month',
+    );
+    s.ops.month = 11;
+    expect(pendingCheckpoints(s)[0]?.progress).toBe('last 3 months: £1,000 a month');
+    s.history.push(point(12, 10_000));
+    s.ops.month = 13;
+    expect(pendingCheckpoints(s)[0]?.progress).toBe(
+      'months 12–14 count: £10,000 so far, target reached',
+    );
+  });
+});
+
 describe('checkpoint results', () => {
   /** Marta in month 8; the checkpoint month 14 is played with `revenue` in each of 12–14. */
   function atFirstCheckpoint(revenue: number): GameState {
