@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { careful, reckless, type Strategy } from './bots';
 import { scheduledBills } from './bills';
-import { CASH_LABELS, cashMonth } from './cashflow';
+import { CASH_LABELS, cashMonth, cashTotals, lastMonthSummary } from './cashflow';
 import { buyResearch, endMonth, newGame, STARTING_CASH } from './game';
 import type { GameState } from './state';
 
@@ -106,5 +106,25 @@ describe('monthly cash breakdown', () => {
     expect(labels.filter((l) => /fee/i.test(l))).toHaveLength(3);
     expect(CASH_LABELS.fees).toMatch(/crowdfunding/i);
     expect(CASH_LABELS.marketplace).toMatch(/marketplace/i);
+  });
+});
+
+describe('last month in one line', () => {
+  it('is left out before any month is played', () => {
+    expect(lastMonthSummary(newGame('sprig', 1))).toBeNull();
+  });
+
+  it('matches the breakdown of the latest month, running costs included', () => {
+    let s = endMonth(buyResearch(newGame('sprig', 1), 'desk')).state;
+    expect(lastMonthSummary(s)).toEqual({ month: 1, in: 1_300, out: 3_500, runningCosts: 3_000 });
+    s = endMonth(s).state;
+    const month = cashMonth(s, 2);
+    if (!month) throw new Error('month 2 was not filed');
+    const overhead = month.lines.find((l) => l.category === 'overhead');
+    expect(lastMonthSummary(s)).toEqual({
+      month: 2,
+      ...cashTotals(month),
+      runningCosts: -(overhead?.amount ?? 0),
+    });
   });
 });

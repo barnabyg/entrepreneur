@@ -22,7 +22,7 @@ import { ownershipNote } from '../engine/investorTargets';
 import { PRODUCTS, productById } from '../engine/products';
 import { CASH_WARNING } from '../engine/skipAhead';
 import type { GameState, LaunchResult, MonthReport } from '../engine/state';
-import { CashBreakdown } from './cashBreakdown';
+import { CashBreakdown, CashSummary } from './cashBreakdown';
 import { CashChart, SalesChart } from './charts';
 import { Collapsible } from './collapsible';
 import { ComingUp } from './comingUp';
@@ -277,7 +277,11 @@ function Game({
                 maxMonths={24}
               />
               <TaxCalendar state={game} />
-              <Collapsible storageKey="cash-breakdown" label="Last month's cash, line by line">
+              <Collapsible
+                storageKey="cash-breakdown"
+                label="Last month's cash, line by line"
+                summary={game.cashbook.months.length > 0 ? <CashSummary state={game} /> : undefined}
+              >
                 <CashBreakdown state={game} />
               </Collapsible>
             </section>

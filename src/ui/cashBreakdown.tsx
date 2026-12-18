@@ -1,10 +1,32 @@
 import { useState } from 'react';
-import { CASH_LABELS, CASH_NOTES, cashMonth, cashTotals, type CashMonth } from '../engine/cashflow';
+import {
+  CASH_LABELS,
+  CASH_NOTES,
+  cashMonth,
+  cashTotals,
+  lastMonthSummary,
+  type CashMonth,
+} from '../engine/cashflow';
 import type { GameState } from '../engine/state';
 import { gbp, gbpK } from './format';
 import './cashBreakdown.css';
 
 const signed = (n: number) => `${n > 0 ? '+' : ''}${gbp(n)}`;
+
+/**
+ * The folded breakdown's one line: last month's money in, out and running costs, from the
+ * same filed month as the breakdown. Nothing before the first month is played.
+ */
+export function CashSummary({ state }: { state: GameState }) {
+  const m = lastMonthSummary(state);
+  if (!m) return null;
+  return (
+    <>
+      Month {m.month}: in {gbp(m.in)} · out {gbp(m.out)} · {CASH_LABELS.overhead.toLowerCase()}{' '}
+      {gbp(m.runningCosts)}
+    </>
+  );
+}
 
 /**
  * Where last month's cash went: a waterfall from opening to closing cash, one row per named
