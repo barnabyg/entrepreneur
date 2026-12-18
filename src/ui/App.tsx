@@ -31,7 +31,8 @@ import { MethodModal } from './manufacturing';
 import { CrowdfundModal, EventModal, OrderModal, ResultReveal } from './modals';
 import { Playback, Toasts, VISIBLE_TOASTS, type ToastItem } from './overlays';
 import {
-  EconomicsPanel,
+  AdsPanel,
+  PricePanel,
   FeedPanel,
   KnowledgePanel,
   MentorCard,
@@ -285,11 +286,14 @@ function Game({
             />
           </div>
           <div className="row">
-            <EconomicsPanel
+            <PricePanel
               state={game}
               onPrice={(p) => {
                 update((g) => setPrice(g, p));
               }}
+            />
+            <AdsPanel
+              state={game}
               onAds={(b) => {
                 update((g) => setAdBudget(g, b));
               }}

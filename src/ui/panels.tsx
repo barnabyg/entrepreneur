@@ -333,23 +333,19 @@ export function KnowledgePanel({
 
 // ---------- Price, ads and unit economics ----------
 
-export function EconomicsPanel({
+export function PricePanel({
   state,
   onPrice,
-  onAds,
 }: {
   state: GameState;
   onPrice: (price: number) => void;
-  onAds: (budget: number) => void;
 }) {
   const { ops, knowledge } = state;
-  const floor = adFloor(state);
   const demand = expectedDemand(ops, believedFacts(knowledge));
   const units = Math.max(1, demand.web);
   // The same per-unit figures as the business case and the warehouse.
   const unit = unitEconomics(state);
   const adPerSale = ops.adBudget / units;
-  const adPerCustomer = demand.adBuyers > 0 ? ops.adBudget / demand.adBuyers : 0;
   const parts = [
     ...(unit.vat > 0 ? [{ label: 'VAT', value: unit.vat, colour: VAT_COLOUR }] : []),
     {
@@ -362,47 +358,24 @@ export function EconomicsPanel({
       ? [{ label: 'Marketplace fee', value: unit.marketplace, colour: '#EA580C' }]
       : []),
     ...(unit.returns >= 0.5 ? [{ label: 'Returns', value: unit.returns, colour: '#9CA3AF' }] : []),
-    { label: 'Ads ÷ all sales', value: adPerSale, colour: '#C2410C' },
+    { label: 'Ads ÷ all sales', value: adPerSale, colour: AD_COLOUR },
   ];
   const costs = parts.reduce((a, p) => a + p.value, 0);
   const profit = ops.price - costs;
   const total = Math.max(ops.price, costs);
   return (
-    <section className="card grow-1" aria-label="Price and marketing">
+    <section className="card grow-2" aria-label="Price">
       <div className="card-head">
-        <h2>Price and ads</h2>
+        <h2>Price</h2>
         <span className="hint">Changes apply to this month</span>
       </div>
-      <div className="row" style={{ gap: 24 }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span className="hint">Price</span>
-          <PriceStepper price={ops.price} onPrice={onPrice} />
-        </div>
-        <div style={{ flex: '1 1 200px', display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <label className="hint" htmlFor="ad-budget">
-            Ad budget per month
-          </label>
-          <span className="big-number" style={{ textAlign: 'left' }}>
-            {gbp(ops.adBudget)}
-          </span>
-          <input
-            id="ad-budget"
-            type="range"
-            min={floor}
-            max={10000}
-            step={250}
-            value={ops.adBudget}
-            onChange={(e) => {
-              onAds(Number(e.target.value));
-            }}
-          />
-          {floor > 0 && (
-            <span className="hint">
-              Marta insists on at least {gbp(floor)} a month after a missed target, until the end of
-              month {state.investor?.adFloor?.untilMonth}.
-            </span>
-          )}
-        </div>
+      <div className="row" style={{ gap: 24, alignItems: 'center' }}>
+        <PriceStepper price={ops.price} onPrice={onPrice} />
+        <span className="hint" style={{ flex: '1 1 200px' }}>
+          At this price you expect roughly <strong>{num(demand.web)}</strong> online sales a month
+          {ops.retailActive ? ` plus ${num(demand.retail)} in shops` : ''}, if your estimates are
+          right.
+        </span>
       </div>
       <span className="hint">
         Where {gbp(ops.price)} goes, per unit sold online (your estimates)
@@ -429,12 +402,61 @@ export function EconomicsPanel({
           {profit > 0 ? `Profit ${gbp(profit)}` : `Loss ${gbp(-profit)}`}
         </span>
       </div>
+    </section>
+  );
+}
+
+/** The ads slice in the price bar, and the same colour on the ads card. */
+const AD_COLOUR = '#C2410C';
+
+export function AdsPanel({ state, onAds }: { state: GameState; onAds: (budget: number) => void }) {
+  const { ops, knowledge } = state;
+  const floor = adFloor(state);
+  const demand = expectedDemand(ops, believedFacts(knowledge));
+  const units = Math.max(1, demand.web);
+  const adPerSale = ops.adBudget / units;
+  const adPerCustomer = demand.adBuyers > 0 ? ops.adBudget / demand.adBuyers : 0;
+  return (
+    <section className="card grow-1" aria-label="Ads">
+      <div className="card-head">
+        <h2>Ads</h2>
+        <span className="hint">Changes apply to this month</span>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <label className="hint" htmlFor="ad-budget">
+          Ad budget per month
+        </label>
+        <span className="big-number" style={{ textAlign: 'left' }}>
+          {gbp(ops.adBudget)}
+        </span>
+        <input
+          id="ad-budget"
+          type="range"
+          min={floor}
+          max={10000}
+          step={250}
+          value={ops.adBudget}
+          onChange={(e) => {
+            onAds(Number(e.target.value));
+          }}
+        />
+        {floor > 0 && (
+          <span className="hint">
+            Marta insists on at least {gbp(floor)} a month after a missed target, until the end of
+            month {state.investor?.adFloor?.untilMonth}.
+          </span>
+        )}
+      </div>
       <span className="hint">
-        At this price you expect roughly <strong>{num(demand.web)}</strong> online sales a month
-        {ops.retailActive ? ` plus ${num(demand.retail)} in shops` : ''}, if your estimates are
-        right.
-        {adPerCustomer > 0 &&
-          ` Each ad-driven customer costs about ${gbp(adPerCustomer)}; spread over all ${num(units)} sales, including those who find you anyway, ads cost ${gbp(adPerSale)} a sale.`}
+        {adPerCustomer > 0 ? (
+          <>
+            Each ad-driven customer costs about <strong>{gbp(adPerCustomer)}</strong>. Spread over
+            all {num(units)} expected online sales, including those who find you anyway, ads cost{' '}
+            <strong style={{ color: AD_COLOUR }}>{gbp(adPerSale)}</strong> a sale.
+          </>
+        ) : (
+          'With no ad budget, only people who find you anyway will buy.'
+        )}
       </span>
     </section>
   );
