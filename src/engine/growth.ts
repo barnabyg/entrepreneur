@@ -45,9 +45,9 @@ export function recentSales(s: { history: readonly { unitsSold: number }[] }): n
 
 export interface SalesSinceLaunch {
   /** Average units sold online a month over `months`. */
-  online: number;
+  web: number;
   /** Average units sold in shops a month over `months`: 0 without a shop deal. */
-  shops: number;
+  retail: number;
   /** Months averaged: the last three since launch, or fewer just after it. */
   months: number;
   /** True when any of those months ended with no stock left. */
@@ -64,8 +64,8 @@ export function recentSalesSinceLaunch(s: {
   const recent = s.history.filter((h) => h.month >= launch).slice(-3);
   if (recent.length === 0) return null;
   return {
-    online: recent.reduce((sum, h) => sum + h.unitsWeb, 0) / recent.length,
-    shops: recent.reduce((sum, h) => sum + h.unitsRetail, 0) / recent.length,
+    web: recent.reduce((sum, h) => sum + h.unitsWeb, 0) / recent.length,
+    retail: recent.reduce((sum, h) => sum + h.unitsRetail, 0) / recent.length,
     months: recent.length,
     soldOut: recent.some((h) => h.stock === 0),
   };

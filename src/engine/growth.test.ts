@@ -365,15 +365,15 @@ describe('recentSalesSinceLaunch', () => {
   it('averages the last three months since launch, ignoring months before it', () => {
     const history = [point(3, 0), point(4, 0), point(5, 300), point(6, 600)];
     expect(recentSalesSinceLaunch({ history, stats: { launchMonth: 5 } })).toEqual({
-      online: 450,
-      shops: 0,
+      web: 450,
+      retail: 0,
       months: 2,
       soldOut: false,
     });
     history.push(point(7, 900, 0), point(8, 300));
     expect(recentSalesSinceLaunch({ history, stats: { launchMonth: 5 } })).toEqual({
-      online: 600,
-      shops: 0,
+      web: 600,
+      retail: 0,
       months: 3,
       soldOut: true,
     });
@@ -382,8 +382,8 @@ describe('recentSalesSinceLaunch', () => {
   it('keeps online and shop sales apart', () => {
     const history = [point(5, 400, 100, 100), point(6, 200, 100, 300)];
     expect(recentSalesSinceLaunch({ history, stats: { launchMonth: 5 } })).toEqual({
-      online: 300,
-      shops: 200,
+      web: 300,
+      retail: 200,
       months: 2,
       soldOut: false,
     });

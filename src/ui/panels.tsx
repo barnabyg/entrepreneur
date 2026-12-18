@@ -440,9 +440,9 @@ function SalesForecast({
  */
 function recentHint(recent: SalesSinceLaunch, demand: DemandBreakdown): string {
   if (recent.soldOut) return 'You ran out of stock in some of those months.';
-  if (demand.web > recent.online * 1.25)
+  if (demand.web > recent.web * 1.25)
     return 'Online that is well below the forecast, so your estimates may be optimistic.';
-  if (demand.web < recent.online * 0.8)
+  if (demand.web < recent.web * 0.8)
     return 'Online that is above the forecast, so your estimates may be cautious.';
   return '';
 }
@@ -491,8 +491,8 @@ export function PricePanel({
       {recent && (
         <span className="hint">
           {recent.months === 1 ? 'Last month' : `Last ${String(recent.months)} months`}: you sold{' '}
-          <strong>{num(recent.online)}</strong> a month online
-          {ops.retailActive || recent.shops > 0 ? ` and ${num(recent.shops)} in shops` : ''}.{' '}
+          <strong>{num(recent.web)}</strong> a month online
+          {ops.retailActive || recent.retail > 0 ? ` and ${num(recent.retail)} in shops` : ''}.{' '}
           {recentHint(recent, demand)}
         </span>
       )}
