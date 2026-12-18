@@ -4,7 +4,7 @@ import type { FactId } from '../engine/products';
 
 import { num } from '../engine/format';
 
-export { capitalise, gbp, num, pct, pence, poundsPence } from '../engine/format';
+export { capitalise, gbp, midSentence, num, pct, pence, poundsPence } from '../engine/format';
 
 export const gbpK = (n: number): string => {
   const abs = Math.abs(n);

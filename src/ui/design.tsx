@@ -10,7 +10,7 @@ import { confidence, range90, type Estimate } from '../engine/knowledge';
 import { chosenMethod, leadTimeOutlook, toolingName, toolingReady } from '../engine/manufacturing';
 import { productById, type DesignFact, type MaterialDef } from '../engine/products';
 import type { GameState } from '../engine/state';
-import { capitalise, endOfMonth, gbp, formatFact, leadTimeText } from './format';
+import { capitalise, endOfMonth, gbp, formatFact, leadTimeText, midSentence } from './format';
 import { Modal } from './modals';
 import { ProductArt } from './widgets';
 
@@ -182,8 +182,8 @@ export function DesignModal({
           >
             {picked
               ? cost > 0
-                ? `Switch to ${picked.name.toLowerCase()} · ${gbp(cost)}`
-                : `Make it in ${picked.name.toLowerCase()}`
+                ? `Switch to ${midSentence(picked.name)} · ${gbp(cost)}`
+                : `Make it in ${midSentence(picked.name)}`
               : 'Choose'}
           </button>
         </div>
@@ -205,7 +205,7 @@ export function DesignStage({ state, onOpen }: { state: GameState; onOpen: () =>
   const canChange = state.prototype.status === 'done' && state.stats.unitsOrdered === 0;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}>
-      <span className="hint">Made of {material.name.toLowerCase()}.</span>
+      <span className="hint">Made of {midSentence(material.name)}.</span>
       {state.prototype.status === 'none' && (
         <button type="button" className="btn btn-small" onClick={onOpen}>
           Rethink material…

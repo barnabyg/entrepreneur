@@ -10,6 +10,7 @@ import { findLessons } from './postmortem';
 import { designTruth } from './designTruth';
 import { productById } from './products';
 import type { GameEvent, GameState } from './state';
+import { midSentence } from './format';
 
 function playOut(s: GameState, strategy: (s: GameState) => GameState = (x) => x): GameState {
   let state = s;
@@ -63,8 +64,8 @@ describe('lesson: a material that hurt margin or quality', () => {
     if (!worst || !top) throw new Error('needs three materials');
     const end = chooseMaterial(newGame('lumo', 9), worst.id);
     const lesson = findLessons(end).find((l) => l.title.includes('lost by choosing'));
-    expect(lesson?.title).toContain(worst.name.toLowerCase());
-    expect(lesson?.body).toContain(top.name.toLowerCase());
+    expect(lesson?.title).toContain(midSentence(worst.name));
+    expect(lesson?.body).toContain(midSentence(top.name));
   });
 
   it('stays quiet when the best material was chosen', () => {
