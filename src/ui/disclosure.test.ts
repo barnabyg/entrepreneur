@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readOpen, writeOpen } from './disclosure';
+import { isOpen, readOpen, writeOpen } from './disclosure';
 
 /** An in-memory stand-in with the same string-only contract as `localStorage`. */
 function memory(): Pick<Storage, 'getItem' | 'setItem'> {
@@ -32,6 +32,19 @@ describe('remembered open sections', () => {
     store.setItem('runway.open.funding', 'yes please');
     expect(readOpen(store, 'funding', true)).toBe(true);
     expect(readOpen(store, 'funding', false)).toBe(false);
+  });
+
+  it("lets this visit's choice win, but only for the key it was made for", () => {
+    const store = memory();
+    writeOpen(store, 'funding-routes:calm', false);
+    expect(
+      isOpen(store, 'funding-routes:calm', true, { key: 'funding-routes:calm', open: true }),
+    ).toBe(true);
+    // Closed while things were calm, then runway runs short: the urgent default applies again.
+    expect(
+      isOpen(store, 'funding-routes:urgent', true, { key: 'funding-routes:calm', open: false }),
+    ).toBe(true);
+    expect(isOpen(store, 'funding-routes:calm', true, null)).toBe(false);
   });
 
   it('carries on with defaults when the browser blocks storage', () => {

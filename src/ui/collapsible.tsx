@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
-import { readOpen, writeOpen } from './disclosure';
+import { isOpen, writeOpen, type Choice } from './disclosure';
 
 /** `localStorage`, or nothing when the browser refuses access to it. */
 function browserStore(): Pick<Storage, 'getItem' | 'setItem'> | null {
@@ -10,20 +10,15 @@ function browserStore(): Pick<Storage, 'getItem' | 'setItem'> | null {
   }
 }
 
-/**
- * Whether the section `key` is open: the player's choice this visit, else their remembered
- * choice, else `fallback`. The fallback is read every render, so a section can open itself when
- * the game reaches it, until the player says otherwise.
- */
+/** Whether the section `key` is open, and a setter that remembers the player's choice. */
 function useOpen(key: string, fallback: boolean): [boolean, (open: boolean) => void] {
-  const [choice, setChoice] = useState<boolean | null>(null);
+  const [choice, setChoice] = useState<Choice | null>(null);
   const store = browserStore();
-  const open = choice ?? (store ? readOpen(store, key, fallback) : fallback);
   return [
-    open,
-    (next) => {
-      setChoice(next);
-      if (store) writeOpen(store, key, next);
+    isOpen(store, key, fallback, choice),
+    (open) => {
+      setChoice({ key, open });
+      if (store) writeOpen(store, key, open);
     },
   ];
 }

@@ -64,6 +64,8 @@ export function Pipeline({
   const inTransit = state.ops.orders.length > 0;
   const protoBlock = canBuildPrototype(state);
   const crowdBlock = canCrowdfund(state);
+  const fundingUrgent =
+    current === 'funding' || (!done.funding && runway(state) < FUNDING_OPENS_AT_RUNWAY);
 
   // One entry per stage id: inserting a stage in `STAGES` makes TypeScript ask for it here.
   const stages: Record<StageId, { title: string; body: () => ReactNode }> = {
@@ -105,17 +107,17 @@ export function Pipeline({
     funding: {
       title: 'Funding',
       body: () => (
+        // Urgent and calm keep separate remembered choices: closing the routes while there was
+        // time does not stop them opening when the money starts to run out.
         <Collapsible
-          storageKey="funding-routes"
+          storageKey={`funding-routes:${fundingUrgent ? 'urgent' : 'calm'}`}
           label="Ways to raise money"
           summary={
             state.stats.investorTaken
               ? "Marta's targets are in here."
               : 'Family, grant, bank, angel, crowdfunding.'
           }
-          defaultOpen={
-            current === 'funding' || (!done.funding && runway(state) < FUNDING_OPENS_AT_RUNWAY)
-          }
+          defaultOpen={fundingUrgent}
         >
           <FundingStage state={state} update={update} onCrowdfund={onCrowdfund} />
         </Collapsible>
