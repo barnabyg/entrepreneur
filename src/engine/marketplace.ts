@@ -72,11 +72,15 @@ export function marketplaceOutlook(s: GameState): MarketplaceOutlook {
   const webUnits = demand.web + extraUnits;
   const feePerSale = (unit.price - unit.returns) * MARKETPLACE_FEE;
   const extraMargin = extraUnits * unit.margin;
-  const [extraMarginLow, extraMarginHigh] = range90({
+  // The range scales the margin by the market estimate's spread; a loss per unit makes the
+  // larger market the worse case, so order the ends.
+  const ends = range90({
     median: extraMargin,
     sigma: s.knowledge.market.sigma,
     source: s.knowledge.market.source,
   });
+  const extraMarginLow = Math.min(...ends);
+  const extraMarginHigh = Math.max(...ends);
   const fees = webUnits * MARKETPLACE_SHARE * feePerSale;
   return {
     organic: demand.organic,
