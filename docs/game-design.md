@@ -76,7 +76,7 @@ Shared screens render whatever the level module provides. For example, the dashb
 - Money moves on real timing: deposits paid up front, retailers paying 30–90 days after delivery, loan repayments monthly.
 - The cash chart shows history as a line and the future as a fan of likely outcomes under the current plan.
 - The cash chart should feel threatening when it should. It marks the projected **out-of-cash month** with a red line, shades the part of the fan below zero in red, and shows known future bills (tax, loan repayments, stock balances) as cliffs on the chart. The runway figure in the top bar pulses under three months.
-- A **monthly cash breakdown** under the cash chart names every pound that entered or left the bank in the month just played: sales, running costs (rent, tools, living costs), the day job, ads, stock deposits and stock balances, research, prototype and tooling, loans received and loan repayments (one line, the monthly payment the bills show, interest included), the crowdfunding fee, VAT, profit tax, grants and investment. It is a waterfall from opening to closing cash, and a strip of every month played lets the player look back. Opening cash plus the month's lines is always exactly the closing cash. Its line names match the bills and the price panel.
+- A **monthly cash breakdown** under the cash chart names every pound that entered or left the bank in the month just played: sales, running costs (rent, tools, living costs), the day job, ads, stock deposits and stock balances, research, prototype and tooling, loans received and loan repayments (one line, the monthly payment the bills show, interest included), the crowdfunding fee, VAT, profit tax, grants and investment. It is a waterfall from opening to closing cash, and a strip of every month played lets the player look back. Opening cash plus the month's lines is always exactly the closing cash. Its line names match the bills and the price panel. It is folded by default, behind one line under the chart and tax calendar, so the dashboard fits a laptop screen.
 
 #### 6.1.1 Tax
 
@@ -202,7 +202,7 @@ The example product in the mockups is the **Sprig herb keeper**, a container tha
 
 ### 8.2 Pipeline
 
-The pipeline is shown as a roadmap down the left of the dashboard, with the current stage highlighted and pending applications (grants, loans) shown as small icons beside it.
+The pipeline is shown as a roadmap down the left of the dashboard, with the current stage highlighted and pending applications (grants, loans) shown as small icons beside it. The funding routes fold under the Funding stage. They open by themselves when Funding is the current stage, or while no funding is secured and runway is under six months, so the player sees them before the money runs out.
 
 Above the roadmap, a **Coming up** card lists every pending timed item, grouped by the month it resolves and sorted earliest first: grant and bank decisions, research results, the prototype, the mould or tooling, stock deliveries, the product upgrade, a crowdfunding campaign closing, temporary sales boosts wearing off, tax and VAT bills, each loan's last repayment, and Marta's growth-target checkpoints. An item leaves the list once the month it resolves has been played. Every end time in the game is written the same way, by one shared formatter: "end of month N (in K months)", or "(this month)" for the current one. Everything timed resolves when a month ends, so the absolute month and the relative count always agree.
 

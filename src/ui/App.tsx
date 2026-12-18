@@ -276,11 +276,8 @@ function Game({
                 outOfCashMonth={outMonth}
                 maxMonths={24}
               />
-              <Collapsible
-                storageKey="cash-details"
-                label="Tax calendar and last month's cash, line by line"
-              >
-                <TaxCalendar state={game} />
+              <TaxCalendar state={game} />
+              <Collapsible storageKey="cash-breakdown" label="Last month's cash, line by line">
                 <CashBreakdown state={game} />
               </Collapsible>
             </section>
