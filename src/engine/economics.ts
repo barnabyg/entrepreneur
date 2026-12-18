@@ -21,6 +21,9 @@ export interface Order {
   unitCost: number;
   arrivesMonth: number;
   balanceDue: number;
+  /** The maker it was ordered from (a method id), which decides whether customs can hold it.
+   * An order without one is treated as made at home, with no customs exposure. */
+  method?: string;
 }
 
 export interface Receivable {

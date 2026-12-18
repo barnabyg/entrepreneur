@@ -10,6 +10,7 @@ import {
   planCheckpoints,
   startTargets,
 } from './investorTargets';
+import { customsExposedOrders, delayCustomsOrders } from './manufacturing';
 import { productById } from './products';
 import { stream, weightedPick, type Rng } from './rng';
 import {
@@ -328,7 +329,8 @@ const DECK: EventDef[] = [
   {
     kind: 'customsDelay',
     cooldown: 6,
-    weight: (s) => (s.ops.orders.length > 0 ? 1.2 : 0),
+    // Only shipments that cross a border: small batches and moulded parts are made at home.
+    weight: (s) => (customsExposedOrders(s).length > 0 ? 1.2 : 0),
     create: (s) => ({
       ...variant(s, 'customsDelay', [
         {
@@ -352,7 +354,7 @@ const DECK: EventDef[] = [
       luck: 'unlucky',
     }),
     onCreate: (s) => {
-      for (const order of s.ops.orders) order.arrivesMonth += 1;
+      delayCustomsOrders(s);
     },
   },
   {

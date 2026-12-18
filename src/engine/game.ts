@@ -267,6 +267,7 @@ export function placeOrder(state: GameState, qty: number): GameState {
     unitCost,
     arrivesMonth: s.ops.month + leadTime(s),
     balanceDue: balance,
+    ...(s.design.method === null ? {} : { method: s.design.method }),
   });
   s.stats.unitsOrdered += qty;
   if (!s.stats.firstOrder) {

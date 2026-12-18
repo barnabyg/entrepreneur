@@ -10,7 +10,7 @@
 
 import { moveCash } from './cashflow';
 import { gbp } from './format';
-import { ORDER_LEAD_TIME, unitCostFor } from './economics';
+import { ORDER_LEAD_TIME, unitCostFor, type Order } from './economics';
 import { raiseEvent, variant, type EventDef } from './events';
 import { stageMonths } from './pace';
 import { drawTruth, range90, refine, type Estimate } from './knowledge';
@@ -305,16 +305,29 @@ export const CUSTOMS_HOLD: EventDef = {
     data: {},
     luck: 'unlucky',
   }),
-  onCreate: (s) => {
-    for (const order of s.ops.orders) order.arrivesMonth += 1;
-  },
+  onCreate: delayCustomsOrders,
 };
+
+/** This run's true monthly customs risk for an order, from the maker it came from. Small
+ * batches and moulded parts are made at home, so they are never held. */
+function orderCustomsRisk(s: GameState, order: Order): number {
+  return order.method ? methodLogistics(s, order.method).customsRisk : 0;
+}
+
+/** Orders on the way that cross a border, so customs or a port can hold them up. */
+export function customsExposedOrders(s: GameState): Order[] {
+  return s.ops.orders.filter((o) => orderCustomsRisk(s, o) > 0);
+}
+
+/** Hold every order on the way that crosses a border for a month; home-made ones are untouched. */
+export function delayCustomsOrders(s: GameState): void {
+  for (const order of customsExposedOrders(s)) order.arrivesMonth += 1;
+}
 
 /** Month step (after events): long sea freight adds its own customs risk. */
 export function stepCustoms(s: GameState, ctx: MonthContext): void {
-  const method = chosenMethod(s);
-  const risk = method ? methodLogistics(s, method.id).customsRisk : 0;
-  if (risk <= 0 || s.ops.orders.length === 0) return;
+  const risk = Math.max(0, ...customsExposedOrders(s).map((o) => orderCustomsRisk(s, o)));
+  if (risk <= 0) return;
   if (ctx.events.some((e) => e.kind === 'customsDelay')) return;
   const rng = stream(s.seed, 'manufacturing', 'customs', ctx.month);
   if (rng() >= risk) return;
