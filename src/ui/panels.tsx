@@ -358,6 +358,25 @@ export function KnowledgePanel({
 
 // ---------- Price, ads and unit economics ----------
 
+/** The ads slice in the price bar, and the same colour on the ads card. */
+const AD_COLOUR = '#C2410C';
+
+/**
+ * Expected demand at today's price and ads, and what ads cost per sale and per ad-driven
+ * customer. The price bar's ads slice and the Ads card's per-sale figure are the same number.
+ */
+function adCosts(state: GameState) {
+  const { ops, knowledge } = state;
+  const demand = expectedDemand(ops, believedFacts(knowledge));
+  const units = Math.max(1, demand.web);
+  return {
+    demand,
+    units,
+    perSale: ops.adBudget / units,
+    perCustomer: demand.adBuyers > 0 ? ops.adBudget / demand.adBuyers : 0,
+  };
+}
+
 export function PricePanel({
   state,
   onPrice,
@@ -365,12 +384,10 @@ export function PricePanel({
   state: GameState;
   onPrice: (price: number) => void;
 }) {
-  const { ops, knowledge } = state;
-  const demand = expectedDemand(ops, believedFacts(knowledge));
-  const units = Math.max(1, demand.web);
+  const { ops } = state;
+  const { demand, perSale: adPerSale } = adCosts(state);
   // The same per-unit figures as the business case and the warehouse.
   const unit = unitEconomics(state);
-  const adPerSale = ops.adBudget / units;
   const parts = [
     ...(unit.vat > 0 ? [{ label: 'VAT', value: unit.vat, colour: VAT_COLOUR }] : []),
     {
@@ -431,16 +448,10 @@ export function PricePanel({
   );
 }
 
-/** The ads slice in the price bar, and the same colour on the ads card. */
-const AD_COLOUR = '#C2410C';
-
 export function AdsPanel({ state, onAds }: { state: GameState; onAds: (budget: number) => void }) {
-  const { ops, knowledge } = state;
+  const { ops } = state;
   const floor = adFloor(state);
-  const demand = expectedDemand(ops, believedFacts(knowledge));
-  const units = Math.max(1, demand.web);
-  const adPerSale = ops.adBudget / units;
-  const adPerCustomer = demand.adBuyers > 0 ? ops.adBudget / demand.adBuyers : 0;
+  const { units, perSale: adPerSale, perCustomer: adPerCustomer } = adCosts(state);
   return (
     <section className="card grow-1 ads-card" aria-label="Ads">
       <div className="card-head">

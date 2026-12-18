@@ -33,11 +33,11 @@ import { CrowdfundModal, EventModal, OrderModal, ResultReveal } from './modals';
 import { Playback, Toasts, VISIBLE_TOASTS, type ToastItem } from './overlays';
 import {
   AdsPanel,
-  PricePanel,
   FeedPanel,
   KnowledgePanel,
   MentorCard,
   Pipeline,
+  PricePanel,
   WarehousePanel,
 } from './panels';
 import { MonthProgress, OwnershipStat } from './score';
