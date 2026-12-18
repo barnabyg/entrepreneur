@@ -2,6 +2,7 @@
 
 import type { ScheduledBill } from './bills';
 import { OVERHEAD_SELLING, simulateMonth, type Ops } from './economics';
+import { floorIn, type AdFloor } from './investorTargets';
 import { sampleFacts, type Knowledge } from './knowledge';
 import { normal, percentile, stream } from './rng';
 import { endsQuarter, VAT_DUE_DELAY } from './vat';
@@ -30,7 +31,7 @@ export function forecastCash(
   months = 6,
   samples = 160,
   bills: readonly ScheduledBill[] = [],
-  adFloor: { amount: number; untilMonth: number } | null = null,
+  adFloor: Pick<AdFloor, 'amount' | 'untilMonth'> | null = null,
 ): FanPoint[] {
   const extra = Array.from({ length: months }, (_, m) =>
     bills
@@ -45,8 +46,7 @@ export function forecastCash(
     const vatBills: { month: number; amount: number }[] = [];
     for (let m = 0; m < months; m++) {
       const month = sim.month;
-      const committedAds = adFloor && month <= adFloor.untilMonth ? adFloor.amount : 0;
-      simulateMonth(sim, facts, normal(rng), normal(rng), committedAds);
+      simulateMonth(sim, facts, normal(rng), normal(rng), floorIn(adFloor, month));
       // The same quarter rule as the tax office's: billed at quarter end, paid later.
       for (const bill of vatBills) if (bill.month === month) sim.cash -= bill.amount;
       if (endsQuarter(month)) {
