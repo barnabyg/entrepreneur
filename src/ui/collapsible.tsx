@@ -25,7 +25,8 @@ function useOpen(key: string, fallback: boolean): [boolean, (open: boolean) => v
 
 /**
  * A section the player can fold away. Closed, it shows its label and an optional one-line
- * summary; open, its children. The choice is remembered in this browser.
+ * summary; open, its children. Closed children stay mounted, so state inside them (a picked
+ * month, an expanded list) survives folding. The choice is remembered in this browser.
  */
 export function Collapsible({
   storageKey,
@@ -60,7 +61,7 @@ export function Collapsible({
         {!open && summary !== undefined && <span className="hint">{summary}</span>}
       </button>
       <div id={bodyId} className="collapsible-body" hidden={!open}>
-        {open && children}
+        {children}
       </div>
     </div>
   );
