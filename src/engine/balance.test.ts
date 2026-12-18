@@ -38,7 +38,9 @@ describe.each(PRODUCTS.map((p) => p.id))('balance: %s', (productId) => {
     expect(good.win).toBeGreaterThan(bad.win + 0.2);
     expect(good.win).toBeLessThan(0.95);
     expect(good.win).toBeGreaterThan(0.35);
-    expect(bad.win).toBeLessThan(0.1);
+    // At most 1 in 10 reckless wins. Reckless lumo sits at exactly 12 of 120 seeds since
+    // moulded orders (made locally, no customs risk) stopped being held at customs (#48).
+    expect(bad.win).toBeLessThanOrEqual(0.1);
     // 240 whole runs take about 4 s alone; leave room for a loaded machine or CI runner.
   }, 30_000);
 });
