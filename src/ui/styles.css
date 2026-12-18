@@ -292,12 +292,13 @@ h3 {
   background: var(--ink);
 }
 
+/* Wide screens use their width; the cap only stops lines getting absurd on 2560+. */
 .layout {
   display: flex;
   flex-wrap: wrap;
   gap: 20px;
   padding: 20px 28px 48px;
-  max-width: 1500px;
+  max-width: 2400px;
   margin: 0 auto;
 }
 
@@ -313,9 +314,93 @@ h3 {
 .main {
   flex: 999 1 560px;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
+  /* Card placement follows the main column's width, not the window's. */
+  container-type: inline-size;
+}
+
+/* Narrow: one card a row, in reading order. */
+.dash {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'cash' 'know' 'price' 'ads' 'ware' 'sales' 'news';
   gap: 20px;
+}
+
+/* Less padding at laptop widths, so the dashboard keeps two cards a row. */
+@media (max-width: 1366px) {
+  .layout,
+  .dash {
+    gap: 16px;
+  }
+
+  .layout {
+    padding: 16px 20px 40px;
+  }
+}
+
+/* A slot holds one card and stretches it to its grid cell. */
+.slot {
+  display: grid;
+  min-width: 0;
+}
+
+.slot-cash {
+  grid-area: cash;
+}
+
+.slot-know {
+  grid-area: know;
+}
+
+.slot-price {
+  grid-area: price;
+}
+
+.slot-ads {
+  grid-area: ads;
+}
+
+.slot-ware {
+  grid-area: ware;
+}
+
+.slot-sales {
+  grid-area: sales;
+}
+
+.slot-news {
+  grid-area: news;
+}
+
+/* Laptop (about 1200-1360 px windows): What you know beside the cash chart, Price beside Ads. */
+@container (min-width: 720px) {
+  .dash {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-areas:
+      'cash cash cash cash cash cash know know know know know know'
+      'price price price price price price ads ads ads ads ads ads'
+      'ware ware ware ware ware ware news news news news news news'
+      'sales sales sales sales sales sales sales sales sales sales sales sales';
+  }
+}
+
+/* From about 1366 px: Price, Ads and Warehouse share the second row. */
+@container (min-width: 960px) {
+  .dash {
+    grid-template-areas:
+      'cash cash cash cash cash cash cash know know know know know'
+      'price price price price price ads ads ads ware ware ware ware'
+      'sales sales sales sales sales sales news news news news news news';
+  }
+}
+
+/* From about 1900 px: every card in two rows, to fit a 1080 px tall screen. */
+@container (min-width: 1420px) {
+  .dash {
+    grid-template-areas:
+      'cash cash cash cash cash know know know price price price price'
+      'sales sales sales sales ads ads ware ware ware news news news';
+  }
 }
 
 .row {
@@ -350,23 +435,6 @@ h3 {
   font-size: 13px;
   color: var(--muted);
   line-height: 1.5;
-}
-
-.grow-2 {
-  flex: 2 1 460px;
-}
-
-.grow-1 {
-  flex: 1 1 300px;
-}
-
-/* Price, ads and warehouse share a row down to a 1366 px wide screen. */
-.price-card {
-  flex-basis: 380px;
-}
-
-.ads-card {
-  flex-basis: 220px;
 }
 
 /* ---------- Collapsible sections ---------- */

@@ -266,71 +266,84 @@ function Game({
           <MentorCard tip={mentorTip(game)} />
         </div>
         <main className="main">
-          <div className="row">
-            <section className="card grow-2" aria-label="Cash forecast">
-              <div className="card-head">
-                <h2>Cash: where it's been, where it might go</h2>
-                <span className="hint">
-                  Shaded: likely futures with your current plan. Red arrows: bills you know are
-                  coming
-                </span>
-              </div>
-              <CashChart
-                history={game.history}
-                startCash={STARTING_CASH}
-                currentMonth={game.ops.month}
-                currentCash={game.ops.cash}
-                fan={fan}
-                bills={bills}
-                outOfCashMonth={outMonth}
-                maxMonths={24}
+          {/* One slot per card, in reading order; styles.css places the slots on a grid. */}
+          <div className="dash">
+            <div className="slot slot-cash">
+              <section className="card" aria-label="Cash forecast">
+                <div className="card-head">
+                  <h2>Cash: where it's been, where it might go</h2>
+                  <span className="hint">
+                    Shaded: likely futures with your current plan. Red arrows: bills you know are
+                    coming
+                  </span>
+                </div>
+                <CashChart
+                  history={game.history}
+                  startCash={STARTING_CASH}
+                  currentMonth={game.ops.month}
+                  currentCash={game.ops.cash}
+                  fan={fan}
+                  bills={bills}
+                  outOfCashMonth={outMonth}
+                  maxMonths={24}
+                />
+                <TaxCalendar state={game} />
+                <Collapsible
+                  storageKey="cash-breakdown"
+                  label="Last month's cash, line by line"
+                  summary={
+                    game.cashbook.months.length > 0 ? <CashSummary state={game} /> : undefined
+                  }
+                >
+                  <CashBreakdown state={game} />
+                </Collapsible>
+              </section>
+            </div>
+            <div className="slot slot-know">
+              <KnowledgePanel
+                state={game}
+                onResearch={(kind) => {
+                  update((g) => buyResearch(g, kind));
+                }}
               />
-              <TaxCalendar state={game} />
-              <Collapsible
-                storageKey="cash-breakdown"
-                label="Last month's cash, line by line"
-                summary={game.cashbook.months.length > 0 ? <CashSummary state={game} /> : undefined}
-              >
-                <CashBreakdown state={game} />
-              </Collapsible>
-            </section>
-            <KnowledgePanel
-              state={game}
-              onResearch={(kind) => {
-                update((g) => buyResearch(g, kind));
-              }}
-            />
-          </div>
-          <div className="row">
-            <PricePanel
-              state={game}
-              onPrice={(p) => {
-                update((g) => setPrice(g, p));
-              }}
-            />
-            <AdsPanel
-              state={game}
-              onAds={(b) => {
-                update((g) => setAdBudget(g, b));
-              }}
-            />
-            <WarehousePanel state={game} />
-          </div>
-          <div className="row">
-            <section className="card grow-1" aria-label="Sales">
-              <div className="card-head">
-                <h2>Sales</h2>
-                <span className="hint">
-                  Green bars: profitable months. Dots: luck (orange bad, green good)
-                </span>
-              </div>
-              {game.history.some((h) => h.unitsSold > 0) ? (
-                <SalesChart history={game.history} />
-              ) : (
-                <span className="hint">Nothing sold yet.</span>
-              )}
-            </section>
-            <FeedPanel feed={game.feed} />
+            </div>
+            <div className="slot slot-price">
+              <PricePanel
+                state={game}
+                onPrice={(p) => {
+                  update((g) => setPrice(g, p));
+                }}
+              />
+            </div>
+            <div className="slot slot-ads">
+              <AdsPanel
+                state={game}
+                onAds={(b) => {
+                  update((g) => setAdBudget(g, b));
+                }}
+              />
+            </div>
+            <div className="slot slot-ware">
+              <WarehousePanel state={game} />
+            </div>
+            <div className="slot slot-sales">
+              <section className="card" aria-label="Sales">
+                <div className="card-head">
+                  <h2>Sales</h2>
+                  <span className="hint">
+                    Green bars: profitable months. Dots: luck (orange bad, green good)
+                  </span>
+                </div>
+                {game.history.some((h) => h.unitsSold > 0) ? (
+                  <SalesChart history={game.history} />
+                ) : (
+                  <span className="hint">Nothing sold yet.</span>
+                )}
+              </section>
+            </div>
+            <div className="slot slot-news">
+              <FeedPanel feed={game.feed} />
+            </div>
           </div>
         </main>
       </div>
