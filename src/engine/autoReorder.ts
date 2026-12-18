@@ -59,14 +59,17 @@ export function setAutoReorder(state: GameState, settings: AutoReorderSettings |
 }
 
 /**
- * Average units sold a month over the last three months played since launch. Pre-launch months
- * sold nothing because there was nothing to sell, so counting them would make stock look like it
- * lasts far longer than it will right after launch.
+ * Average units sold a month over the last three months since launch that had stock to sell:
+ * months that sold something or ended with stock left. A month with nothing on the shelf sold
+ * nothing for want of stock, not of buyers, so counting it (or a month before launch) would make
+ * stock look like it lasts far longer than it will, and an empty shelf look like no sales at all.
  */
 export function salesRate(s: GameState): number {
   const launch = s.stats.launchMonth;
   if (launch === null) return 0;
-  const recent = s.history.filter((h) => h.month >= launch).slice(-3);
+  const recent = s.history
+    .filter((h) => h.month >= launch && (h.unitsSold > 0 || h.stock > 0))
+    .slice(-3);
   return recent.reduce((sum, h) => sum + h.unitsSold, 0) / Math.max(1, recent.length);
 }
 
@@ -92,10 +95,15 @@ export interface StockOutlook {
   shelf: number;
   /** Batches on the way, earliest first, each landing at the end of `month`. */
   onOrder: { qty: number; month: number }[];
-  /** Average units sold a month over the last three months. */
+  /** Average units sold a month over the last three months that had stock (`salesRate`). */
   monthlySales: number;
-  /** Months of recent sales the shelf and the orders cover (`monthsOfCover`). */
+  /**
+   * Months of recent sales the shelf and the orders cover (`monthsOfCover`), or the shelf alone
+   * when it runs dry before the next delivery, so the cover never outlasts the stockout.
+   */
   cover: number;
+  /** Whether the shelf is empty now and nothing lands in time for this month's sales. */
+  outOfStock: boolean;
   /** The month the stock runs out at recent sales, counting deliveries; null with no sales. */
   stockoutMonth: number | null;
   /** Whether that stockout comes before the next delivery (or with nothing on order). */
@@ -127,13 +135,16 @@ export function stockOutlook(s: GameState): StockOutlook | null {
     }
   }
   const next = onOrder[0]?.month ?? Infinity;
+  const gapBeforeDelivery = stockoutMonth !== null && stockoutMonth < next;
   return {
     shelf: ops.stock,
     onOrder,
     monthlySales,
-    cover: monthsOfCover(s),
+    // Orders that land after the shelf runs dry do not stop it running dry.
+    cover: gapBeforeDelivery ? ops.stock / monthlySales : monthsOfCover(s),
+    outOfStock: ops.stock === 0 && gapBeforeDelivery && stockoutMonth === ops.month,
     stockoutMonth,
-    gapBeforeDelivery: stockoutMonth !== null && stockoutMonth < next,
+    gapBeforeDelivery,
   };
 }
 
