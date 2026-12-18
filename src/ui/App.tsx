@@ -65,7 +65,7 @@ export function App() {
   const [game, setGame] = useState<GameState | null>(null);
   // Counts screen changes: a game started or replayed, or a return to the start screen. Each
   // one lands at the top of the page, not where the last screen was scrolled to. Months played
-  // and modals leave it alone, so they keep the scroll.
+  // and modals leave it alone, so they keep the scroll. `Game` scrolls up for the end screen.
   const [screen, setScreen] = useState(0);
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
@@ -179,7 +179,13 @@ function Game({
     setPlayback(null);
   }, [playback, replace]);
 
-  if (game.status !== 'playing' && !busy) {
+  const ended = game.status !== 'playing' && !busy;
+  // The end screen is a new screen too: it opens at its top, not where the dashboard was scrolled.
+  useLayoutEffect(() => {
+    if (ended) window.scrollTo(0, 0);
+  }, [ended]);
+
+  if (ended) {
     return <EndScreen state={game} onReplay={onReplay} onNew={onNew} />;
   }
 
