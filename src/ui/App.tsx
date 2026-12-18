@@ -24,6 +24,7 @@ import { CASH_WARNING } from '../engine/skipAhead';
 import type { GameState, LaunchResult, MonthReport } from '../engine/state';
 import { CashBreakdown } from './cashBreakdown';
 import { CashChart, SalesChart } from './charts';
+import { Collapsible } from './collapsible';
 import { ComingUp } from './comingUp';
 import { gbp, months } from './format';
 import { DesignModal, SpecSheet } from './design';
@@ -31,11 +32,12 @@ import { MethodModal } from './manufacturing';
 import { CrowdfundModal, EventModal, OrderModal, ResultReveal } from './modals';
 import { Playback, Toasts, VISIBLE_TOASTS, type ToastItem } from './overlays';
 import {
-  EconomicsPanel,
+  AdsPanel,
   FeedPanel,
   KnowledgePanel,
   MentorCard,
   Pipeline,
+  PricePanel,
   WarehousePanel,
 } from './panels';
 import { MonthProgress, OwnershipStat } from './score';
@@ -275,7 +277,9 @@ function Game({
                 maxMonths={24}
               />
               <TaxCalendar state={game} />
-              <CashBreakdown state={game} />
+              <Collapsible storageKey="cash-breakdown" label="Last month's cash, line by line">
+                <CashBreakdown state={game} />
+              </Collapsible>
             </section>
             <KnowledgePanel
               state={game}
@@ -285,11 +289,14 @@ function Game({
             />
           </div>
           <div className="row">
-            <EconomicsPanel
+            <PricePanel
               state={game}
               onPrice={(p) => {
                 update((g) => setPrice(g, p));
               }}
+            />
+            <AdsPanel
+              state={game}
               onAds={(b) => {
                 update((g) => setAdBudget(g, b));
               }}

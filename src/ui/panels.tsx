@@ -10,6 +10,7 @@ import {
   PROTOTYPE_MONTHS,
   RESEARCH,
   RESEARCH_MONTHS,
+  runway,
 } from '../engine/game';
 import { manufacturingBlock } from '../engine/manufacturing';
 import { adFloor } from '../engine/investorTargets';
@@ -28,9 +29,16 @@ import { PendingApplications } from './businessCase';
 import { FundingStage } from './funding';
 import { VAT_COLOUR } from './vat';
 import { Avatar, ProductArt } from './widgets';
+import { Collapsible } from './collapsible';
 import type { Update } from './update';
 
 // ---------- Pipeline ----------
+
+/**
+ * Months of runway below which the funding routes unfold themselves, so a player who has not
+ * reached the Funding stage still sees them before the money runs out.
+ */
+const FUNDING_OPENS_AT_RUNWAY = 6;
 
 /** The roadmap. Game actions go through `update`; the `on…` callbacks only open dialogs. */
 export function Pipeline({
@@ -56,6 +64,8 @@ export function Pipeline({
   const inTransit = state.ops.orders.length > 0;
   const protoBlock = canBuildPrototype(state);
   const crowdBlock = canCrowdfund(state);
+  const fundingUrgent =
+    current === 'funding' || (!done.funding && runway(state) < FUNDING_OPENS_AT_RUNWAY);
 
   // One entry per stage id: inserting a stage in `STAGES` makes TypeScript ask for it here.
   const stages: Record<StageId, { title: string; body: () => ReactNode }> = {
@@ -96,7 +106,22 @@ export function Pipeline({
     },
     funding: {
       title: 'Funding',
-      body: () => <FundingStage state={state} update={update} onCrowdfund={onCrowdfund} />,
+      body: () => (
+        // Urgent and calm keep separate remembered choices: closing the routes while there was
+        // time does not stop them opening when the money starts to run out.
+        <Collapsible
+          storageKey={`funding-routes:${fundingUrgent ? 'urgent' : 'calm'}`}
+          label="Ways to raise money"
+          summary={
+            state.stats.investorTaken
+              ? "Marta's targets are in here."
+              : 'Family, grant, bank, angel, crowdfunding.'
+          }
+          defaultOpen={fundingUrgent}
+        >
+          <FundingStage state={state} update={update} onCrowdfund={onCrowdfund} />
+        </Collapsible>
+      ),
     },
     manufacturing: {
       title: 'Manufacturing',
@@ -333,23 +358,36 @@ export function KnowledgePanel({
 
 // ---------- Price, ads and unit economics ----------
 
-export function EconomicsPanel({
+/** The ads slice in the price bar, and the same colour on the ads card. */
+const AD_COLOUR = '#C2410C';
+
+/**
+ * Expected demand at today's price and ads, and what ads cost per sale and per ad-driven
+ * customer. The price bar's ads slice and the Ads card's per-sale figure are the same number.
+ */
+function adCosts(state: GameState) {
+  const { ops, knowledge } = state;
+  const demand = expectedDemand(ops, believedFacts(knowledge));
+  const units = Math.max(1, demand.web);
+  return {
+    demand,
+    units,
+    perSale: ops.adBudget / units,
+    perCustomer: demand.adBuyers > 0 ? ops.adBudget / demand.adBuyers : 0,
+  };
+}
+
+export function PricePanel({
   state,
   onPrice,
-  onAds,
 }: {
   state: GameState;
   onPrice: (price: number) => void;
-  onAds: (budget: number) => void;
 }) {
-  const { ops, knowledge } = state;
-  const floor = adFloor(state);
-  const demand = expectedDemand(ops, believedFacts(knowledge));
-  const units = Math.max(1, demand.web);
+  const { ops } = state;
+  const { demand, perSale: adPerSale } = adCosts(state);
   // The same per-unit figures as the business case and the warehouse.
   const unit = unitEconomics(state);
-  const adPerSale = ops.adBudget / units;
-  const adPerCustomer = demand.adBuyers > 0 ? ops.adBudget / demand.adBuyers : 0;
   const parts = [
     ...(unit.vat > 0 ? [{ label: 'VAT', value: unit.vat, colour: VAT_COLOUR }] : []),
     {
@@ -362,47 +400,24 @@ export function EconomicsPanel({
       ? [{ label: 'Marketplace fee', value: unit.marketplace, colour: '#EA580C' }]
       : []),
     ...(unit.returns >= 0.5 ? [{ label: 'Returns', value: unit.returns, colour: '#9CA3AF' }] : []),
-    { label: 'Ads ÷ all sales', value: adPerSale, colour: '#C2410C' },
+    { label: 'Ads ÷ all sales', value: adPerSale, colour: AD_COLOUR },
   ];
   const costs = parts.reduce((a, p) => a + p.value, 0);
   const profit = ops.price - costs;
   const total = Math.max(ops.price, costs);
   return (
-    <section className="card grow-1" aria-label="Price and marketing">
+    <section className="card grow-2 price-card" aria-label="Price">
       <div className="card-head">
-        <h2>Price and ads</h2>
+        <h2>Price</h2>
         <span className="hint">Changes apply to this month</span>
       </div>
-      <div className="row" style={{ gap: 24 }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span className="hint">Price</span>
-          <PriceStepper price={ops.price} onPrice={onPrice} />
-        </div>
-        <div style={{ flex: '1 1 200px', display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <label className="hint" htmlFor="ad-budget">
-            Ad budget per month
-          </label>
-          <span className="big-number" style={{ textAlign: 'left' }}>
-            {gbp(ops.adBudget)}
-          </span>
-          <input
-            id="ad-budget"
-            type="range"
-            min={floor}
-            max={10000}
-            step={250}
-            value={ops.adBudget}
-            onChange={(e) => {
-              onAds(Number(e.target.value));
-            }}
-          />
-          {floor > 0 && (
-            <span className="hint">
-              Marta insists on at least {gbp(floor)} a month after a missed target, until the end of
-              month {state.investor?.adFloor?.untilMonth}.
-            </span>
-          )}
-        </div>
+      <div className="row" style={{ gap: 24, alignItems: 'center' }}>
+        <PriceStepper price={ops.price} onPrice={onPrice} />
+        <span className="hint" style={{ flex: '1 1 200px' }}>
+          At this price you expect roughly <strong>{num(demand.web)}</strong> online sales a month
+          {ops.retailActive ? ` plus ${num(demand.retail)} in shops` : ''}, if your estimates are
+          right.
+        </span>
       </div>
       <span className="hint">
         Where {gbp(ops.price)} goes, per unit sold online (your estimates)
@@ -429,12 +444,55 @@ export function EconomicsPanel({
           {profit > 0 ? `Profit ${gbp(profit)}` : `Loss ${gbp(-profit)}`}
         </span>
       </div>
+    </section>
+  );
+}
+
+export function AdsPanel({ state, onAds }: { state: GameState; onAds: (budget: number) => void }) {
+  const { ops } = state;
+  const floor = adFloor(state);
+  const { units, perSale: adPerSale, perCustomer: adPerCustomer } = adCosts(state);
+  return (
+    <section className="card grow-1 ads-card" aria-label="Ads">
+      <div className="card-head">
+        <h2>Ads</h2>
+        <span className="hint">Changes apply to this month</span>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <label className="hint" htmlFor="ad-budget">
+          Ad budget per month
+        </label>
+        <span className="big-number" style={{ textAlign: 'left' }}>
+          {gbp(ops.adBudget)}
+        </span>
+        <input
+          id="ad-budget"
+          type="range"
+          min={floor}
+          max={10000}
+          step={250}
+          value={ops.adBudget}
+          onChange={(e) => {
+            onAds(Number(e.target.value));
+          }}
+        />
+        {floor > 0 && (
+          <span className="hint">
+            Marta insists on at least {gbp(floor)} a month after a missed target, until the end of
+            month {state.investor?.adFloor?.untilMonth}.
+          </span>
+        )}
+      </div>
       <span className="hint">
-        At this price you expect roughly <strong>{num(demand.web)}</strong> online sales a month
-        {ops.retailActive ? ` plus ${num(demand.retail)} in shops` : ''}, if your estimates are
-        right.
-        {adPerCustomer > 0 &&
-          ` Each ad-driven customer costs about ${gbp(adPerCustomer)}; spread over all ${num(units)} sales, including those who find you anyway, ads cost ${gbp(adPerSale)} a sale.`}
+        {adPerCustomer > 0 ? (
+          <>
+            Each ad-driven customer costs about <strong>{gbp(adPerCustomer)}</strong>. Spread over
+            all {num(units)} expected online sales, including those who find you anyway, ads cost{' '}
+            <strong style={{ color: AD_COLOUR }}>{gbp(adPerSale)}</strong> a sale.
+          </>
+        ) : (
+          'With no ad budget, only people who find you anyway will buy.'
+        )}
       </span>
     </section>
   );
@@ -540,18 +598,37 @@ export function WarehousePanel({ state }: { state: GameState }) {
 
 // ---------- Feed and mentor ----------
 
+/** News items shown before "Earlier news": the latest ones, newest first. */
+const FEED_LATEST = 4;
+
+function FeedList({ items, offset }: { items: readonly FeedItem[]; offset: number }) {
+  return (
+    <ul className="feed">
+      {items.map((f, i) => (
+        <li key={`${f.month}-${offset + i}-${f.text}`} className={f.tone}>
+          <span className="m">M{f.month}</span>
+          <span>{f.text}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function FeedPanel({ feed }: { feed: readonly FeedItem[] }) {
+  const earlier = feed.slice(FEED_LATEST);
   return (
     <section id="news" tabIndex={-1} className="card grow-1" aria-label="News">
       <h2>News</h2>
-      <ul className="feed">
-        {feed.map((f, i) => (
-          <li key={`${f.month}-${i}-${f.text}`} className={f.tone}>
-            <span className="m">M{f.month}</span>
-            <span>{f.text}</span>
-          </li>
-        ))}
-      </ul>
+      <FeedList items={feed.slice(0, FEED_LATEST)} offset={0} />
+      {earlier.length > 0 && (
+        <Collapsible
+          storageKey="news-earlier"
+          label="Earlier news"
+          summary={`${num(earlier.length)} more`}
+        >
+          <FeedList items={earlier} offset={FEED_LATEST} />
+        </Collapsible>
+      )}
     </section>
   );
 }
