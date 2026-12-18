@@ -5,6 +5,7 @@ import { analyse } from '../engine/postmortem';
 import { PRODUCTS, productById } from '../engine/products';
 import type { GameState } from '../engine/state';
 import { CashChart } from './charts';
+import { logFraction } from './chartMath';
 import { DesignTruthCard } from './designTruth';
 import { HunchCost } from './hunch';
 import { SCORE_RULE, ScoreReveal } from './score';
@@ -266,8 +267,7 @@ export function EndScreen({
           {pm.truth.map((t) => {
             const lo = Math.min(t.low, t.truth) * 0.8;
             const hi = Math.max(t.high, t.truth) * 1.2;
-            const pos = (v: number) =>
-              ((Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo))) * 100;
+            const pos = (v: number) => logFraction(v, lo, hi) * 100;
             return (
               <div key={t.fact} className="truth-row">
                 <span>{t.label}</span>

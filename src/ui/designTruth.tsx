@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { bestOption, designTruth, type DesignOption } from '../engine/designTruth';
 import { productById } from '../engine/products';
 import type { GameState } from '../engine/state';
+import { barFraction } from './chartMath';
 import { MaterialArt } from './design';
 import { gbp, formatFact, prefersReducedMotion } from './format';
 
@@ -36,7 +37,8 @@ function OptionTable({
       </thead>
       <tbody>
         {options.map((o, i) => {
-          const width = (Math.abs(o.margin) / span) * 50;
+          // Half the bar each side of zero: the largest margin, profit or loss, reaches an end.
+          const width = barFraction(o.margin, span) * 50;
           return (
             <tr key={o.id} className={o.chosen ? 'chosen' : undefined}>
               <th scope="row">
@@ -58,10 +60,14 @@ function OptionTable({
               <td className="margin-col">
                 <div className="margin-cell">
                   <div className="margin-bar" aria-hidden="true">
+                    {/* Plain CSS width, animated by scaleX: a width animation from 0 to a
+                        percentage is measured in pixels mid-layout and lands on the wrong
+                        length. */}
                     <motion.span
                       className={o.margin >= 0 ? 'pos' : 'neg'}
-                      initial={still ? false : { width: 0 }}
-                      animate={{ width: `${width}%` }}
+                      style={{ width: `${width}%` }}
+                      initial={still ? false : { scaleX: 0 }}
+                      animate={{ scaleX: 1 }}
                       transition={{ delay: 0.1 * i, duration: 0.6 }}
                     />
                   </div>

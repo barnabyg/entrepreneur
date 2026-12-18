@@ -1346,7 +1346,9 @@ input[type='range'] {
 
 .truth-row {
   display: grid;
-  grid-template-columns: minmax(150px, 1fr) 2fr minmax(90px, auto);
+  /* Columns sized by the card alone, never by their text: an auto value column made each row's
+     label column a different width, so the tracks started at different x positions. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1.2fr);
   gap: 14px;
   align-items: center;
   font-size: 14px;
@@ -2578,6 +2580,7 @@ input[type='range'] {
   height: 100%;
   border-radius: 6px;
   background: var(--teal);
+  transform-origin: left center;
 }
 
 .vat-threshold-line {
@@ -2715,11 +2718,13 @@ input[type='range'] {
 .margin-bar .pos {
   left: 50%;
   background: var(--teal);
+  transform-origin: left center;
 }
 
 .margin-bar .neg {
   right: 50%;
   background: var(--orange);
+  transform-origin: right center;
 }
 
 /* ---------- Reduced motion: every override lives here, after the rules it overrides ---------- */

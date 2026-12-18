@@ -57,3 +57,18 @@ export function labelRuns(items: readonly { month: number; text: string }[]): nu
   });
   return counts;
 }
+
+/**
+ * How full a bar is, from 0 to 1, for a value on a scale that starts at zero. A negative value
+ * is drawn by its size, and a value past the scale fills the bar.
+ */
+export function barFraction(value: number, scale: number): number {
+  if (!(scale > 0) || !Number.isFinite(value)) return 0;
+  return Math.min(1, Math.abs(value) / scale);
+}
+
+/** Where a value sits, from 0 to 1, on a log axis from lo to hi. Clamped to the axis. */
+export function logFraction(value: number, lo: number, hi: number): number {
+  if (!(lo > 0) || !(hi > lo) || !(value > 0)) return 0;
+  return Math.min(1, Math.max(0, (Math.log(value) - Math.log(lo)) / (Math.log(hi) - Math.log(lo))));
+}
