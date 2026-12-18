@@ -441,9 +441,9 @@ function SalesForecast({
 function recentHint(recent: SalesSinceLaunch, demand: DemandBreakdown): string {
   if (recent.soldOut) return 'You ran out of stock in some of those months.';
   if (demand.web > recent.web * 1.25)
-    return 'Online that is well below the forecast, so your estimates may be optimistic.';
+    return 'Online sales are well below the forecast, so your estimates may be optimistic.';
   if (demand.web < recent.web * 0.8)
-    return 'Online that is above the forecast, so your estimates may be cautious.';
+    return 'Online sales are above the forecast, so your estimates may be cautious.';
   return '';
 }
 
