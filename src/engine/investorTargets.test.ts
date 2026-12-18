@@ -6,7 +6,7 @@ import {
   adFloor,
   ANGEL_AD_FLOOR,
   ANGEL_FLOOR_MONTHS,
-  ANGEL_PENALTY_SHARE,
+  ANGEL_PENALTY_POINTS,
   ANGEL_TARGETS,
   evaluateCheckpoints,
   investorLessons,
@@ -276,21 +276,42 @@ describe('checkpoint results', () => {
     expect(adFloor(s)).toBe(0);
   });
 
-  it('second and later misses dilute ownership by the penalty share', () => {
+  it('second and later misses each move a flat 5 points of the company to Marta', () => {
     const s = atFirstCheckpoint(0);
     evaluateCheckpoints(s, 14, 0);
     const before = s.ownership;
     s.ops.month = 21;
     const [event] = evaluateCheckpoints(s, 20, 0);
-    expect(s.ownership).toBeCloseTo(before * (1 - ANGEL_PENALTY_SHARE));
+    expect(ANGEL_PENALTY_POINTS).toBe(0.05);
+    expect(s.ownership).toBeCloseTo(before - 0.05);
     expect(event?.body).toMatch(/anti-dilution/);
+    expect(event?.body).toContain('moves 5% of the company from you to her');
+    expect(event?.data.taken).toBeCloseTo(0.05);
     s.ops.month = 27;
     evaluateCheckpoints(s, 26, 0);
-    expect(s.ownership).toBeCloseTo(before * (1 - ANGEL_PENALTY_SHARE) ** 2);
-    expect(s.investor?.equityLost).toBeCloseTo(before - s.ownership);
-    expect(s.feed.some((f) => f.text.includes('Marta took'))).toBe(true);
-    expect(ownershipNote(s)).toMatch(/Marta took \d+(\.\d)?% for missed targets/);
+    expect(s.ownership).toBeCloseTo(before - 0.1);
+    expect(s.investor?.equityLost).toBeCloseTo(0.1);
+    const lines = s.feed.filter((f) => f.text.includes('Marta took'));
+    expect(lines).toHaveLength(2);
+    for (const f of lines) expect(f.text).toContain('Marta took 5% of the company');
+    expect(ownershipNote(s)).toBe('Marta took 10% for missed targets (anti-dilution clause).');
     expect(pendingCheckpoints(s)).toEqual([]);
+  });
+
+  it('never takes the founder below nothing', () => {
+    const s = atFirstCheckpoint(0);
+    evaluateCheckpoints(s, 14, 0);
+    s.ownership = 0.03;
+    s.ops.month = 21;
+    evaluateCheckpoints(s, 20, 0);
+    expect(s.ownership).toBe(0);
+    expect(s.investor?.equityLost).toBeCloseTo(0.03);
+  });
+
+  it('states the same flat 5% in the offer', () => {
+    const s = readyForMarta(8, 5);
+    const [offer] = checkOffers(s, stream(1, 'angel'));
+    expect(offer?.body).toContain('she takes 5% of the company from your share each time');
   });
 
   it('names the equity lost and the forced ad spend in the post-mortem', () => {

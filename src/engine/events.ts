@@ -5,7 +5,7 @@ import { gbp, num, pct } from './format';
 import {
   ANGEL_AD_FLOOR,
   ANGEL_FLOOR_MONTHS,
-  ANGEL_PENALTY_SHARE,
+  ANGEL_PENALTY_POINTS,
   describeTargets,
   planCheckpoints,
   startTargets,
@@ -407,7 +407,7 @@ const OFFERS: EventDef[] = [
       const plan = planCheckpoints(s);
       const targets =
         plan.length > 0
-          ? ` She expects you to grow fast. She wants ${describeTargets(plan)}, each the average of the last three months. Miss one and she will insist on a ${gbp(ANGEL_AD_FLOOR)} monthly ad budget for ${ANGEL_FLOOR_MONTHS} months; miss again and she takes ${pct(ANGEL_PENALTY_SHARE)} of your stake each time.`
+          ? ` She expects you to grow fast. She wants ${describeTargets(plan)}, each the average of the last three months. Miss one and she will insist on a ${gbp(ANGEL_AD_FLOOR)} monthly ad budget for ${ANGEL_FLOOR_MONTHS} months; miss again and she takes ${pct(ANGEL_PENALTY_POINTS)} of the company from your share each time.`
           : '';
       const planData: Record<string, number> = {};
       plan.forEach((c, i) => {
