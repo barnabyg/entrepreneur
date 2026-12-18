@@ -399,7 +399,7 @@ h3 {
   .dash {
     grid-template-areas:
       'cash cash cash cash cash know know know price price price price'
-      'sales sales sales sales ads ads ware ware ware news news news';
+      'sales sales sales ware ware ware news news news ads ads ads';
   }
 }
 
