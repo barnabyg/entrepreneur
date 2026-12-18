@@ -37,11 +37,19 @@ export interface Checkpoint {
   average: number | null;
 }
 
+/** Marta's minimum ad budget, applying from `fromMonth` to `untilMonth` inclusive. */
+export interface AdFloor {
+  amount: number;
+  fromMonth: number;
+  untilMonth: number;
+  /** The player's ad budget before the floor, given back when it lifts. */
+  priorBudget: number;
+}
+
 export interface InvestorTargets {
   investedMonth: number;
   checkpoints: Checkpoint[];
-  /** Marta's minimum ad budget, applying from `fromMonth` to `untilMonth` inclusive. */
-  adFloor: { amount: number; fromMonth: number; untilMonth: number; priorBudget: number } | null;
+  adFloor: AdFloor | null;
   /** Ownership (0..1 of the company) taken through the anti-dilution clause. */
   equityLost: number;
   /** What Marta put in. Her shares carry a 1x liquidation preference on it (see `score.ts`). */
@@ -127,9 +135,18 @@ export function startTargets(
 
 /** The ad budget Marta insists on right now, or 0. */
 export function adFloor(s: GameState): number {
-  const floor = s.investor?.adFloor;
-  if (!floor || s.ops.month > floor.untilMonth) return 0;
-  return floor.amount;
+  return floorIn(s.investor?.adFloor ?? null, s.ops.month);
+}
+
+/**
+ * The ad budget a floor sets in `month`, or 0 once it has run out. The month step and the cash
+ * forecast both use it, so they charge the floor in the same months.
+ */
+export function floorIn(
+  floor: Pick<AdFloor, 'amount' | 'untilMonth'> | null,
+  month: number,
+): number {
+  return floor && month <= floor.untilMonth ? floor.amount : 0;
 }
 
 /** Checkpoints still to come, with progress against each. */
@@ -295,6 +312,8 @@ function pointFor(month: number): HistoryPoint {
     operatingProfit: 0,
     recurringCashFlow: 0,
     unitsSold: 0,
+    unitsWeb: 0,
+    unitsRetail: 0,
     stock: 0,
     luck: null,
   };

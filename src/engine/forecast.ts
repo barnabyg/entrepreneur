@@ -2,6 +2,7 @@
 
 import type { ScheduledBill } from './bills';
 import { OVERHEAD_SELLING, simulateMonth, type Ops } from './economics';
+import { floorIn, type AdFloor } from './investorTargets';
 import { sampleFacts, type Knowledge } from './knowledge';
 import { normal, percentile, stream } from './rng';
 import { endsQuarter, VAT_DUE_DELAY } from './vat';
@@ -19,7 +20,9 @@ export interface FanPoint {
  * Cash over the next months under the current plan, as percentile bands.
  * `bills` that `simulateMonth` does not already pay (`simulated: false`) are taken off every path
  * from their month on. VAT collected on each path is paid the month after its quarter ends,
- * as the tax office bills it.
+ * as the tax office bills it. `adFloor` is Marta's minimum ad budget: charged every month up to
+ * `untilMonth`, even with no stock, as the real month charges it. The forecast assumes it runs to
+ * term, since lifting it early depends on a checkpoint not yet met.
  */
 export function forecastCash(
   ops: Ops,
@@ -28,6 +31,7 @@ export function forecastCash(
   months = 6,
   samples = 160,
   bills: readonly ScheduledBill[] = [],
+  adFloor: Pick<AdFloor, 'amount' | 'untilMonth'> | null = null,
 ): FanPoint[] {
   const extra = Array.from({ length: months }, (_, m) =>
     bills
@@ -42,7 +46,7 @@ export function forecastCash(
     const vatBills: { month: number; amount: number }[] = [];
     for (let m = 0; m < months; m++) {
       const month = sim.month;
-      simulateMonth(sim, facts, normal(rng), normal(rng));
+      simulateMonth(sim, facts, normal(rng), normal(rng), floorIn(adFloor, month));
       // The same quarter rule as the tax office's: billed at quarter end, paid later.
       for (const bill of vatBills) if (bill.month === month) sim.cash -= bill.amount;
       if (endsQuarter(month)) {

@@ -125,3 +125,15 @@ describe('out-of-cash month', () => {
     expect(ordered ?? Infinity).toBeLessThan(idle ?? Infinity);
   });
 });
+
+describe('cash forecast with Marta minimum ad budget', () => {
+  it('charges the floor while there is no stock, until the floor ends', () => {
+    const s = newGame('sprig', 21);
+    expect(s.ops.stock).toBe(0);
+    const floor = { amount: 2_000, untilMonth: s.ops.month + 2 };
+    const without = forecastCash(s.ops, s.knowledge, s.seed, 5, 60);
+    const withFloor = forecastCash(s.ops, s.knowledge, s.seed, 5, 60, [], floor);
+    const drop = withFloor.map((p, i) => Math.round((without[i]?.p50 ?? 0) - p.p50));
+    expect(drop).toEqual([2_000, 4_000, 6_000, 6_000, 6_000]);
+  });
+});
