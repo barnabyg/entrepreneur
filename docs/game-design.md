@@ -279,7 +279,7 @@ Quiet months need less clicking:
 Pop-ups lose impact if overused. Three tiers:
 
 1. **Full pop-up**: big moments only (launch results, funding offers, a key employee quitting, game over). At most one or two per month.
-2. **Brief notification**: noteworthy but not urgent (a press mention, a lucky break). Disappears by itself.
+2. **Brief notification**: noteworthy but not urgent (a press mention, a lucky break). Disappears by itself after a few seconds, and at the next month end at the latest.
 3. **Inbox item**: everything else, including events that need a reply.
 
 ### 9.3 Screens in the mockup

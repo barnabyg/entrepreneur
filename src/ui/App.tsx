@@ -163,7 +163,8 @@ function Game({
     const [summary, ...earlier] = pendingSkip.current;
     pendingSkip.current = [];
     const ordered = summary ? [summary, ...items, ...earlier] : items;
-    setToasts((t) => fitToasts([...ordered, ...t], VISIBLE_TOASTS, () => toastId.current++));
+    // A month's news replaces the last month's: no notification outlives the month end after it.
+    setToasts(fitToasts(ordered, VISIBLE_TOASTS, () => toastId.current++));
     if (report.launch) setReveal(report.launch);
     replace(next);
     setPlayback(null);
@@ -331,7 +332,8 @@ function Game({
                 <div className="card-head">
                   <h2>Sales</h2>
                   <span className="hint">
-                    Green bars: profitable months. Dots: luck (orange bad, green good)
+                    Green bars: months in profit, grey: at a loss. Dots: luck (orange bad, green
+                    good)
                   </span>
                 </div>
                 {game.history.some((h) => h.unitsSold > 0) ? (

@@ -1068,17 +1068,18 @@ input[type='range'] {
   z-index: 45;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  width: min(360px, calc(100vw - 40px));
+  gap: 8px;
+  /* Narrow and compact: the stack covers as little of the cards under it as it can. */
+  width: min(320px, calc(100vw - 40px));
 }
 
 .toast {
-  padding: 14px 16px;
+  padding: 10px 12px;
   border-radius: 12px;
   background: var(--ink);
   color: var(--paper);
   display: flex;
-  gap: 12px;
+  gap: 10px;
   align-items: flex-start;
   box-shadow: 0 12px 32px rgba(26, 29, 33, 0.3);
 }
@@ -2189,6 +2190,19 @@ input[type='range'] {
   position: relative;
   height: 74px;
   margin: 8px 0 14px;
+}
+
+/* No bills yet: just the years and "now", without the room pins need. */
+.tax-track.empty {
+  height: 30px;
+}
+
+/* Text on a chart line or band stays readable: a card-coloured outline behind each letter. */
+.chart-halo {
+  paint-order: stroke;
+  stroke: var(--card);
+  stroke-width: 3px;
+  stroke-linejoin: round;
 }
 
 .tax-year {

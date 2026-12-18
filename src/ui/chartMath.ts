@@ -58,6 +58,53 @@ export function labelRuns(items: readonly { month: number; text: string }[]): nu
   return counts;
 }
 
+/** Rough width of a line of chart text: about 0.6 em a character, bold or not. */
+export function textWidth(text: string, fontSize: number): number {
+  return text.length * fontSize * 0.6;
+}
+
+/** Left edge for a box of `width` that wants to start at `x0`, kept between `min` and `max`. */
+export function clampStart(x0: number, width: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max - width, x0));
+}
+
+export interface LabelBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Higher wins a collision. Use Infinity for a label that must always show. */
+  priority: number;
+}
+
+/**
+ * Which labels to draw so that none overlap: highest priority first, each one kept only if it
+ * clears every label already kept by `gap`. Returns, per box, whether to draw it.
+ */
+export function keepApart(boxes: readonly LabelBox[], gap = 4): boolean[] {
+  const order = boxes
+    .map((_, i) => i)
+    .sort((a, b) => (boxes[b]?.priority ?? 0) - (boxes[a]?.priority ?? 0));
+  const kept: LabelBox[] = [];
+  const show = boxes.map(() => false);
+  for (const i of order) {
+    const b = boxes[i];
+    if (!b) continue;
+    const clash = kept.some(
+      (k) =>
+        b.x < k.x + k.width + gap &&
+        k.x < b.x + b.width + gap &&
+        b.y < k.y + k.height + gap &&
+        k.y < b.y + b.height + gap,
+    );
+    if (!clash) {
+      kept.push(b);
+      show[i] = true;
+    }
+  }
+  return show;
+}
+
 /**
  * How full a bar is, from 0 to 1, for a value on a scale that starts at zero. A negative value
  * is drawn by its size, and a value past the scale fills the bar.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barFraction, labelRuns, logFraction } from './chartMath';
+import { barFraction, clampStart, keepApart, labelRuns, logFraction } from './chartMath';
 
 describe('labelRuns', () => {
   it('labels a run of identical monthly bills once, with a count', () => {
@@ -20,6 +20,36 @@ describe('labelRuns', () => {
         { month: 6, text: '−£2k' },
       ]),
     ).toEqual([1, 1]);
+  });
+});
+
+describe('keepApart', () => {
+  const box = (x: number, priority: number, y = 0) => ({ x, y, width: 40, height: 12, priority });
+
+  it('keeps the bigger of two labels that would overlap', () => {
+    expect(keepApart([box(100, 513), box(120, 4200)])).toEqual([false, true]);
+  });
+
+  it('keeps labels that sit apart, side by side or one above the other', () => {
+    expect(keepApart([box(0, 1), box(60, 2), box(60, 3, 30)])).toEqual([true, true, true]);
+  });
+
+  it('never drops a fixed label, and hides whatever meets it', () => {
+    expect(keepApart([box(0, Infinity), box(10, 9999), box(200, 1)])).toEqual([true, false, true]);
+  });
+});
+
+describe('clampStart', () => {
+  it('pulls a label back inside the right edge', () => {
+    expect(clampStart(600, 80, 2, 638)).toBe(558);
+  });
+
+  it('pushes a label off the left edge', () => {
+    expect(clampStart(-10, 80, 2, 638)).toBe(2);
+  });
+
+  it('leaves a label that fits where it is', () => {
+    expect(clampStart(100, 80, 2, 638)).toBe(100);
   });
 });
 

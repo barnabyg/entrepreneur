@@ -45,7 +45,7 @@ export function TaxCalendar({ state }: { state: GameState }) {
           up as the year goes on
         </span>
       </div>
-      <div className="tax-track">
+      <div className={`tax-track ${pins.length === 0 ? 'empty' : ''}`}>
         {YEARS.map((y) => (
           <div
             key={y}

@@ -146,9 +146,31 @@ export interface ToastItem {
   more?: readonly string[];
 }
 
-/** Toasts on screen at once. Keep the list this short (fold the rest), or the hidden ones
- * expire unseen. */
+/** Toasts on screen at once. Keep the list this short (fold the rest): only shown toasts
+ * count down. */
 export const VISIBLE_TOASTS = 3;
+
+/** How long a toast stays on screen. The next month end clears it sooner (see App). */
+const TOAST_MS = 8000;
+
+/** Dismiss one toast after a fixed time. Toasts sit under the dialog overlay (never over a
+ * dialog's buttons), so the clock waits while a dialog is open. */
+function ToastExpiry({ id, onDismiss }: { id: number; onDismiss: (id: number) => void }) {
+  useEffect(() => {
+    let t = 0;
+    const arm = (ms: number) => {
+      t = window.setTimeout(() => {
+        if (document.querySelector('[role="dialog"]')) arm(1000);
+        else onDismiss(id);
+      }, ms);
+    };
+    arm(TOAST_MS);
+    return () => {
+      window.clearTimeout(t);
+    };
+  }, [id, onDismiss]);
+  return null;
+}
 
 /** Bring the news log into view. */
 function openNews(): void {
@@ -164,23 +186,6 @@ export function Toasts({
   items: readonly ToastItem[];
   onDismiss: (id: number) => void;
 }) {
-  // The oldest toast leaves first, one every few seconds. Toasts sit under the dialog overlay
-  // (never over a dialog's buttons) and wait there until the dialog closes.
-  const oldest = items[items.length - 1];
-  useEffect(() => {
-    if (!oldest) return;
-    let t = 0;
-    const arm = () => {
-      t = window.setTimeout(() => {
-        if (document.querySelector('[role="dialog"]')) arm();
-        else onDismiss(oldest.id);
-      }, 6000);
-    };
-    arm();
-    return () => {
-      window.clearTimeout(t);
-    };
-  }, [oldest, onDismiss]);
   return (
     <div className="toasts" aria-live="polite">
       <AnimatePresence>
@@ -196,7 +201,8 @@ export function Toasts({
               borderLeft: `4px solid ${t.tone === 'good' ? '#34D399' : t.tone === 'bad' ? '#FDBA74' : '#6B7078'}`,
             }}
           >
-            <Avatar id={t.character} size={36} />
+            <ToastExpiry id={t.id} onDismiss={onDismiss} />
+            <Avatar id={t.character} size={32} />
             <div style={{ flex: 1 }}>
               <strong>{t.title}</strong>
               <p>{t.body}</p>
