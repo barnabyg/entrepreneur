@@ -158,8 +158,18 @@ export function noiseFactor(z: number): number {
   return Math.exp(SALES_NOISE * z - (SALES_NOISE * SALES_NOISE) / 2);
 }
 
-/** Simulate one month in place. zWeb and zRetail are the month's luck draws. */
-export function simulateMonth(ops: Ops, facts: Facts, zWeb: number, zRetail: number): CoreResult {
+/**
+ * Simulate one month in place. zWeb and zRetail are the month's luck draws. The player's own ad
+ * budget is paused, and costs nothing, while there is no stock to sell; `committedAds` is ad
+ * spend charged even then (Marta's minimum ad budget), which with no stock buys nobody.
+ */
+export function simulateMonth(
+  ops: Ops,
+  facts: Facts,
+  zWeb: number,
+  zRetail: number,
+  committedAds = 0,
+): CoreResult {
   const startCash = ops.cash;
 
   // Factory deliveries: stock arrives, balance is paid.
@@ -176,8 +186,8 @@ export function simulateMonth(ops: Ops, facts: Facts, zWeb: number, zRetail: num
   ops.cash -= balancePaid;
 
   const selling = ops.stock > 0;
-  const ads = selling ? ops.adBudget : 0;
-  const expected = expectedDemand(ops, facts, ads);
+  const ads = selling ? Math.max(ops.adBudget, committedAds) : committedAds;
+  const expected = expectedDemand(ops, facts, selling ? ads : 0);
   const demandWeb = expected.web * noiseFactor(zWeb);
   const demandRetail = expected.retail * noiseFactor(zRetail);
 

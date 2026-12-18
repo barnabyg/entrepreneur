@@ -446,7 +446,7 @@ const OFFERS: EventDef[] = [
         month: e.data[`checkpoint${i}Month`] ?? 0,
         target: e.data[`checkpoint${i}Target`] ?? 0,
       }));
-      startTargets(s, plan);
+      startTargets(s, plan, { invested: amount, stake: e.data.share ?? 0 });
       addFeed(s, `Marta invested ${gbp(amount)}.`, 'good');
     },
   },

@@ -44,6 +44,11 @@ export interface InvestorTargets {
   adFloor: { amount: number; fromMonth: number; untilMonth: number; priorBudget: number } | null;
   /** Ownership (0..1 of the company) taken through the anti-dilution clause. */
   equityLost: number;
+  /** What Marta put in. Her shares carry a 1x liquidation preference on it (see `score.ts`). */
+  invested: number;
+  /** Marta's holding (0..1 of the company): her stake at investment, diluted by any later
+   * equity round, plus what the anti-dilution clause took. */
+  stake: number;
   /** Ad spend above what the player had set before the floor. */
   forcedAdSpend: number;
 }
@@ -103,14 +108,20 @@ export function describeTargets(plan: readonly { month: number; target: number }
   return `${parts.slice(0, -1).join(', ')} and ${parts.at(-1) ?? ''}`;
 }
 
-/** Commit the founder to Marta's checkpoints (on accepting her money). */
-export function startTargets(s: GameState, plan: readonly { month: number; target: number }[]) {
+/** Commit the founder to Marta's checkpoints (on accepting `invested` for `stake` of the company). */
+export function startTargets(
+  s: GameState,
+  plan: readonly { month: number; target: number }[],
+  { invested, stake }: { invested: number; stake: number } = { invested: 0, stake: 0 },
+) {
   s.investor = {
     investedMonth: s.ops.month,
     checkpoints: plan.map((c) => ({ ...c, status: 'pending', average: null })),
     adFloor: null,
     equityLost: 0,
     forcedAdSpend: 0,
+    invested,
+    stake,
   };
 }
 
@@ -261,6 +272,7 @@ export function evaluateCheckpoints(s: GameState, month: number, revenue: number
     taken = Math.min(ANGEL_PENALTY_POINTS, s.ownership);
     s.ownership -= taken;
     investor.equityLost += taken;
+    investor.stake += taken;
     addFeed(s, `Marta took ${pct(taken)} of the company from you for a missed target.`, 'bad');
   }
   const def = checkpointEvent(s, cp, consequence, { lifted, taken });

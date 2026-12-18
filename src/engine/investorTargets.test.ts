@@ -314,6 +314,23 @@ describe('checkpoint results', () => {
     expect(offer?.body).toContain('she takes 5% of the company from your share each time');
   });
 
+  it('charges her minimum ad budget even with nothing in the warehouse', () => {
+    let s = atFirstCheckpoint(0);
+    evaluateCheckpoints(s, 14, 0);
+    expect(adFloor(s)).toBe(ANGEL_AD_FLOOR);
+    s.ops.stock = 0;
+    s.ops.orders = [];
+    const cash = s.ops.cash;
+    const { state, report } = endMonth(s);
+    expect(report.core.ads).toBe(ANGEL_AD_FLOOR);
+    expect(report.core.unitsWeb).toBe(0);
+    expect(cash - state.ops.cash).toBeGreaterThanOrEqual(ANGEL_AD_FLOOR);
+    // Without her floor, an empty warehouse still pauses the player's own ads.
+    s = withMarta(8, 5);
+    s.ops.stock = 0;
+    expect(endMonth(s).report.core.ads).toBe(0);
+  });
+
   it('names the equity lost and the forced ad spend in the post-mortem', () => {
     const s = atFirstCheckpoint(0);
     evaluateCheckpoints(s, 14, 0);

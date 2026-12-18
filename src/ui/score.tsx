@@ -5,6 +5,7 @@ import {
   companyValue,
   founderScore,
   netAssets,
+  preferenceNote,
   PROFIT_MULTIPLE,
   trailingProfit,
   TRAILING_MONTHS,
@@ -47,7 +48,9 @@ export const SCORE_RULE =
   `Your score is your share of what the company is worth at the end: ${PROFIT_MULTIPLE}× its ` +
   `operating profit over the last ${TRAILING_MONTHS} months. ` +
   'Cash in the bank does not add to that. It only counts as a floor: if profit is small, the ' +
-  'company is worth its net assets instead (cash, stock and money owed to you, less loans).';
+  'company is worth its net assets instead (cash, stock and money owed to you, less loans). ' +
+  'An angel investor gets their money back before you when the company is worth little more ' +
+  'than that.';
 
 const pctFormat = (n: number) => `${Math.round(n * 100)}%`;
 
@@ -111,6 +114,7 @@ export function ScoreReveal({ state }: { state: GameState }) {
   const profit = trailingProfit(state);
   const assets = netAssets(state);
   const ownPct = Math.round(state.ownership * 100);
+  const preference = preferenceNote(state);
   const basis =
     PROFIT_MULTIPLE * profit >= assets && profit > 0
       ? `${PROFIT_MULTIPLE}× the last twelve months' operating profit of ${gbp(profit)}.`
@@ -138,6 +142,7 @@ export function ScoreReveal({ state }: { state: GameState }) {
             {ownPct === 100
               ? 'You kept the whole company.'
               : `You own ${ownPct}%. Investors and backers own the rest.`}
+            {preference && ` ${preference}`}
           </span>
         </motion.div>
       </div>

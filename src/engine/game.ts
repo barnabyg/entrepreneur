@@ -332,7 +332,7 @@ export function endMonth(state: GameState): { state: GameState; report: MonthRep
     const unitCost = value / stockThisMonth;
     const fc = forecastSellingMonth(s.ops, s.knowledge, s.seed, stockThisMonth, unitCost);
     const truth = structuredClone(s.ops);
-    const expected = simulateMonth(truth, s.world, 0, 0);
+    const expected = simulateMonth(truth, s.world, 0, 0, adFloor(s));
     launchSnapshot = {
       samples: fc.samples,
       breakEven: fc.breakEven,
@@ -340,7 +340,8 @@ export function endMonth(state: GameState): { state: GameState; report: MonthRep
     };
   }
 
-  const core = simulateMonth(s.ops, s.world, zWeb, zRetail);
+  // Marta's minimum ad budget is spent whether or not there is anything to sell.
+  const core = simulateMonth(s.ops, s.world, zWeb, zRetail, adFloor(s));
   recordTurn(s, core);
   const sold = core.unitsWeb + core.unitsRetail;
   const sellingMonth = sold > 0 || core.unitsBackers > 0;
