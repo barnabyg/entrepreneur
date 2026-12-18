@@ -24,6 +24,7 @@ import { CASH_WARNING } from '../engine/skipAhead';
 import type { GameState, LaunchResult, MonthReport } from '../engine/state';
 import { CashBreakdown } from './cashBreakdown';
 import { CashChart, SalesChart } from './charts';
+import { Collapsible } from './collapsible';
 import { ComingUp } from './comingUp';
 import { gbp, months } from './format';
 import { DesignModal, SpecSheet } from './design';
@@ -275,8 +276,13 @@ function Game({
                 outOfCashMonth={outMonth}
                 maxMonths={24}
               />
-              <TaxCalendar state={game} />
-              <CashBreakdown state={game} />
+              <Collapsible
+                storageKey="cash-details"
+                label="Tax calendar and last month's cash, line by line"
+              >
+                <TaxCalendar state={game} />
+                <CashBreakdown state={game} />
+              </Collapsible>
             </section>
             <KnowledgePanel
               state={game}

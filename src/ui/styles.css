@@ -122,10 +122,11 @@ h3 {
   z-index: 20;
   /* Fixed columns: when a figure grows a digit nothing moves, End month least of all. */
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 136px 150px 104px 96px 190px auto;
+  /* One column per child, End month included, so the bar stays a single row. */
+  grid-template-columns: minmax(0, 1fr) 136px 150px 104px 96px 112px 190px auto;
   align-items: center;
-  gap: 12px 24px;
-  padding: 12px 28px;
+  gap: 8px 24px;
+  padding: 8px 28px;
   background: var(--ink);
   color: var(--paper);
 }
@@ -150,9 +151,9 @@ h3 {
 
 @media (max-width: 1180px) {
   .topbar {
-    grid-template-columns: minmax(0, 1fr) 124px 136px 100px 84px 132px auto;
+    grid-template-columns: minmax(0, 1fr) 124px 136px 100px 84px 100px 132px auto;
     column-gap: 14px;
-    padding: 10px 20px;
+    padding: 8px 20px;
   }
 
   .topbar .stat-value {
@@ -161,6 +162,12 @@ h3 {
 
   .topbar .month-progress {
     min-width: 0;
+  }
+}
+
+@media (max-width: 1024px) {
+  .topbar {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
@@ -350,6 +357,68 @@ h3 {
 
 .grow-1 {
   flex: 1 1 300px;
+}
+
+/* Price, ads and warehouse share a row down to a 1366 px wide screen. */
+.price-card {
+  flex-basis: 380px;
+}
+
+.ads-card {
+  flex-basis: 220px;
+}
+
+/* ---------- Collapsible sections ---------- */
+
+.collapsible {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.collapsible-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  width: 100%;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.collapsible-toggle:hover .collapsible-label {
+  text-decoration: underline;
+}
+
+.collapsible-toggle .hint {
+  font-weight: 400;
+}
+
+.collapsible-chevron {
+  display: inline-block;
+  width: 12px;
+  transition: transform 0.15s ease;
+}
+
+.collapsible.open > .collapsible-toggle .collapsible-chevron {
+  transform: rotate(90deg);
+}
+
+.collapsible-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.collapsible-body[hidden] {
+  display: none;
 }
 
 /* ---------- Pipeline ---------- */

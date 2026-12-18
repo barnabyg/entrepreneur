@@ -10,6 +10,7 @@ import {
   PROTOTYPE_MONTHS,
   RESEARCH,
   RESEARCH_MONTHS,
+  runway,
 } from '../engine/game';
 import { manufacturingBlock } from '../engine/manufacturing';
 import { adFloor } from '../engine/investorTargets';
@@ -28,9 +29,16 @@ import { PendingApplications } from './businessCase';
 import { FundingStage } from './funding';
 import { VAT_COLOUR } from './vat';
 import { Avatar, ProductArt } from './widgets';
+import { Collapsible } from './collapsible';
 import type { Update } from './update';
 
 // ---------- Pipeline ----------
+
+/**
+ * Months of runway below which the funding routes unfold themselves, so a player who has not
+ * reached the Funding stage still sees them before the money runs out.
+ */
+const FUNDING_OPENS_AT_RUNWAY = 6;
 
 /** The roadmap. Game actions go through `update`; the `on…` callbacks only open dialogs. */
 export function Pipeline({
@@ -96,7 +104,22 @@ export function Pipeline({
     },
     funding: {
       title: 'Funding',
-      body: () => <FundingStage state={state} update={update} onCrowdfund={onCrowdfund} />,
+      body: () => (
+        <Collapsible
+          storageKey="funding-routes"
+          label="Ways to raise money"
+          summary={
+            state.stats.investorTaken
+              ? "Marta's targets are in here."
+              : 'Family, grant, bank, angel, crowdfunding.'
+          }
+          defaultOpen={
+            current === 'funding' || (!done.funding && runway(state) < FUNDING_OPENS_AT_RUNWAY)
+          }
+        >
+          <FundingStage state={state} update={update} onCrowdfund={onCrowdfund} />
+        </Collapsible>
+      ),
     },
     manufacturing: {
       title: 'Manufacturing',
@@ -364,7 +387,7 @@ export function PricePanel({
   const profit = ops.price - costs;
   const total = Math.max(ops.price, costs);
   return (
-    <section className="card grow-2" aria-label="Price">
+    <section className="card grow-2 price-card" aria-label="Price">
       <div className="card-head">
         <h2>Price</h2>
         <span className="hint">Changes apply to this month</span>
@@ -417,7 +440,7 @@ export function AdsPanel({ state, onAds }: { state: GameState; onAds: (budget: n
   const adPerSale = ops.adBudget / units;
   const adPerCustomer = demand.adBuyers > 0 ? ops.adBudget / demand.adBuyers : 0;
   return (
-    <section className="card grow-1" aria-label="Ads">
+    <section className="card grow-1 ads-card" aria-label="Ads">
       <div className="card-head">
         <h2>Ads</h2>
         <span className="hint">Changes apply to this month</span>
@@ -562,18 +585,37 @@ export function WarehousePanel({ state }: { state: GameState }) {
 
 // ---------- Feed and mentor ----------
 
+/** News items shown before "Earlier news": the latest ones, newest first. */
+const FEED_LATEST = 4;
+
+function FeedList({ items, offset }: { items: readonly FeedItem[]; offset: number }) {
+  return (
+    <ul className="feed">
+      {items.map((f, i) => (
+        <li key={`${f.month}-${offset + i}-${f.text}`} className={f.tone}>
+          <span className="m">M{f.month}</span>
+          <span>{f.text}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function FeedPanel({ feed }: { feed: readonly FeedItem[] }) {
+  const earlier = feed.slice(FEED_LATEST);
   return (
     <section id="news" tabIndex={-1} className="card grow-1" aria-label="News">
       <h2>News</h2>
-      <ul className="feed">
-        {feed.map((f, i) => (
-          <li key={`${f.month}-${i}-${f.text}`} className={f.tone}>
-            <span className="m">M{f.month}</span>
-            <span>{f.text}</span>
-          </li>
-        ))}
-      </ul>
+      <FeedList items={feed.slice(0, FEED_LATEST)} offset={0} />
+      {earlier.length > 0 && (
+        <Collapsible
+          storageKey="news-earlier"
+          label="Earlier news"
+          summary={`${num(earlier.length)} more`}
+        >
+          <FeedList items={earlier} offset={FEED_LATEST} />
+        </Collapsible>
+      )}
     </section>
   );
 }
