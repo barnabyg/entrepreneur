@@ -1,15 +1,8 @@
-/** The event deck (dice) and offers (earned by progress). */
+/** The event deck (dice) and offers (earned by progress). Marta's offer comes from a pitch
+ * (`angel.ts`), never on its own. */
 
 import { moveCash } from './cashflow';
-import { gbp, num, pct } from './format';
-import {
-  ANGEL_AD_FLOOR,
-  ANGEL_FLOOR_MONTHS,
-  ANGEL_PENALTY_POINTS,
-  describeTargets,
-  planCheckpoints,
-  startTargets,
-} from './investorTargets';
+import { num, pct } from './format';
 import { customsExposedOrders, delayCustomsOrders } from './manufacturing';
 import { productById } from './products';
 import { stream, weightedPick, type Rng } from './rng';
@@ -73,20 +66,6 @@ export function shuffledVariant<T>(
 function coolingDown(s: GameState, def: EventDef): boolean {
   const last = s.eventHistory[def.kind]?.lastMonth;
   return def.cooldown !== undefined && last !== undefined && s.ops.month - last < def.cooldown;
-}
-
-/** Evidence an angel needs before making an offer, with a finished prototype. */
-export const ANGEL_EVIDENCE = 2;
-/** What the angel offers: more once there is real traction. */
-export const ANGEL_AMOUNT = 80_000;
-export const ANGEL_TRACTION_AMOUNT = 120_000;
-
-/** How much solid evidence the player has: researched facts plus traction. */
-export function evidence(s: GameState): number {
-  const researched = (['wtp', 'market', 'cac'] as const).filter(
-    (f) => s.knowledge[f].sigma <= 0.3,
-  ).length;
-  return researched + (s.ops.cumulativeSold >= 300 ? 2 : 0);
 }
 
 const DECK: EventDef[] = [
@@ -397,59 +376,6 @@ const DECK: EventDef[] = [
 ];
 
 const OFFERS: EventDef[] = [
-  {
-    kind: 'angelOffer',
-    // Angels back evidence: real research or real customers.
-    weight: (s) => (s.prototype.status === 'done' && evidence(s) >= ANGEL_EVIDENCE ? 1 : 0),
-    create: (s) => {
-      const traction = s.ops.cumulativeSold >= 300;
-      const amount = traction ? ANGEL_TRACTION_AMOUNT : ANGEL_AMOUNT;
-      const preMoney = Math.round((200_000 + s.stats.revenue * 3) / 10_000) * 10_000;
-      const share = amount / (preMoney + amount);
-      const plan = planCheckpoints(s);
-      const targets =
-        plan.length > 0
-          ? ` She expects you to grow fast. She wants ${describeTargets(plan)}, each the average of the last three months. Miss one and she will insist on a ${gbp(ANGEL_AD_FLOOR)} monthly ad budget for ${ANGEL_FLOOR_MONTHS} months; miss again and she takes ${pct(ANGEL_PENALTY_POINTS)} of the company from your share each time.`
-          : '';
-      const planData: Record<string, number> = {};
-      plan.forEach((c, i) => {
-        planData[`checkpoint${i}Month`] = c.month;
-        planData[`checkpoint${i}Target`] = c.target;
-      });
-      return {
-        title: 'An angel investor wants in',
-        body: `Marta Voss has backed three hardware startups. She'll invest ${gbp(amount)} for ${Math.round(share * 100)}% of the company, valuing it at ${gbp(preMoney + amount)}.${targets}`,
-        character: 'marta',
-        tone: 'offer',
-        tier: 'modal',
-        choices: [
-          { id: 'accept', label: 'Take the money', detail: `Give up ${Math.round(share * 100)}%.` },
-          {
-            id: 'decline',
-            label: 'Not now',
-            detail: `Keep ${Math.round(s.ownership * 100)}%. She may not ask again.`,
-          },
-        ],
-        data: { amount, share, checkpoints: plan.length, ...planData },
-        luck: null,
-      };
-    },
-    apply: (s, e, choice) => {
-      if (choice !== 'accept') return;
-      const amount = e.data.amount ?? 0;
-      moveCash(s, 'investment', amount);
-      s.ledger.funding += amount;
-      s.ownership *= 1 - (e.data.share ?? 0);
-      s.stats.investorTaken = true;
-      // The targets she stated in the offer, so the player gets exactly what they read.
-      const plan = Array.from({ length: e.data.checkpoints ?? 0 }, (_, i) => ({
-        month: e.data[`checkpoint${i}Month`] ?? 0,
-        target: e.data[`checkpoint${i}Target`] ?? 0,
-      }));
-      startTargets(s, plan, { invested: amount, stake: e.data.share ?? 0 });
-      addFeed(s, `Marta invested ${gbp(amount)}.`, 'good');
-    },
-  },
   {
     kind: 'retailOffer',
     weight: (s) => (s.ops.cumulativeSold >= 300 && !s.ops.retailActive ? 1 : 0),

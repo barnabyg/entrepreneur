@@ -9,13 +9,13 @@ import { gbp } from './format';
 import { decideDue, lastDecided, pendingApplications, submitApplication } from './applications';
 import { BANK_APPETITE } from './businessCase';
 import { loanPayment } from './economics';
-import { raiseEvent, type EventDef } from './events';
+import { raiseEvent, variant, type EventDef } from './events';
 import { stream } from './rng';
 import { addFeed, type GameState } from './state';
 import type { MonthContext } from './systems';
 
 export const BANK_NAME = 'Harbour Bank';
-export const BANK_AMOUNT = 25_000;
+export const BANK_AMOUNT = 40_000;
 export const BANK_RATE = 0.085;
 export const BANK_TERM_MONTHS = 60;
 /** Months from applying to the decision, the month of applying included. */
@@ -109,7 +109,11 @@ export const BANK_REJECTED: EventDef = {
       title: 'The bank said no',
       body: concerns.length
         ? `${BANK_NAME} won't lend on this plan yet. ${concerns.join(' ')} Firm it up and apply again.`
-        : `Your case was solid, but ${BANK_NAME} is lending cautiously this month. You can apply again.`,
+        : variant(s, 'bankRejected', [
+            `Your case was solid, but ${BANK_NAME} is lending cautiously this month. You can apply again.`,
+            `Priya liked the plan, but the credit committee turned it down this time. You can apply again.`,
+            `${BANK_NAME} has cut its lending to new companies for now. Your case was sound: try again.`,
+          ]),
       character: 'bank',
       tone: 'bad',
       tier: 'modal',

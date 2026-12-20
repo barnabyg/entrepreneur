@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { careful, play } from './bots';
-import { ACKNOWLEDGE, checkOffers } from './events';
+import { ANGEL_OFFER } from './angel';
+import { ACKNOWLEDGE, raiseEvent } from './events';
 import { blockingEvents, endMonth, MAX_MONTHS, newGame, respond } from './game';
 import { startTargets } from './investorTargets';
 import { analyse } from './postmortem';
@@ -155,11 +156,11 @@ describe("Marta's 1x liquidation preference", () => {
   });
 
   it('scores taking her money and never launching far below a run that launched and sold', () => {
+    // She never offers before launch now; this raises her offer directly to test the payout.
     let idle = newGame('snug', 3);
-    idle.prototype.status = 'done';
-    for (const f of ['wtp', 'market', 'cac'] as const) idle.knowledge[f].sigma = 0.1;
-    const [offer] = checkOffers(idle, stream(1, 'angel'));
-    if (!offer) throw new Error('no angel offer');
+    const offer = raiseEvent(idle, ANGEL_OFFER, stream(1, 'angel'));
+    // Enough to last the run without ever selling.
+    offer.data.amount = 80_000;
     idle = respond(idle, offer.id, 'accept');
     while (idle.status === 'playing') {
       for (const e of blockingEvents(idle)) {
@@ -171,7 +172,7 @@ describe("Marta's 1x liquidation preference", () => {
     expect(idle.stats.unitsSold).toBe(0);
     // Her unspent cash used to count for the founder.
     expect(companyValue(idle) * idle.ownership).toBeGreaterThan(10_000);
-    const launched = play(careful, 'snug', 3);
+    const launched = play(careful, 'snug', 6);
     expect(launched.status).toBe('won');
     expect(launched.score).toBeGreaterThan(50_000);
     expect(founderScore(idle)).toBeLessThan(launched.score / 10);

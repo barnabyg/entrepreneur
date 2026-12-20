@@ -7,18 +7,18 @@
 import { MAX_MONTHS } from './calendar';
 import { gbp, pct } from './format';
 import { raiseEvent, type EventDef } from './events';
-import { leadTime } from './manufacturing';
 import type { Lesson } from './postmortem';
 import { stream } from './rng';
 import type { MonthContext } from './systems';
 import { addFeed, type GameState, type HistoryPoint } from './state';
 
-/** Monthly revenue Marta expects at each checkpoint (3-month average), rising. */
-export const ANGEL_TARGETS = [3_000, 8_000, 15_000] as const;
+/** Monthly revenue Marta expects at each checkpoint (3-month average), as a multiple of the
+ * 3-month average when she invests: rising. */
+export const ANGEL_TARGET_MULTIPLES = [2, 3, 4] as const;
+/** Targets are rounded to this. */
+const TARGET_STEP = 500;
 /** Months from the investment to the first checkpoint, and between checkpoints. */
 export const ANGEL_CHECKPOINT_GAP = 6;
-/** Before launch, the first checkpoint is at least this many months after the planned launch. */
-export const ANGEL_LAUNCH_GRACE = 3;
 /** Months of revenue averaged at a checkpoint, so one bad month doesn't decide it. */
 export const TARGET_WINDOW = 3;
 /** The minimum monthly ad budget Marta insists on after the first miss. */
@@ -91,19 +91,22 @@ export function trailingRevenue(history: readonly HistoryPoint[], month: number)
   return sum / TARGET_WINDOW;
 }
 
-/** When the founder expects to start selling: the first batch's arrival, or one lead time out. */
-function plannedLaunch(s: GameState): number {
-  if (s.stats.launchMonth !== null) return s.stats.launchMonth;
-  const arrivals = s.ops.orders.map((o) => o.arrivesMonth);
-  return arrivals.length > 0 ? Math.min(...arrivals) : s.ops.month + leadTime(s);
+/** Average monthly revenue over the last `TARGET_WINDOW` months played. */
+export function recentRevenue(s: GameState): number {
+  const recent = s.history.slice(-TARGET_WINDOW);
+  return recent.reduce((sum, h) => sum + h.revenue, 0) / TARGET_WINDOW;
 }
 
-/** The checkpoints Marta would set if her money came in this month. */
-export function planCheckpoints(s: GameState): { month: number; target: number }[] {
-  const first = Math.max(s.ops.month + ANGEL_CHECKPOINT_GAP, plannedLaunch(s) + ANGEL_LAUNCH_GRACE);
-  return ANGEL_TARGETS.map((target, i) => ({
+/** The checkpoints Marta would set if her money came in this month: 6, 12 and 18 months on,
+ * each a multiple of the revenue the shop makes now. */
+export function planCheckpoints(
+  s: GameState,
+  base = recentRevenue(s),
+): { month: number; target: number }[] {
+  const first = s.ops.month + ANGEL_CHECKPOINT_GAP;
+  return ANGEL_TARGET_MULTIPLES.map((multiple, i) => ({
     month: first + i * ANGEL_CHECKPOINT_GAP,
-    target,
+    target: Math.max(TARGET_STEP, Math.round((base * multiple) / TARGET_STEP) * TARGET_STEP),
   })).filter((c) => c.month <= MAX_MONTHS);
 }
 

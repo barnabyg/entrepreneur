@@ -149,10 +149,10 @@ export function fundingLessons(s: GameState): Lesson[] {
   const lessons: Lesson[] = [];
   const waiting = s.funding.applications.find((a) => a.status === 'pending');
   if (s.status === 'lost' && waiting) {
-    const what = waiting.kind === 'grant' ? 'grant' : 'bank loan';
+    const what = { grant: 'a grant', bank: 'a bank loan', angel: "Marta's" }[waiting.kind];
     lessons.push({
       big: gbp(waiting.amount),
-      title: `waiting on a ${what} decision when the cash ran out`,
+      title: `waiting on ${what} decision when the cash ran out`,
       body: `You applied in month ${waiting.appliedMonth}. The decision was due at the end of month ${waiting.decideMonth}, too late to help.`,
       lesson: 'Slow money needs a long runway. Apply while there are months of cash left.',
       severity: 18_000 + waiting.amount * 0.2,

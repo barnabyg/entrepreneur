@@ -7,7 +7,7 @@
  * so it fails to compile until the new kind has one.
  */
 
-import { pendingApplications } from './applications';
+import { pendingApplications, type ApplicationKind } from './applications';
 import { scheduledBills } from './bills';
 import { RESEARCH } from './game';
 import { num } from './format';
@@ -43,10 +43,16 @@ export interface UpcomingItem {
 
 type Source = (s: GameState) => UpcomingItem[];
 
+const APPLICATION_LABELS: Record<ApplicationKind, string> = {
+  grant: 'Grant decision',
+  bank: 'Bank loan decision',
+  angel: "Marta's answer",
+};
+
 const applications: Source = (s) =>
   pendingApplications(s).map((a) => ({
     kind: 'application',
-    label: a.kind === 'bank' ? 'Bank loan decision' : 'Grant decision',
+    label: APPLICATION_LABELS[a.kind],
     month: a.decideMonth,
     amount: a.amount,
   }));

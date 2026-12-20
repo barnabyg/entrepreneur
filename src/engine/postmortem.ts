@@ -3,6 +3,7 @@
 import { gbp, num } from './format';
 import { declinedFundingLessons } from './declinedFunding';
 import { designLessons } from './designTruth';
+import { angelLessons } from './angel';
 import { familyLessons } from './family';
 import { fundingLessons } from './funding';
 import { investorLessons } from './investorTargets';
@@ -218,6 +219,7 @@ export function findLessons(s: GameState): Lesson[] {
 
   lessons.push(...fundingLessons(s));
   lessons.push(...familyLessons(s));
+  lessons.push(...angelLessons(s));
   lessons.push(...declinedFundingLessons(s));
   lessons.push(...investorLessons(s));
   lessons.push(...preferenceLessons(s));

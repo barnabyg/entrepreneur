@@ -13,8 +13,8 @@ import { stream } from './rng';
 import type { MonthContext } from './systems';
 import { addFeed, isLaunched, type GameState, type HistoryPoint } from './state';
 
-export const FAMILY_MIN = 10_000;
-export const FAMILY_MAX = 20_000;
+export const FAMILY_MIN = 15_000;
+export const FAMILY_MAX = 30_000;
 /** Months of operating profit averaged to decide that the company is profitable. */
 export const FAMILY_PROFIT_MONTHS = 3;
 /** Equal monthly instalments, when paying it all at once would leave too little in the bank. */

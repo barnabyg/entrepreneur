@@ -42,8 +42,9 @@ function endMonths(input: GameState, n: number): GameState {
 
 /** A launched shop well stocked and with money in the bank: a quiet month. */
 function quietShop(): GameState {
-  let s = newGame('sprig', 3);
+  let s = newGame('sprig', 24);
   while (s.status === 'playing' && s.ops.month < 18) s = endMonth(careful(s)).state;
+  if (s.status !== 'playing' || s.stats.launchMonth === null) throw new Error('no quiet shop');
   s = careful(s);
   s.ops.cash = 80_000;
   s.ops.stock = 20_000;
@@ -82,7 +83,9 @@ describe('product upgrade', () => {
     const later = endMonths(accepted, 4);
     expect(later.world.wtp).toBeGreaterThan(s.world.wtp);
     // Early buyers tell the player roughly what the new version is worth.
-    expect(later.knowledge.wtp.source).toBe('Upgrade buyers');
+    // (Later sales data may refine it again, so check the reading itself.)
+    expect(later.growth.upgrade.status).toBe('done');
+    expect(later.growth.upgrade.estimate?.source).toBe('Upgrade buyers');
     expect(later.world.unitCost).toBeGreaterThan(s.world.unitCost);
     expect(later.feed.some((f) => f.text.includes('upgrade'))).toBe(true);
 
@@ -341,6 +344,11 @@ describe('skip to the next decision', () => {
     low.ops.cash = CASH_WARNING + OVERHEAD_SELLING / 2;
     low.ops.price = 1;
     low.ops.adBudget = 0;
+    // No stock balance, loan payment or flood of £1 parcels to tip it straight below zero.
+    low.ops.orders = [];
+    low.ops.loans = [];
+    low.ops.shippingPerUnit = 0;
+    low.ops.storagePerUnit = 0;
     low.offersMade.push('upgradeOffer', 'helperOffer', 'marketplaceOffer');
     const { reports, reason } = skipAhead(low);
     expect(reports.length).toBe(1);

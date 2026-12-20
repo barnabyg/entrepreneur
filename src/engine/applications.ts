@@ -1,13 +1,14 @@
 /**
  * Funding applications judged on a business case: submitted now, decided months later.
- * Shared by the grant and the bank loan, so the roadmap can show every pending one.
+ * Shared by the grant, the bank loan and a pitch to Marta, so the roadmap can show every
+ * pending one.
  */
 
 import { approvalChance, buildBusinessCase, caseConcerns, type Appetite } from './businessCase';
 import { stream } from './rng';
 import type { GameState } from './state';
 
-export type ApplicationKind = 'grant' | 'bank';
+export type ApplicationKind = 'grant' | 'bank' | 'angel';
 
 export interface Application {
   kind: ApplicationKind;

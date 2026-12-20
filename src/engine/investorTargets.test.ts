@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { careful } from './bots';
-import { checkOffers, ACKNOWLEDGE } from './events';
+import { ANGEL_OFFER } from './angel';
+import { ACKNOWLEDGE, raiseEvent } from './events';
 import { blockingEvents, endMonth, newGame, respond, setAdBudget } from './game';
 import {
   adFloor,
   ANGEL_AD_FLOOR,
   ANGEL_FLOOR_MONTHS,
   ANGEL_PENALTY_POINTS,
-  ANGEL_TARGETS,
+  ANGEL_TARGET_MULTIPLES,
   evaluateCheckpoints,
   investorLessons,
   ownershipNote,
@@ -15,7 +16,6 @@ import {
   planCheckpoints,
   trailingRevenue,
 } from './investorTargets';
-import { leadTime } from './manufacturing';
 import { stream } from './rng';
 import { canSkip, skipAhead } from './skipAhead';
 import type { GameState, HistoryPoint } from './state';
@@ -35,22 +35,30 @@ function point(month: number, revenue: number): HistoryPoint {
   };
 }
 
-/** A run where Marta is ready to offer: prototype done, estimates tested. */
-function readyForMarta(month: number, launchMonth: number | null): GameState {
+/** Monthly revenue in the three months before Marta invests in the tests below. */
+const BASE = 1_500;
+/** Her first target on that revenue: twice it. */
+const FIRST_TARGET = 3_000;
+
+/** A run where Marta is ready to offer: launched, selling `BASE` a month for three months. */
+function readyForMarta(month: number, launchMonth: number): GameState {
   const s = newGame('sprig', 3);
   s.ops.month = month;
   s.prototype.status = 'done';
   for (const f of ['wtp', 'market', 'cac'] as const) s.knowledge[f].sigma = 0.1;
   s.stats.launchMonth = launchMonth;
+  s.history = [1, 2, 3].map((i) => point(month - i, BASE)).reverse();
   return s;
 }
 
-/** Marta's offer made and accepted in `month`. */
-function withMarta(month: number, launchMonth: number | null = month - 3): GameState {
+const offerOf = (s: GameState) => raiseEvent(s, ANGEL_OFFER, stream(1, 'angel'));
+
+/** Marta's offer made and accepted in `month`; the history is cleared for the tests to fill. */
+function withMarta(month: number, launchMonth = month - 3): GameState {
   const s = readyForMarta(month, launchMonth);
-  const [offer] = checkOffers(s, stream(1, 'angel'));
-  if (!offer) throw new Error('no angel offer');
-  return respond(s, offer.id, 'accept');
+  const accepted = respond(s, offerOf(s).id, 'accept');
+  accepted.history = [];
+  return accepted;
 }
 
 describe('the 3-month revenue average', () => {
@@ -65,24 +73,22 @@ describe('the 3-month revenue average', () => {
 });
 
 describe('scheduling the checkpoints', () => {
-  it('sets three rising targets 6, 12 and 18 months after an investment after launch', () => {
+  it('sets three rising targets 6, 12 and 18 months after the investment', () => {
     const plan = planCheckpoints(readyForMarta(8, 5));
     expect(plan.map((c) => c.month)).toEqual([14, 20, 26]);
-    expect(plan.map((c) => c.target)).toEqual([...ANGEL_TARGETS]);
-    expect(ANGEL_TARGETS[0]).toBeLessThan(ANGEL_TARGETS[1]);
-    expect(ANGEL_TARGETS[1]).toBeLessThan(ANGEL_TARGETS[2]);
+    expect(ANGEL_TARGET_MULTIPLES).toEqual([2, 3, 4]);
+    expect(plan.map((c) => c.target)).toEqual([3_000, 4_500, 6_000]);
   });
 
-  it('before launch, puts the first checkpoint at least 3 months after the stock lands', () => {
-    const s = readyForMarta(7, null);
-    s.ops.orders.push({ qty: 500, unitCost: 5, arrivesMonth: 12, balanceDue: 0 });
-    expect(planCheckpoints(s).map((c) => c.month)).toEqual([15, 21, 27]);
-  });
-
-  it('before launch with nothing ordered, plans launch one lead time from now', () => {
-    const s = readyForMarta(7, null);
-    const first = Math.max(13, 7 + leadTime(s) + 3);
-    expect(planCheckpoints(s)[0]?.month).toBe(first);
+  it('sets the targets relative to the revenue when she invests', () => {
+    const big = readyForMarta(8, 2);
+    for (const h of big.history) h.revenue = 12_000;
+    expect(planCheckpoints(big).map((c) => c.target)).toEqual([24_000, 36_000, 48_000]);
+    // Rounded to £500, and never nothing at all.
+    for (const h of big.history) h.revenue = 1_130;
+    expect(planCheckpoints(big).map((c) => c.target)).toEqual([2_500, 3_500, 4_500]);
+    for (const h of big.history) h.revenue = 0;
+    expect(planCheckpoints(big).map((c) => c.target)).toEqual([500, 500, 500]);
   });
 
   it('drops checkpoints after month 36', () => {
@@ -94,10 +100,10 @@ describe('scheduling the checkpoints', () => {
 describe('accepting Marta', () => {
   it('lists the targets in the offer before the choice', () => {
     const s = readyForMarta(8, 5);
-    const [offer] = checkOffers(s, stream(1, 'angel'));
-    expect(offer?.body).toMatch(/She wants £3,000 a month by month 14/);
-    expect(offer?.body).toContain('month 26');
-    expect(offer?.choices.find((c) => c.id === 'decline')?.detail).toMatch(/^Keep 100%/);
+    const offer = offerOf(s);
+    expect(offer.body).toMatch(/She wants £3,000 a month by month 14/);
+    expect(offer.body).toContain('£6,000 by month 26');
+    expect(offer.choices.find((c) => c.id === 'decline')?.detail).toMatch(/^Keep 100%/);
   });
 
   it('creates the checkpoints in state', () => {
@@ -111,15 +117,14 @@ describe('accepting Marta', () => {
 
   it('creates nothing when declined', () => {
     const s = readyForMarta(8, 5);
-    const [offer] = checkOffers(s, stream(1, 'angel'));
-    expect(respond(s, offer?.id ?? 0, 'decline').investor).toBeNull();
+    expect(respond(s, offerOf(s).id, 'decline').investor).toBeNull();
   });
 
   it('shows each pending checkpoint with its progress', () => {
     const s = withMarta(8, 5);
     s.history.push(point(5, 1_000), point(6, 2_000), point(7, 3_000));
     const [first] = pendingCheckpoints(s);
-    expect(first).toMatchObject({ month: 14, target: ANGEL_TARGETS[0], average: 2_000 });
+    expect(first).toMatchObject({ month: 14, target: FIRST_TARGET, average: 2_000 });
     expect(pendingCheckpoints(s)).toHaveLength(3);
   });
 });
@@ -190,8 +195,8 @@ describe('checkpoint results', () => {
   }
 
   it('meets a target on the 3-month average, not one bad month', () => {
-    const s = atFirstCheckpoint(ANGEL_TARGETS[0] * 1.4);
-    const [event] = evaluateCheckpoints(s, 14, ANGEL_TARGETS[0] * 0.3);
+    const s = atFirstCheckpoint(FIRST_TARGET * 1.4);
+    const [event] = evaluateCheckpoints(s, 14, FIRST_TARGET * 0.3);
     expect(s.investor?.checkpoints[0]?.status).toBe('met');
     expect(event?.title).toMatch(/Marta is pleased/);
     expect(event?.character).toBe('marta');
@@ -311,9 +316,9 @@ describe('checkpoint results', () => {
   });
 
   it('states the same flat 5% in the offer', () => {
-    const s = readyForMarta(8, 5);
-    const [offer] = checkOffers(s, stream(1, 'angel'));
-    expect(offer?.body).toContain('she takes 5% of the company from your share each time');
+    expect(offerOf(readyForMarta(8, 5)).body).toContain(
+      'she takes 5% of the company from your share each time',
+    );
   });
 
   it('charges her minimum ad budget even with nothing in the warehouse', () => {

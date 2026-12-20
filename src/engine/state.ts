@@ -60,7 +60,8 @@ export type EventKind =
   | 'helperOffer'
   | 'marketplaceOffer'
   | 'angelCheckpoint'
-  | 'familyRepay';
+  | 'familyRepay'
+  | 'angelRejected';
 
 export interface GameEvent {
   id: number;

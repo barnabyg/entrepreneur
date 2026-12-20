@@ -7,6 +7,7 @@
  */
 
 import type { CoreResult } from './economics';
+import { ANGEL_OFFER, ANGEL_REJECTED, stepAngel } from './angel';
 import { BANK_OFFER, BANK_REJECTED, stepBank } from './bank';
 import type { EventDef } from './events';
 import { FAMILY_REPAY, stepFamily } from './family';
@@ -46,7 +47,7 @@ export type MonthPhase = 'afterSales' | 'afterBuilds' | 'afterEvents';
 export function monthSteps(): Record<MonthPhase, MonthStep[]> {
   return {
     afterSales: [],
-    afterBuilds: [stepManufacturing, stepGrant, stepBank],
+    afterBuilds: [stepManufacturing, stepGrant, stepBank, stepAngel],
     afterEvents: [
       stepTax,
       stepVat,
@@ -80,5 +81,7 @@ export function systemEvents(): EventDef[] {
     HELPER_OFFER,
     MARKETPLACE_OFFER,
     FAMILY_REPAY,
+    ANGEL_OFFER,
+    ANGEL_REJECTED,
   ];
 }
