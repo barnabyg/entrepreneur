@@ -27,6 +27,7 @@ import { CashChart, SalesChart } from './charts';
 import { Collapsible } from './collapsible';
 import { ComingUp } from './comingUp';
 import { gbp, months } from './format';
+import { FundingModal } from './funding';
 import { DesignModal, SpecSheet } from './design';
 import { MethodModal } from './manufacturing';
 import { CrowdfundModal, EventModal, OrderModal, ResultReveal } from './modals';
@@ -119,7 +120,9 @@ function Game({
   onReplay: () => void;
   onNew: () => void;
 }) {
-  const [modal, setModal] = useState<'order' | 'crowdfund' | 'design' | 'method' | null>(null);
+  const [modal, setModal] = useState<
+    'order' | 'crowdfund' | 'design' | 'method' | 'funding' | null
+  >(null);
   const [playback, setPlayback] = useState<{ report: MonthReport; next: GameState } | null>(null);
   const [reveal, setReveal] = useState<LaunchResult | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -286,6 +289,9 @@ function Game({
             onMethod={() => {
               setModal('method');
             }}
+            onFunding={() => {
+              setModal('funding');
+            }}
           />
           <SpecSheet
             state={game}
@@ -418,6 +424,18 @@ function Game({
           onChoose={(method) => {
             update((g) => chooseMethod(g, method));
             setModal(null);
+          }}
+        />
+      )}
+      {modal === 'funding' && (
+        <FundingModal
+          state={game}
+          update={update}
+          onClose={() => {
+            setModal(null);
+          }}
+          onCrowdfund={() => {
+            setModal('crowdfund');
           }}
         />
       )}

@@ -32,7 +32,6 @@ import { DesignStage } from './design';
 import { ManufacturingStage } from './manufacturing';
 import { coverText, endOfMonth, gbp, formatFact, num, poundsPence, stockLines } from './format';
 import { PendingApplications } from './businessCase';
-import { FundingStage } from './funding';
 import { VAT_COLOUR } from './vat';
 import { Avatar, ProductArt } from './widgets';
 import { Collapsible } from './collapsible';
@@ -51,6 +50,7 @@ export function Pipeline({
   state,
   onOrder,
   onCrowdfund,
+  onFunding,
   update,
   onDesign,
   onMethod,
@@ -59,6 +59,7 @@ export function Pipeline({
   update: Update;
   onDesign: () => void;
   onMethod: () => void;
+  onFunding: () => void;
   onOrder: () => void;
   onCrowdfund: () => void;
 }) {
@@ -126,20 +127,21 @@ export function Pipeline({
     funding: {
       title: 'Funding',
       body: () => (
-        // Urgent and calm keep separate remembered choices: closing the routes while there was
-        // time does not stop them opening when the money starts to run out.
-        <Collapsible
-          storageKey={`funding-routes:${fundingUrgent ? 'urgent' : 'calm'}`}
-          label="Ways to raise money"
-          summary={
-            state.stats.investorTaken
+        // The routes open in a dialog; the button stands out once the money starts to run out.
+        <>
+          <span className="hint">
+            {state.stats.investorTaken
               ? "Marta's targets are in here."
-              : 'Family, grant, bank, crowdfunding; an angel once you are selling.'
-          }
-          defaultOpen={fundingUrgent}
-        >
-          <FundingStage state={state} update={update} onCrowdfund={onCrowdfund} />
-        </Collapsible>
+              : 'Family, grant, bank, crowdfunding; an angel once you are selling.'}
+          </span>
+          <button
+            type="button"
+            className={`btn btn-small ${fundingUrgent ? 'btn-primary' : 'btn-dark'}`}
+            onClick={onFunding}
+          >
+            Ways to raise money…
+          </button>
+        </>
       ),
     },
     manufacturing: {
