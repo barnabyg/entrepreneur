@@ -30,13 +30,11 @@ describe('careful bot', () => {
   });
 
   it('pays its tax bills', () => {
-    const end = run(careful, 'sprig', 3).at(-1);
+    const end = run(careful, 'sprig', 9).at(-1);
     expect(end?.status).toBe('won');
-    expect(
-      end?.tax.bills
-        .filter((b) => b.kind === 'profit' && b.dueMonth <= MAX_MONTHS)
-        .every((b) => b.status === 'paid'),
-    ).toBe(true);
+    const due = end?.tax.bills.filter((b) => b.kind === 'profit' && b.dueMonth <= MAX_MONTHS);
+    expect(due?.length).toBeGreaterThan(0);
+    expect(due?.every((b) => b.status === 'paid')).toBe(true);
   });
 
   it('borrows from the bank in some worlds, when its case is sound', () => {

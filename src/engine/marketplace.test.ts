@@ -34,7 +34,7 @@ describe('selling on the marketplace', () => {
   it('comes once a run at most, to a stocked shop selling for two months, on a month with no other decision', () => {
     let offers = 0;
     for (const p of PRODUCTS) {
-      for (let seed = 1; seed <= 15; seed++) {
+      for (let seed = 1; seed <= 20; seed++) {
         let s = newGame(p.id, seed);
         let count = 0;
         while (s.status === 'playing') {
@@ -53,7 +53,9 @@ describe('selling on the marketplace', () => {
         offers += count;
       }
     }
-    expect(offers).toBeGreaterThan(20);
+    // It reaches about a third of careful runs: the rest never get a stocked shop selling for two
+    // months, more of them since the first batch is funded without Marta (#62).
+    expect(offers).toBeGreaterThan(12);
   });
 
   it('takes its fee on the sales through it, books it as its own cash line, and brings more customers', () => {

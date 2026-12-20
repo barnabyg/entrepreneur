@@ -12,7 +12,7 @@ import { stream } from './rng';
 import { addFeed, type GameState } from './state';
 import type { MonthContext } from './systems';
 
-export const GRANT_AMOUNT = 80_000;
+export const GRANT_AMOUNT = 50_000;
 /** Months from applying to the decision, the month of applying included. */
 export const GRANT_MONTHS = 3;
 

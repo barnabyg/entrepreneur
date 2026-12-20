@@ -109,7 +109,7 @@ describe('innovation grant', () => {
     expect(applyGrant(s)).toBe(s);
   });
 
-  it('pays £80,000 with no equity on approval, revealed as a full pop-up', () => {
+  it('pays £50,000 with no equity on approval, revealed as a full pop-up', () => {
     const { before, after } = decided('approved');
     const report = endMonth(advance(before, GRANT_MONTHS - 1)).report;
     const reveal = report.events.find((e) => e.kind === 'grantApproved');
@@ -117,7 +117,7 @@ describe('innovation grant', () => {
     expect(reveal?.character).toBe('grant');
     expect(after.inbox.map((e) => e.kind)).toContain('grantApproved');
     expect(report.endCash - report.startCash).toBeCloseTo(report.core.cashFlow + GRANT_AMOUNT);
-    expect(GRANT_AMOUNT).toBe(80_000);
+    expect(GRANT_AMOUNT).toBe(50_000);
     expect(after.ownership).toBe(before.ownership);
     expect(canApplyGrant(after)).not.toBeNull();
   });
