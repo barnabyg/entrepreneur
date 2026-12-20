@@ -30,7 +30,43 @@ import { pendingApplications } from '../engine/applications';
 import { canCrowdfund, CROWDFUNDING_FEE } from '../engine/game';
 import { adFloor, pendingCheckpoints, TARGET_WINDOW } from '../engine/investorTargets';
 
-/** The Funding stage on the roadmap: every route side by side, with its amount, time and catch. */
+/** Every way to raise money, side by side, in a dialog of its own: the routes are too many and
+ *  too long for the sidebar, where they pushed the rest of the pipeline off the screen. */
+export function FundingModal({
+  state,
+  update,
+  onCrowdfund,
+  onClose,
+}: {
+  state: GameState;
+  update: Update;
+  onCrowdfund: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <Modal label="Ways to raise money" onClose={onClose}>
+      <div className="modal-head">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <span className="kicker">FUNDING</span>
+          <h1>Ways to raise money</h1>
+          <span style={{ color: 'var(--night-text)', maxWidth: 620 }}>
+            Each route has its amount, how long it takes and its catch. You can use more than one.
+          </span>
+        </div>
+      </div>
+      <div className="modal-body">
+        <FundingStage state={state} update={update} onCrowdfund={onCrowdfund} />
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <button type="button" className="btn btn-big" onClick={onClose}>
+            Done
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/** The funding routes: every route side by side, with its amount, time and catch. */
 export function FundingStage({
   state,
   update,

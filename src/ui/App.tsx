@@ -27,6 +27,7 @@ import { CashChart, SalesChart } from './charts';
 import { Collapsible } from './collapsible';
 import { ComingUp } from './comingUp';
 import { gbp, months } from './format';
+import { FundingModal } from './funding';
 import { DesignModal, SpecSheet } from './design';
 import { MethodModal } from './manufacturing';
 import { CrowdfundModal, EventModal, OrderModal, ResultReveal } from './modals';
@@ -119,7 +120,9 @@ function Game({
   onReplay: () => void;
   onNew: () => void;
 }) {
-  const [modal, setModal] = useState<'order' | 'crowdfund' | 'design' | 'method' | null>(null);
+  const [modal, setModal] = useState<
+    'order' | 'crowdfund' | 'design' | 'method' | 'funding' | null
+  >(null);
   const [playback, setPlayback] = useState<{ report: MonthReport; next: GameState } | null>(null);
   const [reveal, setReveal] = useState<LaunchResult | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -186,13 +189,29 @@ function Game({
     if (ended) window.scrollTo(0, 0);
   }, [ended]);
 
+  // The sticky sidebar sits under the top bar, whose height changes with the window's width.
+  const topbar = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = topbar.current;
+    if (!el) return;
+    const set = () => {
+      document.documentElement.style.setProperty('--topbar-h', `${el.offsetHeight}px`);
+    };
+    set();
+    const observer = new ResizeObserver(set);
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+    };
+  }, [ended]);
+
   if (ended) {
     return <EndScreen state={game} onReplay={onReplay} onNew={onNew} />;
   }
 
   return (
     <>
-      <header className="topbar">
+      <header className="topbar" ref={topbar}>
         <div className="brand">
           <span className="brand-name">
             RUNWAY <small>· Level 1</small>
@@ -269,6 +288,9 @@ function Game({
             }}
             onMethod={() => {
               setModal('method');
+            }}
+            onFunding={() => {
+              setModal('funding');
             }}
           />
           <SpecSheet
@@ -402,6 +424,18 @@ function Game({
           onChoose={(method) => {
             update((g) => chooseMethod(g, method));
             setModal(null);
+          }}
+        />
+      )}
+      {modal === 'funding' && (
+        <FundingModal
+          state={game}
+          update={update}
+          onClose={() => {
+            setModal(null);
+          }}
+          onCrowdfund={() => {
+            setModal('crowdfund');
           }}
         />
       )}

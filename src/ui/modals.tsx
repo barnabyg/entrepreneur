@@ -15,6 +15,10 @@ import { gbp, luckPhrase, luckWord, num, ordinal, pct } from './format';
 import { MomentDetail } from './moments';
 import { Avatar, ChanceGauge } from './widgets';
 
+// Dialogs can open over other dialogs (a pitch over the funding routes): Escape closes only the
+// one on top, the last to open.
+const escapeStack: (() => void)[] = [];
+
 export function Modal({
   label,
   narrow,
@@ -30,14 +34,17 @@ export function Modal({
 }) {
   useEffect(() => {
     if (!onClose) return;
+    const close = onClose;
+    escapeStack.push(close);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || escapeStack.at(-1) !== close) return;
       e.preventDefault();
-      onClose();
+      close();
     };
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
+      escapeStack.splice(escapeStack.lastIndexOf(close), 1);
     };
   }, [onClose]);
   return (
