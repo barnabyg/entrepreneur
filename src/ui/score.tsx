@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { MAX_MONTHS } from '../engine/game';
 import {
   companyValue,
@@ -10,6 +10,8 @@ import {
   trailingProfit,
   TRAILING_MONTHS,
 } from '../engine/score';
+import { ownershipNote } from '../engine/investorTargets';
+import { type HolderId, ownershipBreakdown, ownershipHeadline } from '../engine/ownership';
 import type { GameState } from '../engine/state';
 import { gbp } from './format';
 import { AnimatedNumber } from './widgets';
@@ -52,57 +54,108 @@ export const SCORE_RULE =
   'An angel investor gets their money back before you when the company is worth little more ' +
   'than that.';
 
-const pctFormat = (n: number) => `${Math.round(n * 100)}%`;
+const pctFormat = (n: number) => `${Math.round(n)}%`;
 
 /**
- * Top-bar ownership: your share as a bar that visibly shrinks, with a flash of the slice
- * given away, whenever you sell equity.
+ * The ownership headline, in the top bar every month: "You own 71% of your company. Marta
+ * has 29%." When the stake drops, the figure counts down, the slice given away flashes on the
+ * bar, and the sentence naming whoever took it lights up. "Who owns it" lists every holder.
  */
-export function OwnershipStat({ ownership, note }: { ownership: number; note?: string | null }) {
-  const previous = useRef(ownership);
-  const [given, setGiven] = useState<{ from: number; key: number } | null>(null);
-  useEffect(() => {
-    if (ownership < previous.current) {
-      setGiven({ from: previous.current, key: Date.now() });
+export function OwnershipHeadline({ state }: { state: GameState }) {
+  const headline = ownershipHeadline(state);
+  const holders = ownershipBreakdown(state);
+  const note = ownershipNote(state);
+  const shares = Object.fromEntries(holders.map((h) => [h.id, h.share])) as Partial<
+    Record<HolderId, number>
+  >;
+  const mine = shares.founder ?? 0;
+  const key = holders.map((h) => `${h.id}:${h.share}`).join(',');
+  // Compare with the holdings last shown, during render (React's derived-state pattern).
+  const [seen, setSeen] = useState({ key, shares });
+  const [given, setGiven] = useState<{ from: number; to: HolderId | null; key: number } | null>(
+    null,
+  );
+  if (seen.key !== key) {
+    const was = seen.shares.founder ?? 0;
+    if (mine < was) {
+      // Whoever's holding grew the most took the slice.
+      let to: HolderId | null = null;
+      let most = 0;
+      for (const h of holders) {
+        const grew = h.share - (seen.shares[h.id] ?? 0);
+        if (h.id !== 'founder' && grew > most) {
+          most = grew;
+          to = h.id;
+        }
+      }
+      setGiven({ from: was, to, key: (given?.key ?? 0) + 1 });
     }
-    previous.current = ownership;
-  }, [ownership]);
+    setSeen({ key, shares });
+  }
   return (
-    <div
-      className="stat ownership-stat"
-      title={`Your share of the company.${note ? ` ${note}` : ''} ${SCORE_RULE}`}
-    >
-      <span className="stat-label">
-        You own <span aria-hidden="true">ⓘ</span>
-      </span>
-      <span className="stat-value">
-        <AnimatedNumber value={ownership} format={pctFormat} duration={1.2} />
+    <div className="own-headline" title={`${headline.text}${note ? ` ${note}` : ''} ${SCORE_RULE}`}>
+      <span className="own-mine">
+        You own{' '}
+        <strong>
+          <AnimatedNumber value={headline.percent} format={pctFormat} duration={1.2} />
+        </strong>{' '}
+        of your company.
       </span>
       <div
         className="own-track"
         role="meter"
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={Math.round(ownership * 100)}
-        aria-label={`You own ${pctFormat(ownership)} of the company`}
+        aria-valuenow={headline.percent}
+        aria-label={headline.text}
       >
         <motion.div
           className="own-fill"
           initial={false}
-          animate={{ width: `${ownership * 100}%` }}
+          animate={{ width: `${mine * 100}%` }}
           transition={{ duration: 1.2, ease: 'easeInOut' }}
         />
         {given && (
           <motion.div
             key={given.key}
             className="own-given"
-            style={{ left: `${ownership * 100}%`, width: `${(given.from - ownership) * 100}%` }}
+            style={{ left: `${mine * 100}%`, width: `${(given.from - mine) * 100}%` }}
             initial={{ opacity: 1 }}
             animate={{ opacity: 0 }}
             transition={{ delay: 1.2, duration: 1.6 }}
           />
         )}
       </div>
+      {headline.others.map((o) => (
+        <motion.span
+          key={given?.to === o.id ? `${o.id}-${given.key}` : o.id}
+          className="own-other"
+          initial={
+            given?.to === o.id ? { backgroundColor: 'rgba(251, 146, 60, 0.55)', y: -6 } : false
+          }
+          animate={{ backgroundColor: 'rgba(251, 146, 60, 0)', y: 0 }}
+          transition={{ duration: 2.4, ease: 'easeOut' }}
+        >
+          {o.text}
+        </motion.span>
+      ))}
+      <details className="own-breakdown">
+        <summary>
+          Who owns it <span aria-hidden="true">ⓘ</span>
+        </summary>
+        <div className="own-breakdown-panel">
+          <ul>
+            {holders.map((h) => (
+              <li key={h.id}>
+                <span>{h.id === 'founder' ? 'You' : h.who}</span>
+                <span>{h.percent}%</span>
+              </li>
+            ))}
+          </ul>
+          {note && <p>{note}</p>}
+          <p>{SCORE_RULE}</p>
+        </div>
+      </details>
     </div>
   );
 }
@@ -113,7 +166,8 @@ export function ScoreReveal({ state }: { state: GameState }) {
   const score = founderScore(state);
   const profit = trailingProfit(state);
   const assets = netAssets(state);
-  const ownPct = Math.round(state.ownership * 100);
+  const headline = ownershipHeadline(state);
+  const holders = ownershipBreakdown(state);
   const preference = preferenceNote(state);
   const basis =
     PROFIT_MULTIPLE * profit >= assets && profit > 0
@@ -121,6 +175,7 @@ export function ScoreReveal({ state }: { state: GameState }) {
       : `Valued at its net assets: cash, stock and money owed to you, less loans.`;
   return (
     <section className="score-reveal" aria-label="Your score">
+      <h2 className="score-headline">{headline.text}</h2>
       <div className="score-figures">
         <div>
           <span className="score-label">The company is worth</span>
@@ -139,27 +194,28 @@ export function ScoreReveal({ state }: { state: GameState }) {
             <AnimatedNumber value={score} format={gbp} from={0} delay={2.1} duration={1.6} />
           </span>
           <span className="score-note">
-            {ownPct === 100
+            {headline.percent === 100
               ? 'You kept the whole company.'
-              : `You own ${ownPct}%. Investors and backers own the rest.`}
+              : `Your ${headline.percent}% of what the company is worth.`}
             {preference && ` ${preference}`}
           </span>
         </motion.div>
       </div>
       <div className="ownership-bar" aria-hidden="true">
-        <motion.div
-          className="ownership-you"
-          initial={{ width: '0%' }}
-          animate={{ width: `${state.ownership * 100}%` }}
-          transition={{ delay: 1.6, duration: 1, ease: 'easeOut' }}
-        >
-          <span>You {ownPct}%</span>
-        </motion.div>
-        {ownPct < 100 && (
-          <div className="ownership-others">
-            <span>Others {100 - ownPct}%</span>
-          </div>
-        )}
+        {holders.map((h, i) => (
+          <motion.div
+            key={h.id}
+            className={`ownership-holder ownership-${h.id}`}
+            title={`${h.id === 'founder' ? 'You' : h.who} ${h.percent}%`}
+            initial={{ flexGrow: 0 }}
+            animate={{ flexGrow: h.share }}
+            transition={{ delay: 1.6 + i * 0.3, duration: 1, ease: 'easeOut' }}
+          >
+            <span>
+              {h.id === 'founder' ? 'You' : h.who} {h.percent}%
+            </span>
+          </motion.div>
+        ))}
       </div>
     </section>
   );
