@@ -11,8 +11,8 @@ import {
   askFamily,
   canAskFamily,
   DAY_JOB_INCOME,
-  familyLoanPayment,
   familyOffer,
+  familyOfferText,
   fundingNeed,
   quitDayJob,
 } from './funding';
@@ -163,33 +163,27 @@ describe('rival launch', () => {
 });
 
 describe('friends and family', () => {
-  it('adds £10,000–20,000 of cash for a small stake', () => {
+  it('lends £10,000–20,000 of cash for no shares and no repayments', () => {
     const s = newGame('snug', 11);
     const after = askFamily(s);
     const added = after.ops.cash - s.ops.cash;
     expect(added).toBeGreaterThanOrEqual(10_000);
     expect(added).toBeLessThanOrEqual(20_000);
     expect(added % 1_000).toBe(0);
-    expect(after.ownership).toBeLessThan(1);
-    expect(after.ownership).toBeGreaterThan(0.85);
     expect(added).toBe(familyOffer(s).amount);
+    expect(after.ownership).toBe(1);
+    expect(after.ops.loans).toEqual([]);
+    expect(after.funding.family).toMatchObject({ amount: added, askedMonth: null, repaid: null });
+    // Nothing to pay while the company is unprofitable.
+    expect(endMonth(after).report.core.loanPayments).toBe(0);
   });
 
-  it('can lend the money instead, for no stake, repaid monthly', () => {
+  it('says plainly when the money must be repaid', () => {
     const s = newGame('snug', 11);
-    const after = askFamily(s, 'loan');
-    const amount = familyOffer(s).amount;
-    expect(after.ops.cash - s.ops.cash).toBe(amount);
-    expect(after.ownership).toBe(1);
-    expect(after.funding.family).toMatchObject({ terms: 'loan', share: 0, amount });
-    const loan = after.ops.loans[0];
-    expect(loan?.balance).toBe(amount);
-    expect(loan?.personalGuarantee).toBe(false);
-    expect(loan?.monthlyPayment).toBeCloseTo(familyLoanPayment(amount), 6);
-    // Repayments start with the next month's turn.
-    const { report } = endMonth(after);
-    expect(report.core.loanPayments).toBeCloseTo(familyLoanPayment(amount), 6);
-    expect(canAskFamily(after)).not.toBeNull();
+    const { who, amount } = familyOffer(s);
+    expect(familyOfferText(s)).toContain(`will lend you ${gbp(amount)}`);
+    expect(familyOfferText(s).toLowerCase()).toContain(who.toLowerCase());
+    expect(familyOfferText(s)).toMatch(/once the company turns a profit they'll want it all back/);
   });
 
   it('can only be asked once', () => {
@@ -236,7 +230,8 @@ describe('roadmap and mentor', () => {
 
 describe('the angel offer', () => {
   it('shows current ownership on the decline option after an earlier stake was sold', () => {
-    const s = askFamily(newGame('snug', 11));
+    const s = newGame('snug', 11);
+    s.ownership = 0.8;
     s.prototype.status = 'done';
     for (const f of ['wtp', 'market', 'cac'] as const) s.knowledge[f].sigma = 0.1;
     const [offer] = checkOffers(s, stream(1, 'angel'));

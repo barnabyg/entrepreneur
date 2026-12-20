@@ -14,7 +14,7 @@ import { PRODUCTS } from './products';
  * - careful play wins between 35% and 95% of runs: good process is rewarded, never guaranteed;
  * - careful wins at least 20 points more often than reckless play;
  * - reckless play rarely wins (under 10%).
- * Measured at the time of writing: careful 0.56–0.78, reckless 0.03–0.08.
+ * Measured with family money repaid on profit (#61): careful 0.53–0.73, reckless 0.03–0.10.
  * Log the numbers with `BALANCE_LOG=1 npx vitest run balance --silent=false`.
  */
 const SEEDS = 120;
@@ -48,8 +48,9 @@ describe.each(PRODUCTS.map((p) => p.id))('balance: %s', (productId) => {
 /**
  * The angel is a real choice (#30): her growth targets make taking the money costly when the
  * shop can't meet them. Over the same seeds, always accepting must not beat always declining on
- * every run, and declining must still win some runs. Measured at the time of writing, over 60
- * seeds: declining scores higher on 2–5 seeds and wins 4–10 runs, accepting wins 34–44.
+ * every run, and declining must still win some runs. Measured with family money repaid on profit
+ * (#61), over 60 seeds: declining scores higher on 1–2 seeds and wins 3–6 runs, accepting wins
+ * 35–41.
  */
 const ANGEL_SEEDS = 60;
 

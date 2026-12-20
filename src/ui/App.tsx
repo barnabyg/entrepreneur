@@ -2,6 +2,7 @@ import { MotionConfig } from 'motion/react';
 import { useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { scheduledBills } from '../engine/bills';
 import { chooseMaterial } from '../engine/design';
+import { familyForecastInput, familyForecastNote } from '../engine/family';
 import { forecastCash, outOfCashMonth } from '../engine/forecast';
 import {
   blockingEvents,
@@ -139,6 +140,7 @@ function Game({
         140,
         bills,
         deferredGame.investor?.adFloor ?? null,
+        familyForecastInput(deferredGame),
       ),
     [deferredGame, bills],
   );
@@ -302,6 +304,9 @@ function Game({
                   outOfCashMonth={outMonth}
                   maxMonths={24}
                 />
+                {familyForecastNote(game) && (
+                  <span className="hint">{familyForecastNote(game)}</span>
+                )}
                 <TaxCalendar state={game} />
                 <Collapsible
                   storageKey="cash-breakdown"

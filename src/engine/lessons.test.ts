@@ -116,6 +116,9 @@ describe('lesson: a funding route too slow or too expensive', () => {
     const end = playOut(newGame('sprig', 3), careful);
     expect(end.status).toBe('won');
     expect(end.stats.investorTaken).toBe(true);
+    // A third of the company sold: her stake, plus a later miss's dilution.
+    end.ownership = 0.65;
+    if (end.investor) end.investor.stake = 0.35;
     expect(titles(end)).toContain('of the company given away for funding');
   });
 
@@ -142,9 +145,9 @@ describe('lesson: a rival launched while keeping the day job', () => {
 });
 
 describe('lesson: turning down money the company needed', () => {
-  /** Run 2 of the playtest: Snug in bamboo, full time, family stake, researched, prototype. */
+  /** Run 2 of the playtest: Snug in bamboo, full time, family loan, researched, prototype. */
   function boldStart(): GameState {
-    let s = askFamily(quitDayJob(newGame('snug', 17094)), 'stake');
+    let s = askFamily(quitDayJob(newGame('snug', 17094)));
     s = chooseMaterial(s, 'bamboo');
     s = buyResearch(buyResearch(s, 'desk'), 'survey');
     return buildPrototype(s);

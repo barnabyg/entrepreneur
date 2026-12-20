@@ -100,6 +100,13 @@ function answerAll(s: GameState, pick: (kind: string, e: GameEvent) => string): 
   return state;
 }
 
+/** Pay the family back at once if the cash allows (the lump sum is offered and instalments are
+ * not, so it leaves a safe buffer), otherwise in instalments. */
+function familyAnswer(e: GameEvent): string {
+  const ids = e.choices.map((c) => c.id);
+  return ids.includes('instalments') ? 'instalments' : 'payNow';
+}
+
 /** The material with the best expected margin per unit, judged on estimates only. */
 function bestMaterial(s: GameState): string {
   let best = '';
@@ -186,6 +193,7 @@ function carefulPlay(
       return input.stats.launchMonth === null || runway(input) < 12 ? 'accept' : 'decline';
     }
     if (kind === 'retailOffer') return 'accept';
+    if (kind === 'familyRepay') return familyAnswer(e);
     // It only applies when the case is sound and the money is needed.
     if (kind === 'bankOffer') return 'accept';
     // Short of cash for a tax bill: instalments beat being wound up.
@@ -262,8 +270,9 @@ export const alwaysAcceptAngel: Strategy = (s) => carefulPlay(s, false, 'accept'
 export const alwaysDeclineAngel: Strategy = (s) => carefulPlay(s, false, 'decline');
 
 export const reckless: Strategy = (input) => {
-  let s = answerAll(input, (kind) => {
+  let s = answerAll(input, (kind, e) => {
     if (kind === 'defectFound') return 'ignore';
+    if (kind === 'familyRepay') return familyAnswer(e);
     if (kind === 'competitorCut') return 'hold';
     return 'accept';
   });

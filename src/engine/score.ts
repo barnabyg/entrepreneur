@@ -38,9 +38,9 @@ export interface Payout {
 /**
  * Who gets what of the company value. Marta's shares carry a 1x non-participating liquidation
  * preference: she takes the larger of the money she put in and her stake's share of the value,
- * never more than the whole value. Everyone else holds ordinary shares, friends and family
- * included (a small stake from people who back you, not a negotiated term sheet), and splits
- * what she leaves pro rata.
+ * never more than the whole value. Everyone else holds ordinary shares and splits what she
+ * leaves pro rata. Friends and family lend, so they hold no shares: today the founder is the
+ * only other holder, but the split stays pro rata in case another round ever adds one.
  *
  * With V the value, I her investment, m her stake and o the founder's:
  * - if m × V ≥ I she converts and everyone shares pro rata, so the founder gets o × V, the same

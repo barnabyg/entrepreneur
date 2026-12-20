@@ -2,6 +2,7 @@
 
 import type { ScheduledBill } from './bills';
 import { OVERHEAD_SELLING, simulateMonth, type Ops } from './economics';
+import { isProfitable } from './family';
 import { floorIn, type AdFloor } from './investorTargets';
 import { sampleFacts, type Knowledge } from './knowledge';
 import { normal, percentile, stream } from './rng';
@@ -22,7 +23,9 @@ export interface FanPoint {
  * from their month on. VAT collected on each path is paid the month after its quarter ends,
  * as the tax office bills it. `adFloor` is Marta's minimum ad budget: charged every month up to
  * `untilMonth`, even with no stock, as the real month charges it. The forecast assumes it runs to
- * term, since lifting it early depends on a checkpoint not yet met.
+ * term, since lifting it early depends on a checkpoint not yet met. `familyOwed` is family money
+ * not yet asked for: on each path it is paid as a lump sum the month after that path first turns
+ * profitable (`isProfitable`, seeded with `profits`, the operating profit of months played).
  */
 export function forecastCash(
   ops: Ops,
@@ -32,6 +35,7 @@ export function forecastCash(
   samples = 160,
   bills: readonly ScheduledBill[] = [],
   adFloor: Pick<AdFloor, 'amount' | 'untilMonth'> | null = null,
+  familyOwed: { amount: number; profits: readonly number[] } | null = null,
 ): FanPoint[] {
   const extra = Array.from({ length: months }, (_, m) =>
     bills
@@ -44,9 +48,20 @@ export function forecastCash(
     const facts = sampleFacts(knowledge, rng);
     const sim = structuredClone(ops);
     const vatBills: { month: number; amount: number }[] = [];
+    const profits = [...(familyOwed?.profits ?? [])];
+    let familyDue = false;
+    let familyPaid = familyOwed === null || familyOwed.amount <= 0;
     for (let m = 0; m < months; m++) {
       const month = sim.month;
-      simulateMonth(sim, facts, normal(rng), normal(rng), floorIn(adFloor, month));
+      if (familyDue && !familyPaid) {
+        sim.cash -= familyOwed?.amount ?? 0;
+        familyPaid = true;
+      }
+      const r = simulateMonth(sim, facts, normal(rng), normal(rng), floorIn(adFloor, month));
+      if (!familyPaid) {
+        profits.push(r.operatingProfit);
+        familyDue = isProfitable(profits);
+      }
       // The same quarter rule as the tax office's: billed at quarter end, paid later.
       for (const bill of vatBills) if (bill.month === month) sim.cash -= bill.amount;
       if (endsQuarter(month)) {

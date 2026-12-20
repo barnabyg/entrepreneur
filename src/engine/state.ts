@@ -59,7 +59,8 @@ export type EventKind =
   | 'upgradeReady'
   | 'helperOffer'
   | 'marketplaceOffer'
-  | 'angelCheckpoint';
+  | 'angelCheckpoint'
+  | 'familyRepay';
 
 export interface GameEvent {
   id: number;

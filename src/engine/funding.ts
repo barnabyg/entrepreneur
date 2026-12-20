@@ -3,11 +3,11 @@
  * reach a factory order, so every player picks a route early.
  */
 
-import { moveCash } from './cashflow';
-import { capitalise, gbp, num, pct } from './format';
+import { gbp, num, pct } from './format';
 import type { Application } from './applications';
 import type { DeclinedOffer } from './declinedFunding';
-import { loanPayment, REST_OF_RUN, unitCostFor } from './economics';
+import { REST_OF_RUN, unitCostFor } from './economics';
+import type { FamilyMoney } from './family';
 import { DAY_JOB_SLOWDOWN } from './pace';
 import { methodOutlook, toolingDue } from './manufacturing';
 import { productById } from './products';
@@ -25,39 +25,20 @@ export const DAY_JOB_INCOME = 1_300;
 export const RIVAL_CHANCE = 0.08;
 /** Share of word-of-mouth customers the rival takes for the rest of the run. */
 export const RIVAL_SHARE = 0.25;
-export const FAMILY_MIN = 10_000;
-export const FAMILY_MAX = 20_000;
-/** What family implicitly value the company at before their money: a small stake. */
-const FAMILY_PRE_MONEY = 150_000;
-/** Or they lend it: a low family rate, paid back monthly over three years, no guarantee. */
-export const FAMILY_LOAN_RATE = 0.03;
-export const FAMILY_LOAN_MONTHS = 36;
-
-export const familyLoanPayment = (amount: number) =>
-  loanPayment(amount, FAMILY_LOAN_RATE, FAMILY_LOAN_MONTHS);
-
-export type FamilyTerms = 'stake' | 'loan';
-
-const LENDERS = [
-  { who: 'your parents', whose: "your parents'" },
-  { who: 'your aunt Rosa', whose: "your aunt Rosa's" },
-  { who: 'your brother Tom', whose: "your brother Tom's" },
-  { who: 'your old flatmate Sam', whose: "your old flatmate Sam's" },
-] as const;
-
-export interface FamilyMoney {
-  amount: number;
-  /** A stake in the company, or a loan repaid monthly. */
-  terms: FamilyTerms;
-  /** Share of the company they get, 0..1 (0 for a loan). */
-  share: number;
-  who: string;
-  whose: string;
-  month: number;
-}
+export {
+  askFamily,
+  canAskFamily,
+  FAMILY_MAX,
+  FAMILY_MIN,
+  FAMILY_REPAY_MONTHS,
+  familyOffer,
+  familyOfferText,
+  type FamilyMoney,
+} from './family';
 
 export interface FundingState {
   dayJob: boolean;
+  /** Friends-and-family money: lent free until the company turns a profit. */
   family: FamilyMoney | null;
   /** Grant and bank loan applications, pending and decided. */
   applications: Application[];
@@ -91,56 +72,6 @@ export function quitDayJob(state: GameState): GameState {
   if (s.prototype.status === 'building') s.prototype.readyMonth = speedUp(s.prototype.readyMonth);
   for (const p of s.pendingResearch) p.readyMonth = speedUp(p.readyMonth);
   addFeed(s, 'You quit your day job. Full time on the company now.');
-  return s;
-}
-
-/** What friends and family would put in, and for what stake. Fixed per run. */
-export function familyOffer(s: GameState): Omit<FamilyMoney, 'month' | 'terms'> {
-  const rng = stream(s.seed, 'family');
-  const steps = (FAMILY_MAX - FAMILY_MIN) / 1_000;
-  const amount = FAMILY_MIN + Math.floor(rng() * (steps + 1)) * 1_000;
-  const lender = LENDERS[Math.floor(rng() * LENDERS.length)] ?? LENDERS[0];
-  return { amount, share: amount / (FAMILY_PRE_MONEY + amount), ...lender };
-}
-
-export function canAskFamily(s: GameState): string | null {
-  if (s.funding.family) return 'You already asked';
-  return null;
-}
-
-/** Take the family money, for a small stake or as a loan. */
-export function askFamily(state: GameState, terms: FamilyTerms = 'stake'): GameState {
-  if (canAskFamily(state)) return state;
-  const s = structuredClone(state);
-  const offer = familyOffer(s);
-  const share = terms === 'stake' ? offer.share : 0;
-  s.funding.family = { ...offer, share, terms, month: s.ops.month };
-  moveCash(s, terms === 'stake' ? 'investment' : 'loanIn', offer.amount);
-  s.ledger.funding += offer.amount;
-  if (terms === 'stake') {
-    s.ownership *= 1 - share;
-    if (s.investor) s.investor.stake *= 1 - share;
-    addFeed(
-      s,
-      `${capitalise(offer.who)} put in ${gbp(offer.amount)} for ${pct(share)} of the company.`,
-      'good',
-    );
-  } else {
-    const payment = familyLoanPayment(offer.amount);
-    s.ops.loans.push({
-      name: `Loan from ${offer.who}`,
-      balance: offer.amount,
-      annualRate: FAMILY_LOAN_RATE,
-      monthlyPayment: payment,
-      monthsLeft: FAMILY_LOAN_MONTHS,
-      personalGuarantee: false,
-    });
-    addFeed(
-      s,
-      `${capitalise(offer.who)} lent you ${gbp(offer.amount)}: ${gbp(payment)} a month back for ${FAMILY_LOAN_MONTHS / 12} years.`,
-      'good',
-    );
-  }
   return s;
 }
 
@@ -212,24 +143,10 @@ export function stepRival(s: GameState, ctx: MonthContext): void {
   ctx.events.push(raiseEvent(s, RIVAL_LAUNCH, rng));
 }
 
-/** Post-mortem: family savings lost, funding that came too slowly or cost too much, and a
+/** Post-mortem (family lessons live in `family.ts`): funding that came too slowly or cost too much, and a
  * rival who beat a part-time founder to market. */
 export function fundingLessons(s: GameState): Lesson[] {
   const lessons: Lesson[] = [];
-  const family = s.funding.family;
-  if (s.status === 'lost' && family) {
-    lessons.push({
-      big: gbp(family.amount),
-      title: `of ${family.whose} savings, lost`,
-      body:
-        family.terms === 'loan'
-          ? `${capitalise(family.who)} lent it to you in month ${family.month}. The company cannot pay it back now.`
-          : `${capitalise(family.who)} put it in for ${pct(family.share)} of the company in month ${family.month}. It went down with the business.`,
-      lesson: 'Family money is cheap until it is gone. Only take what they can afford to lose.',
-      severity: family.amount * 1.2,
-    });
-  }
-
   const waiting = s.funding.applications.find((a) => a.status === 'pending');
   if (s.status === 'lost' && waiting) {
     const what = waiting.kind === 'grant' ? 'grant' : 'bank loan';

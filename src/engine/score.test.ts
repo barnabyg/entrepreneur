@@ -134,16 +134,14 @@ describe("Marta's 1x liquidation preference", () => {
     expect(preferenceNote(s)).toMatch(/^Marta takes all £30,000 towards the £80,000 she put in/);
   });
 
-  it('shares what she leaves between the ordinary holders, family included', () => {
-    // Founder 60%, Marta 25%, friends and family 15% (ordinary shares, no preference).
-    const s = withMartaStake(0.6);
+  it('gives the founder everything she leaves: family money buys no shares', () => {
+    // Founder 75%, Marta 25%: the founder is the only ordinary holder.
+    const s = withMartaStake();
     s.history = [month(1, -1_000)];
     s.ops.cash = 200_000;
     const p = payout(s);
     expect(p.investor).toBe(80_000);
-    expect(p.founder).toBeCloseTo((120_000 * 0.6) / 0.75);
-    const family = 120_000 - p.founder;
-    expect(family).toBeCloseTo((120_000 * 0.15) / 0.75);
+    expect(p.founder).toBeCloseTo(120_000);
   });
 
   it('meets the plain share where her stake is worth exactly her money', () => {

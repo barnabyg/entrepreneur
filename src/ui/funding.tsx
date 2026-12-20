@@ -5,16 +5,15 @@ import {
   canAskFamily,
   canQuitDayJob,
   DAY_JOB_INCOME,
-  FAMILY_LOAN_MONTHS,
-  FAMILY_LOAN_RATE,
-  familyLoanPayment,
   familyOffer,
+  familyOfferText,
   quitDayJob,
 } from '../engine/funding';
+import { familyOutstanding, PROFITABLE_WORDS } from '../engine/family';
 import type { GameEvent, GameState } from '../engine/state';
 import { BankRoute } from './bank';
 import { GrantRoute } from './businessCase';
-import { gbp, gbpK, num, pct } from './format';
+import { capitalise, gbp, gbpK, num, pct } from './format';
 import type { Update } from './update';
 import { RouteHead } from './widgets';
 import { ANGEL_AMOUNT, ANGEL_EVIDENCE, ANGEL_TRACTION_AMOUNT, evidence } from '../engine/events';
@@ -105,17 +104,18 @@ export function FundingStage({
         />
         {family ? (
           <span className="route-catch">
-            {family.terms === 'loan'
-              ? `Lent by ${family.who}: ${gbp(familyLoanPayment(family.amount))} a month back.`
-              : `In from ${family.who} for ${pct(family.share)}.`}{' '}
-            Their savings ride on this.
+            {family.askedMonth === null
+              ? `Lent by ${family.who}. They want it all back once the company is profitable (${PROFITABLE_WORDS}).`
+              : familyOutstanding(state) > 0
+                ? `${capitalise(family.who)} asked for it back in month ${family.askedMonth}: ${gbp(familyOutstanding(state))} still to repay.`
+                : `Repaid to ${family.who} in full.`}{' '}
+            {familyOutstanding(state) > 0 && 'Their savings ride on this.'}
           </span>
         ) : (
           <>
             <span className="route-catch">
-              From {offer.who}: for {pct(offer.share)} of the company, or as a loan at{' '}
-              {pct(FAMILY_LOAN_RATE)} ({gbp(familyLoanPayment(offer.amount))} a month for{' '}
-              {FAMILY_LOAN_MONTHS / 12} years). If it fails, their savings go with it.
+              {familyOfferText(state)} No shares, no interest. If it fails, their savings go with
+              it.
             </span>
             <div className="route-actions">
               <button
@@ -124,21 +124,10 @@ export function FundingStage({
                 disabled={familyBlock !== null}
                 title={familyBlock ?? undefined}
                 onClick={() => {
-                  update((g) => askFamily(g, 'stake'));
+                  update(askFamily);
                 }}
               >
-                For {pct(offer.share)}
-              </button>
-              <button
-                type="button"
-                className="btn btn-small"
-                disabled={familyBlock !== null}
-                title={familyBlock ?? undefined}
-                onClick={() => {
-                  update((g) => askFamily(g, 'loan'));
-                }}
-              >
-                As a loan
+                Borrow {gbp(offer.amount)}
               </button>
             </div>
           </>
