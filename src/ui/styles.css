@@ -385,6 +385,25 @@ h3 {
   gap: 16px;
 }
 
+/* Beside the dashboard, the sidebar stays on screen under the top bar and scrolls on its own:
+   the pipeline is taller than most screens, and it must not push the page, and the dashboard
+   with it, off the bottom. App.tsx keeps --topbar-h in step with the top bar's height. */
+@media (min-width: 940px) {
+  .sidebar {
+    /* 12px wider, for the scrollbar: the cards inside keep their width. */
+    flex-basis: 292px;
+    max-width: 342px;
+    position: sticky;
+    top: calc(var(--topbar-h, 0px) + 16px);
+    align-self: flex-start;
+    max-height: calc(100dvh - var(--topbar-h, 0px) - 32px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    border-radius: 14px;
+  }
+}
+
 .main {
   flex: 999 1 560px;
   min-width: 0;

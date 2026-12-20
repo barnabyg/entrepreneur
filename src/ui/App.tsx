@@ -186,13 +186,29 @@ function Game({
     if (ended) window.scrollTo(0, 0);
   }, [ended]);
 
+  // The sticky sidebar sits under the top bar, whose height changes with the window's width.
+  const topbar = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = topbar.current;
+    if (!el) return;
+    const set = () => {
+      document.documentElement.style.setProperty('--topbar-h', `${el.offsetHeight}px`);
+    };
+    set();
+    const observer = new ResizeObserver(set);
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+    };
+  }, [ended]);
+
   if (ended) {
     return <EndScreen state={game} onReplay={onReplay} onNew={onNew} />;
   }
 
   return (
     <>
-      <header className="topbar">
+      <header className="topbar" ref={topbar}>
         <div className="brand">
           <span className="brand-name">
             RUNWAY <small>· Level 1</small>

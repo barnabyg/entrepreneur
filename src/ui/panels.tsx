@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { stockOutlook, stockRunsShort, type StockOutlook } from '../engine/autoReorder';
 import {
   expectedDemand,
@@ -72,6 +72,19 @@ export function Pipeline({
   const crowdBlock = canCrowdfund(state);
   const fundingUrgent =
     current === 'funding' || (!done.funding && runway(state) < FUNDING_OPENS_AT_RUNWAY);
+
+  // When the stage moves on, bring its step into view inside the sidebar's own scroll, so the
+  // next thing to do never waits below the fold. The page itself does not move.
+  const currentStep = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    const step = currentStep.current;
+    const box = step?.closest('.sidebar');
+    if (!step || !box || box.scrollHeight <= box.clientHeight) return;
+    const s = step.getBoundingClientRect();
+    const b = box.getBoundingClientRect();
+    if (s.bottom > b.bottom) box.scrollTop += Math.min(s.bottom - b.bottom + 16, s.top - b.top);
+    else if (s.top < b.top) box.scrollTop -= b.top - s.top + 16;
+  }, [current]);
 
   // One entry per stage id: inserting a stage in `STAGES` makes TypeScript ask for it here.
   const stages: Record<StageId, { title: string; body: () => ReactNode }> = {
@@ -226,6 +239,7 @@ export function Pipeline({
         {STAGES.map((id, i) => (
           <li
             key={id}
+            ref={id === current ? currentStep : undefined}
             className={`step ${done[id] ? 'done' : ''} ${id === current ? 'current' : ''}`}
           >
             <span className="dot">{done[id] ? '✓' : i + 1}</span>
