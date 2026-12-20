@@ -124,9 +124,13 @@ describe('upcoming', () => {
   it('lists every tax and VAT bill the tax office expects, with its amount', () => {
     const taxBills = (x: GameState) =>
       scheduledBills(x).filter((b) => b.kind === 'tax' || b.kind === 'vat');
-    let s = newGame('sprig', 3);
     const both = (x: GameState) => new Set(taxBills(x).map((b) => b.kind)).size === 2;
-    while (s.status === 'playing' && !both(s)) s = endMonth(careful(s)).state;
+    // The first careful run that sees both a profit tax and a VAT bill coming.
+    let s = newGame('sprig', 1);
+    for (let seed = 1; seed <= 20 && !both(s); seed++) {
+      s = newGame('sprig', seed);
+      while (s.status === 'playing' && !both(s)) s = endMonth(careful(s)).state;
+    }
     const bills = taxBills(s);
     expect(both(s)).toBe(true);
     const items = upcoming(s).filter((i) => i.kind === 'tax' || i.kind === 'vat');

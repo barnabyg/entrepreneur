@@ -121,7 +121,7 @@ export function Pipeline({
           summary={
             state.stats.investorTaken
               ? "Marta's targets are in here."
-              : 'Family, grant, bank, angel, crowdfunding.'
+              : 'Family, grant, bank, crowdfunding; an angel once you are selling.'
           }
           defaultOpen={fundingUrgent}
         >

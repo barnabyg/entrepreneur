@@ -1,6 +1,7 @@
 /** Scripted players used to test game balance: good process should beat bad process
  * most of the time, without guaranteeing it. */
 
+import { angelCase, canPitchAngel, pitchAngel } from './angel';
 import { canFinanceTooling, EQUIPMENT_DEPOSIT, financeTooling } from './equipment';
 import { approvalChance, BANK_APPETITE, buildBusinessCase, GRANT_APPETITE } from './businessCase';
 import { chooseMaterial, materialOutlook } from './design';
@@ -100,6 +101,13 @@ function answerAll(s: GameState, pick: (kind: string, e: GameEvent) => string): 
   return state;
 }
 
+/** Pay the family back at once if the cash allows (the lump sum is offered and instalments are
+ * not, so it leaves a safe buffer), otherwise in instalments. */
+function familyAnswer(e: GameEvent): string {
+  const ids = e.choices.map((c) => c.id);
+  return ids.includes('instalments') ? 'instalments' : 'payNow';
+}
+
 /** The material with the best expected margin per unit, judged on estimates only. */
 function bestMaterial(s: GameState): string {
   let best = '';
@@ -148,8 +156,27 @@ function borrowIfSound(s: GameState): GameState {
   return approvalChance(buildBusinessCase(s), BANK_APPETITE) >= 0.5 ? applyBankLoan(s) : s;
 }
 
-/** How the careful player answers Marta: on need (the default), always, or never. */
+/** How the careful player treats Marta: pitch on need (the default), pitch whenever she will
+ * listen and take any offer, or never pitch. */
 export type AngelPolicy = 'onNeed' | 'accept' | 'decline';
+
+/** Whether Marta's money would pay on the bot's own numbers: a mould it cannot otherwise fund
+ * with cash to spare, or a runway too short for the reorders to come. */
+function angelPays(s: GameState): boolean {
+  const mould =
+    s.design.tooling.status === 'none' &&
+    productById(s.productId).methods.some(
+      (m) => m.toolingCost > 0 && s.ops.cash < toolingDue(s, m.id) + 2 * OVERHEAD_SELLING,
+    );
+  return mould || runway(s) < 12;
+}
+
+/** Pitch Marta when the policy says so: on need only with at least an even chance. */
+function maybePitch(s: GameState, angel: AngelPolicy): GameState {
+  if (angel === 'decline' || canPitchAngel(s) !== null) return s;
+  if (angel === 'accept') return pitchAngel(s);
+  return angelPays(s) && angelCase(s).chance >= 0.5 ? pitchAngel(s) : s;
+}
 
 /**
  * The careful player. With `autopilot`, after launch it leaves restocking to auto-reorder
@@ -180,12 +207,10 @@ function carefulPlay(
       return pays && spare > 0 && (e.data.monthsLeft ?? 0) >= 6 ? 'accept' : 'decline';
     }
     if (kind === 'competitorCut') return 'hold';
-    // Raise while there is no revenue yet, or when cash is running short.
-    if (kind === 'angelOffer') {
-      if (angel !== 'onNeed') return angel;
-      return input.stats.launchMonth === null || runway(input) < 12 ? 'accept' : 'decline';
-    }
+    // Marta only offers after a pitch, and the bot pitches only when it wants her money.
+    if (kind === 'angelOffer') return angel === 'decline' ? 'decline' : 'accept';
     if (kind === 'retailOffer') return 'accept';
+    if (kind === 'familyRepay') return familyAnswer(e);
     // It only applies when the case is sound and the money is needed.
     if (kind === 'bankOffer') return 'accept';
     // Short of cash for a tax bill: instalments beat being wound up.
@@ -250,20 +275,21 @@ function carefulPlay(
       if (s.ops.orders.length === orders && recentProfit(s) > 0) s = borrowIfSound(s);
     }
   }
-  return s;
+  return maybePitch(s, angel);
 }
 
 export const careful: Strategy = (s) => carefulPlay(s, false);
 /** The careful player who turns auto-reorder on at launch and leaves restocking to it. */
 export const carefulOnAutopilot: Strategy = (s) => carefulPlay(s, true);
-/** Careful play that always takes the angel's money, growth targets and all. */
+/** Careful play that pitches Marta whenever she will listen and takes any offer, targets and all. */
 export const alwaysAcceptAngel: Strategy = (s) => carefulPlay(s, false, 'accept');
-/** Careful play that always turns the angel down. */
+/** Careful play that never pitches Marta. */
 export const alwaysDeclineAngel: Strategy = (s) => carefulPlay(s, false, 'decline');
 
 export const reckless: Strategy = (input) => {
-  let s = answerAll(input, (kind) => {
+  let s = answerAll(input, (kind, e) => {
     if (kind === 'defectFound') return 'ignore';
+    if (kind === 'familyRepay') return familyAnswer(e);
     if (kind === 'competitorCut') return 'hold';
     return 'accept';
   });

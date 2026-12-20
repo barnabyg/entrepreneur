@@ -2,6 +2,7 @@ import { MotionConfig } from 'motion/react';
 import { useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { scheduledBills } from '../engine/bills';
 import { chooseMaterial } from '../engine/design';
+import { familyForecastInput, familyForecastNote } from '../engine/family';
 import { forecastCash, outOfCashMonth } from '../engine/forecast';
 import {
   blockingEvents,
@@ -18,7 +19,6 @@ import {
 } from '../engine/game';
 import { chooseMethod } from '../engine/manufacturing';
 import { mentorTip } from '../engine/mentor';
-import { ownershipNote } from '../engine/investorTargets';
 import { PRODUCTS, productById } from '../engine/products';
 import { CASH_WARNING } from '../engine/skipAhead';
 import type { GameState, LaunchResult, MonthReport } from '../engine/state';
@@ -40,7 +40,7 @@ import {
   PricePanel,
   WarehousePanel,
 } from './panels';
-import { MonthProgress, OwnershipStat } from './score';
+import { MonthProgress, OwnershipHeadline } from './score';
 import { EndScreen, StartScreen } from './screens';
 import { StockStat } from './stock';
 import { NextTaxStat, TaxCalendar } from './tax';
@@ -140,6 +140,7 @@ function Game({
         140,
         bills,
         deferredGame.investor?.adFloor ?? null,
+        familyForecastInput(deferredGame),
       ),
     [deferredGame, bills],
   );
@@ -215,7 +216,6 @@ function Game({
           </span>
         </div>
         <StockStat state={game} />
-        <OwnershipStat ownership={game.ownership} note={ownershipNote(game)} />
         <NextTaxStat state={game} />
         <MonthProgress month={game.ops.month} />
         <div className="end-month">
@@ -249,6 +249,7 @@ function Game({
             End month →
           </button>
         </div>
+        <OwnershipHeadline state={game} />
       </header>
 
       <div className="layout">
@@ -303,6 +304,9 @@ function Game({
                   outOfCashMonth={outMonth}
                   maxMonths={24}
                 />
+                {familyForecastNote(game) && (
+                  <span className="hint">{familyForecastNote(game)}</span>
+                )}
                 <TaxCalendar state={game} />
                 <Collapsible
                   storageKey="cash-breakdown"

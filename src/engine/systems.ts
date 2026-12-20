@@ -7,8 +7,10 @@
  */
 
 import type { CoreResult } from './economics';
+import { ANGEL_OFFER, ANGEL_REJECTED, stepAngel } from './angel';
 import { BANK_OFFER, BANK_REJECTED, stepBank } from './bank';
 import type { EventDef } from './events';
+import { FAMILY_REPAY, stepFamily } from './family';
 import { RIVAL_LAUNCH, stepRival } from './funding';
 import { CUSTOMS_HOLD, stepCustoms, stepManufacturing, TOOLING_READY } from './manufacturing';
 import { GRANT_APPROVED, GRANT_REJECTED, stepGrant } from './grant';
@@ -45,10 +47,12 @@ export type MonthPhase = 'afterSales' | 'afterBuilds' | 'afterEvents';
 export function monthSteps(): Record<MonthPhase, MonthStep[]> {
   return {
     afterSales: [],
-    afterBuilds: [stepManufacturing, stepGrant, stepBank],
+    afterBuilds: [stepManufacturing, stepGrant, stepBank, stepAngel],
     afterEvents: [
       stepTax,
       stepVat,
+      // Before the post-launch offers, which wait for a month with no other decision.
+      stepFamily,
       stepRival,
       stepCustoms,
       stepUpgrade,
@@ -76,5 +80,8 @@ export function systemEvents(): EventDef[] {
     UPGRADE_READY,
     HELPER_OFFER,
     MARKETPLACE_OFFER,
+    FAMILY_REPAY,
+    ANGEL_OFFER,
+    ANGEL_REJECTED,
   ];
 }

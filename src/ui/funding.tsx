@@ -5,19 +5,28 @@ import {
   canAskFamily,
   canQuitDayJob,
   DAY_JOB_INCOME,
-  FAMILY_LOAN_MONTHS,
-  FAMILY_LOAN_RATE,
-  familyLoanPayment,
   familyOffer,
+  familyOfferText,
   quitDayJob,
 } from '../engine/funding';
+import { familyOutstanding, PROFITABLE_WORDS } from '../engine/family';
 import type { GameEvent, GameState } from '../engine/state';
 import { BankRoute } from './bank';
 import { GrantRoute } from './businessCase';
-import { gbp, gbpK, num, pct } from './format';
+import { capitalise, endOfMonth, gbp, num, pct } from './format';
 import type { Update } from './update';
-import { RouteHead } from './widgets';
-import { ANGEL_AMOUNT, ANGEL_EVIDENCE, ANGEL_TRACTION_AMOUNT, evidence } from '../engine/events';
+import { Modal } from './modals';
+import { ChanceGauge, RouteHead } from './widgets';
+import {
+  ANGEL_MAX_PITCHES,
+  angelCase,
+  angelPitches,
+  angelTerms,
+  canPitchAngel,
+  chanceWords,
+  pitchAngel,
+} from '../engine/angel';
+import { pendingApplications } from '../engine/applications';
 import { canCrowdfund, CROWDFUNDING_FEE } from '../engine/game';
 import { adFloor, pendingCheckpoints, TARGET_WINDOW } from '../engine/investorTargets';
 
@@ -105,17 +114,18 @@ export function FundingStage({
         />
         {family ? (
           <span className="route-catch">
-            {family.terms === 'loan'
-              ? `Lent by ${family.who}: ${gbp(familyLoanPayment(family.amount))} a month back.`
-              : `In from ${family.who} for ${pct(family.share)}.`}{' '}
-            Their savings ride on this.
+            {family.askedMonth === null
+              ? `Lent by ${family.who}. They want it all back once the company is profitable (${PROFITABLE_WORDS}).`
+              : familyOutstanding(state) > 0
+                ? `${capitalise(family.who)} asked for it back in month ${family.askedMonth}: ${gbp(familyOutstanding(state))} still to repay.`
+                : `Repaid to ${family.who} in full.`}{' '}
+            {familyOutstanding(state) > 0 && 'Their savings ride on this.'}
           </span>
         ) : (
           <>
             <span className="route-catch">
-              From {offer.who}: for {pct(offer.share)} of the company, or as a loan at{' '}
-              {pct(FAMILY_LOAN_RATE)} ({gbp(familyLoanPayment(offer.amount))} a month for{' '}
-              {FAMILY_LOAN_MONTHS / 12} years). If it fails, their savings go with it.
+              {familyOfferText(state)} No shares, no interest. If it fails, their savings go with
+              it.
             </span>
             <div className="route-actions">
               <button
@@ -124,21 +134,10 @@ export function FundingStage({
                 disabled={familyBlock !== null}
                 title={familyBlock ?? undefined}
                 onClick={() => {
-                  update((g) => askFamily(g, 'stake'));
+                  update(askFamily);
                 }}
               >
-                For {pct(offer.share)}
-              </button>
-              <button
-                type="button"
-                className="btn btn-small"
-                disabled={familyBlock !== null}
-                title={familyBlock ?? undefined}
-                onClick={() => {
-                  update((g) => askFamily(g, 'loan'));
-                }}
-              >
-                As a loan
+                Borrow {gbp(offer.amount)}
               </button>
             </div>
           </>
@@ -146,11 +145,9 @@ export function FundingStage({
       </div>
       <GrantRoute state={state} update={update} />
       <BankRoute state={state} update={update} />
-      <AngelRoute state={state} />
+      <AngelRoute state={state} update={update} />
       <CrowdfundRoute state={state} onCrowdfund={onCrowdfund} />
-      {!prototype && (
-        <span className="hint">Investors and backers want to see a finished prototype.</span>
-      )}
+      {!prototype && <span className="hint">Backers want to see a finished prototype.</span>}
     </div>
   );
 }
@@ -164,40 +161,142 @@ function Locked({ children }: { children: string }) {
   );
 }
 
-/** The angel: equity for evidence. She makes the offer herself once she sees enough. */
-function AngelRoute({ state }: { state: GameState }) {
-  const prototype = state.prototype.status === 'done';
-  const made = state.offersMade.includes('angelOffer');
-  const waiting = state.inbox.some((e) => e.kind === 'angelOffer');
-  const have = Math.min(ANGEL_EVIDENCE, evidence(state));
+/** The angel: equity for traction. The founder pitches her once the product has been selling. */
+function AngelRoute({ state, update }: { state: GameState; update: Update }) {
+  const [open, setOpen] = useState(false);
+  const block = canPitchAngel(state);
+  const pending = pendingApplications(state).find((a) => a.kind === 'angel');
+  const offered = state.inbox.some((e) => e.kind === 'angelOffer');
+  const pitches = angelPitches(state);
+  const last = pitches.at(-1);
+  const locked = block?.startsWith('Marta only backs') ?? false;
   return (
     <div
-      className={`route ${prototype ? '' : 'locked'} ${state.stats.investorTaken ? 'used' : ''}`}
+      className={`route ${locked ? 'locked' : ''} ${state.stats.investorTaken ? 'used' : pending || offered ? 'active' : ''}`}
     >
       <RouteHead
         who="marta"
         title="Angel investor"
-        amount={`${gbpK(ANGEL_AMOUNT)}–${gbpK(ANGEL_TRACTION_AMOUNT)}`}
-        time="Money at once, when she offers"
+        amount="Equity"
+        time="Pitch her: answer at the end of the month"
       />
-      {!prototype ? (
-        <Locked>Needs a finished prototype.</Locked>
-      ) : state.stats.investorTaken ? (
+      {state.stats.investorTaken ? (
         <>
           <span className="route-catch">Marta is on board. She owns part of the company now.</span>
           <AngelTargets state={state} />
         </>
-      ) : waiting ? (
-        <span className="route-catch">Marta has made you an offer.</span>
-      ) : made ? (
-        <span className="route-catch">You turned Marta down. She may not ask again.</span>
-      ) : (
+      ) : pending ? (
         <span className="route-catch">
-          A large stake for a big cheque. She calls once she sees evidence: {have} of{' '}
-          {ANGEL_EVIDENCE} so far (tested estimates, or 300 sales).
+          Marta is weighing your pitch. Her answer at the{' '}
+          {endOfMonth(pending.decideMonth, state.ops.month)}.
         </span>
+      ) : offered ? (
+        <span className="route-catch">Marta has made you an offer. Read the terms.</span>
+      ) : locked ? (
+        <Locked>{`${block ?? ''}.`}</Locked>
+      ) : (
+        <>
+          <span className="route-catch">
+            {last?.status === 'rejected'
+              ? `She said no in month ${last.decideMonth}. ${last.concerns[0] ?? ''}`
+              : last?.status === 'approved'
+                ? `You turned her offer down in month ${last.decideMonth + 1}.`
+                : 'A large stake for a big cheque, judged on your sales, growth and margins.'}{' '}
+            {block ??
+              `${ANGEL_MAX_PITCHES - pitches.length} pitch${ANGEL_MAX_PITCHES - pitches.length === 1 ? '' : 'es'} left.`}
+          </span>
+          <button
+            type="button"
+            className="btn btn-small"
+            disabled={block !== null}
+            title={block ?? undefined}
+            onClick={() => {
+              setOpen(true);
+            }}
+          >
+            Pitch Marta…
+          </button>
+        </>
+      )}
+      {open && (
+        <PitchModal
+          state={state}
+          onClose={() => {
+            setOpen(false);
+          }}
+          onPitch={() => {
+            update(pitchAngel);
+            setOpen(false);
+          }}
+        />
       )}
     </div>
+  );
+}
+
+const TERM_LABELS = {
+  revenue: 'Revenue',
+  growth: 'Growth',
+  margin: 'Margin per unit',
+  accuracy: 'Your forecasts',
+} as const;
+
+/** The pitch as Marta sees it: her chance in plain words, each traction number, her concern. */
+function PitchModal({
+  state,
+  onPitch,
+  onClose,
+}: {
+  state: GameState;
+  onPitch: () => void;
+  onClose: () => void;
+}) {
+  const c = angelCase(state);
+  const terms = angelTerms(state);
+  const block = canPitchAngel(state);
+  return (
+    <Modal label="Pitch Marta" onClose={onClose}>
+      <div className="modal-head">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 560 }}>
+          <span className="kicker">PITCH · AS MARTA VOSS SEES IT</span>
+          <h1>Your traction</h1>
+          <span style={{ color: 'var(--night-text)' }}>
+            {chanceWords(c.chance)} {c.weakest}
+          </span>
+        </div>
+        <ChanceGauge chance={c.chance} caption="chance of a yes" />
+      </div>
+      <div className="modal-body">
+        <div className="case-figures">
+          {c.terms.map((t) => (
+            <div key={t.term} className={`case-figure ${t.score < 0.4 ? 'bad' : ''}`}>
+              <span className="stat-label">{TERM_LABELS[t.term]}</span>
+              <strong>{pct(t.score)}</strong>
+              <span className="hint">{t.words.replace(/^Marta wants [^:]*: /, '')}</span>
+            </div>
+          ))}
+        </div>
+        <span className="hint">
+          If she says yes, she would offer about {gbp(terms.amount)} for {pct(terms.share)} of the
+          company, with growth targets set from your {gbp(c.average)} a month: you can still turn it
+          down. A no means waiting before you can pitch again.
+        </span>
+        <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn-big" onClick={onClose}>
+            Not yet
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary btn-big"
+            disabled={block !== null}
+            title={block ?? undefined}
+            onClick={onPitch}
+          >
+            Pitch her · {pct(c.chance)} chance
+          </button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { careful } from './bots';
 import { applyGrant } from './grant';
 import { blockingEvents, buildPrototype, buyResearch, endMonth, newGame, respond } from './game';
-import { ACKNOWLEDGE } from './events';
+import { ANGEL_OFFER } from './angel';
+import { ACKNOWLEDGE, raiseEvent } from './events';
+import { stream } from './rng';
 import { askFamily, quitDayJob } from './funding';
 import { chooseMaterial } from './design';
 import { chooseMethod, commissionTooling } from './manufacturing';
@@ -113,9 +115,13 @@ describe('lesson: a funding route too slow or too expensive', () => {
   });
 
   it('fires when a winner gave away a big share for money', () => {
-    const end = playOut(newGame('sprig', 3), careful);
+    // A careful win that pitched Marta after launch and took her money.
+    const end = playOut(newGame('lumo', 2), careful);
     expect(end.status).toBe('won');
     expect(end.stats.investorTaken).toBe(true);
+    // A third of the company sold: her stake, plus a later miss's dilution.
+    end.ownership = 0.65;
+    if (end.investor) end.investor.stake = 0.35;
     expect(titles(end)).toContain('of the company given away for funding');
   });
 
@@ -142,12 +148,15 @@ describe('lesson: a rival launched while keeping the day job', () => {
 });
 
 describe('lesson: turning down money the company needed', () => {
-  /** Run 2 of the playtest: Snug in bamboo, full time, family stake, researched, prototype. */
+  /** Run 2 of the playtest: Snug in bamboo, full time, family loan, researched, prototype, and
+   * an offer from Marta on the table (raised directly: she now offers only after a pitch). */
   function boldStart(): GameState {
-    let s = askFamily(quitDayJob(newGame('snug', 17094)), 'stake');
+    let s = askFamily(quitDayJob(newGame('snug', 17094)));
     s = chooseMaterial(s, 'bamboo');
     s = buyResearch(buyResearch(s, 'desk'), 'survey');
-    return buildPrototype(s);
+    s = buildPrototype(s);
+    raiseEvent(s, ANGEL_OFFER, stream(s.seed, 'angel', 'test'));
+    return s;
   }
 
   /** Play to the end, answering the angel with `angel` and everything else with its first choice. */
@@ -168,7 +177,8 @@ describe('lesson: turning down money the company needed', () => {
     const end = playAnswering(boldStart(), 'decline');
     expect(end.status).toBe('lost');
     const lesson = findLessons(end).find((l) => l.title.startsWith('turned down'));
-    expect(lesson?.big).toBe('£80,000');
+    // Her smallest cheque, for a shop with no sales yet.
+    expect(lesson?.big).toBe('£25,000');
     expect(lesson?.title).toMatch(/turned down in month \d+/);
     expect(lesson?.body).toContain('Marta');
     // It is the decisive mistake, so the post-mortem leads with it.

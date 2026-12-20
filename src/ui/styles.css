@@ -123,7 +123,7 @@ h3 {
   /* Fixed columns: when a figure grows a digit nothing moves, End month least of all. */
   display: grid;
   /* One column per child, End month included, so the bar stays a single row. */
-  grid-template-columns: minmax(0, 1fr) 136px 150px 104px 96px 112px 190px auto;
+  grid-template-columns: minmax(0, 1fr) 136px 150px 104px 112px 190px auto;
   align-items: center;
   gap: 8px 24px;
   padding: 8px 28px;
@@ -152,7 +152,7 @@ h3 {
 /* Narrower stat columns before the brand is squeezed below its name. */
 @media (max-width: 1320px) {
   .topbar {
-    grid-template-columns: minmax(0, 1fr) 124px 136px 100px 84px 100px 132px auto;
+    grid-template-columns: minmax(0, 1fr) 124px 136px 100px 100px 132px auto;
     column-gap: 14px;
     padding: 8px 20px;
   }
@@ -260,11 +260,39 @@ h3 {
   transition: width 0.6s ease;
 }
 
+/* The ownership headline: the top bar's second row, so it shows every month without scrolling. */
+.own-headline {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ink-2);
+  font-family: var(--display);
+  font-size: 17px;
+}
+
+.own-mine strong {
+  /* Room for "100%", so the bar beside it doesn't shift as the figure counts down. */
+  display: inline-block;
+  min-width: 2.7em;
+  text-align: center;
+  font-size: 20px;
+  color: #34d399;
+  font-variant-numeric: tabular-nums;
+}
+
+.own-other {
+  padding: 0 6px;
+  border-radius: 4px;
+  color: var(--amber);
+}
+
 .own-track {
   position: relative;
-  width: 96px;
+  width: 160px;
   height: 8px;
-  margin-top: 8px;
   border-radius: 4px;
   background: #4a4f56;
   overflow: hidden;
@@ -281,6 +309,52 @@ h3 {
   top: 0;
   height: 100%;
   background: #fb923c;
+}
+
+.own-breakdown {
+  position: relative;
+  margin-left: auto;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--night-text);
+}
+
+.own-breakdown summary {
+  cursor: pointer;
+}
+
+.own-breakdown-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  width: 340px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  font-family: var(--body);
+  white-space: normal;
+}
+
+.own-breakdown-panel ul {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.own-breakdown-panel li {
+  display: flex;
+  justify-content: space-between;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.own-breakdown-panel p {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 .month-mark {
@@ -1409,24 +1483,36 @@ input[type='range'] {
   font-weight: 700;
 }
 
-.ownership-you,
-.ownership-others {
+.ownership-holder {
   display: flex;
   align-items: center;
+  flex-basis: 0;
+  min-width: 0;
   padding: 0 12px;
   white-space: nowrap;
   overflow: hidden;
-}
-
-.ownership-you {
-  background: var(--teal);
   color: #fff;
 }
 
-.ownership-others {
-  flex: 1;
-  justify-content: flex-end;
-  color: var(--night-text);
+.ownership-holder span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ownership-founder {
+  background: var(--teal);
+}
+
+.ownership-marta {
+  background: #c2410c;
+}
+
+.ownership-family {
+  background: #7c3aed;
+}
+
+.score-headline {
+  font-size: 26px;
 }
 
 .gauge {

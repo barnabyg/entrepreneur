@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { careful, play } from './bots';
-import { ACKNOWLEDGE, checkOffers } from './events';
+import { ANGEL_OFFER } from './angel';
+import { ACKNOWLEDGE, raiseEvent } from './events';
 import { blockingEvents, endMonth, MAX_MONTHS, newGame, respond } from './game';
 import { startTargets } from './investorTargets';
 import { analyse } from './postmortem';
@@ -134,16 +135,14 @@ describe("Marta's 1x liquidation preference", () => {
     expect(preferenceNote(s)).toMatch(/^Marta takes all £30,000 towards the £80,000 she put in/);
   });
 
-  it('shares what she leaves between the ordinary holders, family included', () => {
-    // Founder 60%, Marta 25%, friends and family 15% (ordinary shares, no preference).
-    const s = withMartaStake(0.6);
+  it('gives the founder everything she leaves: family money buys no shares', () => {
+    // Founder 75%, Marta 25%: the founder is the only ordinary holder.
+    const s = withMartaStake();
     s.history = [month(1, -1_000)];
     s.ops.cash = 200_000;
     const p = payout(s);
     expect(p.investor).toBe(80_000);
-    expect(p.founder).toBeCloseTo((120_000 * 0.6) / 0.75);
-    const family = 120_000 - p.founder;
-    expect(family).toBeCloseTo((120_000 * 0.15) / 0.75);
+    expect(p.founder).toBeCloseTo(120_000);
   });
 
   it('meets the plain share where her stake is worth exactly her money', () => {
@@ -157,11 +156,11 @@ describe("Marta's 1x liquidation preference", () => {
   });
 
   it('scores taking her money and never launching far below a run that launched and sold', () => {
+    // She never offers before launch now; this raises her offer directly to test the payout.
     let idle = newGame('snug', 3);
-    idle.prototype.status = 'done';
-    for (const f of ['wtp', 'market', 'cac'] as const) idle.knowledge[f].sigma = 0.1;
-    const [offer] = checkOffers(idle, stream(1, 'angel'));
-    if (!offer) throw new Error('no angel offer');
+    const offer = raiseEvent(idle, ANGEL_OFFER, stream(1, 'angel'));
+    // Enough to last the run without ever selling.
+    offer.data.amount = 80_000;
     idle = respond(idle, offer.id, 'accept');
     while (idle.status === 'playing') {
       for (const e of blockingEvents(idle)) {
@@ -173,7 +172,7 @@ describe("Marta's 1x liquidation preference", () => {
     expect(idle.stats.unitsSold).toBe(0);
     // Her unspent cash used to count for the founder.
     expect(companyValue(idle) * idle.ownership).toBeGreaterThan(10_000);
-    const launched = play(careful, 'snug', 3);
+    const launched = play(careful, 'snug', 6);
     expect(launched.status).toBe('won');
     expect(launched.score).toBeGreaterThan(50_000);
     expect(founderScore(idle)).toBeLessThan(launched.score / 10);

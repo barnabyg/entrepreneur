@@ -7,7 +7,7 @@
  * so it fails to compile until the new kind has one.
  */
 
-import { pendingApplications } from './applications';
+import { pendingApplications, type ApplicationKind } from './applications';
 import { scheduledBills } from './bills';
 import { RESEARCH } from './game';
 import { num } from './format';
@@ -43,10 +43,16 @@ export interface UpcomingItem {
 
 type Source = (s: GameState) => UpcomingItem[];
 
+const APPLICATION_LABELS: Record<ApplicationKind, string> = {
+  grant: 'Grant decision',
+  bank: 'Bank loan decision',
+  angel: "Marta's answer",
+};
+
 const applications: Source = (s) =>
   pendingApplications(s).map((a) => ({
     kind: 'application',
-    label: a.kind === 'bank' ? 'Bank loan decision' : 'Grant decision',
+    label: APPLICATION_LABELS[a.kind],
     month: a.decideMonth,
     amount: a.amount,
   }));
@@ -125,16 +131,26 @@ const billsOf =
         estimated: b.estimated,
       }));
 
-// Loans are repaid monthly; the timeline shows the last payment.
-const loans: Source = (s) =>
-  s.ops.loans
-    .filter((l) => l.monthsLeft > 0)
-    .map((l) => ({
-      kind: 'loan',
-      label: `${l.name}: last repayment`,
-      month: s.ops.month + l.monthsLeft - 1,
-      amount: l.monthlyPayment,
-    }));
+// Loans are repaid monthly; the timeline shows the last payment. Family money asked for and
+// not yet answered is due this month.
+const loans: Source = (s) => {
+  const f = s.funding.family;
+  const asked: UpcomingItem[] =
+    f && f.askedMonth !== null && f.repaid === null
+      ? [{ kind: 'loan', label: `Repay ${f.who}`, month: s.ops.month, amount: f.amount }]
+      : [];
+  return [
+    ...asked,
+    ...s.ops.loans
+      .filter((l) => l.monthsLeft > 0)
+      .map((l): UpcomingItem => ({
+        kind: 'loan',
+        label: `${l.name}: last repayment`,
+        month: s.ops.month + l.monthsLeft - 1,
+        amount: l.monthlyPayment,
+      })),
+  ];
+};
 
 // Marta's growth targets, judged at the end of each checkpoint month.
 const investor: Source = (s) =>

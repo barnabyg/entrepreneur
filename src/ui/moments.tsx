@@ -23,6 +23,8 @@ export function MomentDetail({ event }: { event: GameEvent }): ReactNode {
     case 'bankOffer':
     case 'bankRejected':
       return <BankDecision event={event} />;
+    case 'angelRejected':
+      return <GrantReveal event={event} judge="Marta" />;
     case 'taxDue':
     case 'taxPlan':
       return <TaxBillDetail event={event} />;
