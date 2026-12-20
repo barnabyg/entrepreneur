@@ -2,14 +2,13 @@
  * Who owns the company, in words: "You own 71% of your company. Marta has 29%."
  * Shown in the top bar every month and at the top of the end-screen score.
  */
-import { capitalise } from './format';
 import type { GameState } from './state';
 
-export type HolderId = 'founder' | 'marta' | 'family';
+export type HolderId = 'founder' | 'marta';
 
 export interface Holder {
   id: HolderId;
-  /** As the sentence names them: "You", "Marta", "Your parents". */
+  /** As the sentence names them: "You", "Marta". */
   who: string;
   /** Takes "have" rather than "has". */
   plural: boolean;
@@ -36,27 +35,8 @@ export function ownershipBreakdown(s: GameState): Holder[] {
   const others: Omit<Holder, 'percent'>[] = [];
   const marta = s.investor?.stake ?? 0;
   if (marta > NOISE) others.push({ id: 'marta', who: 'Marta', plural: false, share: marta });
-  const family = familyHolder(s, marta);
-  if (family) others.push(family);
   others.sort((a, b) => b.share - a.share);
   return roundToHundred([founder, ...others]);
-}
-
-/**
- * Family as shareholders: whatever the founder and Marta don't hold, since their stake was
- * diluted by anyone who came after them. Only while family money comes as a stake.
- */
-function familyHolder(s: GameState, marta: number): Omit<Holder, 'percent'> | null {
-  const family = s.funding.family;
-  if (!family || family.share <= 0) return null;
-  const share = 1 - s.ownership - marta;
-  if (share <= NOISE) return null;
-  return {
-    id: 'family',
-    who: capitalise(family.who),
-    plural: family.who === 'your parents',
-    share,
-  };
 }
 
 function roundToHundred(holders: Omit<Holder, 'percent'>[]): Holder[] {

@@ -103,7 +103,13 @@ describe('accepting Marta', () => {
     const offer = offerOf(s);
     expect(offer.body).toMatch(/She wants £3,000 a month by month 14/);
     expect(offer.body).toContain('£6,000 by month 26');
-    expect(offer.choices.find((c) => c.id === 'decline')?.detail).toMatch(/^Keep 100%/);
+    expect(offer.choices.find((c) => c.id === 'decline')?.detail).toMatch(
+      /^You keep 100% of your company/,
+    );
+    const share = Math.round((offer.data.share ?? 0) * 100);
+    expect(offer.choices.find((c) => c.id === 'accept')?.detail).toContain(
+      `You would own ${100 - share}% of your company.`,
+    );
   });
 
   it('creates the checkpoints in state', () => {

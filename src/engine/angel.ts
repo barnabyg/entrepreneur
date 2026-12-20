@@ -270,11 +270,15 @@ export const ANGEL_OFFER: EventDef = {
       tone: 'offer',
       tier: 'modal',
       choices: [
-        { id: 'accept', label: 'Take the money', detail: `Give up ${Math.round(share * 100)}%.` },
+        {
+          id: 'accept',
+          label: 'Take the money',
+          detail: `Give up ${Math.round(share * 100)}%. You would own ${Math.round(s.ownership * (1 - share) * 100)}% of your company.`,
+        },
         {
           id: 'decline',
           label: 'Not now',
-          detail: `Keep ${Math.round(s.ownership * 100)}%. She may not ask again.`,
+          detail: `You keep ${Math.round(s.ownership * 100)}% of your company. She may not ask again.`,
         },
       ],
       data: {
